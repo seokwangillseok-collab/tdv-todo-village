@@ -1456,10 +1456,18 @@
   function FoundationSimV6(options) {
     options = options || {};
     this._persist = options.persist !== false;
+    var authUser = null;
+    try {
+      authUser = typeof window !== 'undefined' && window.TDVAuth && window.TDVAuth.getCurrentUser();
+    } catch (_) { authUser = null; }
+    if (options.storageKey) this.storageKey = options.storageKey;
+    else if (authUser && authUser.storageKey) this.storageKey = authUser.storageKey;
+    else if (options.waitForAuth) this.storageKey = null;
+    else this.storageKey = SAVE_KEY;
     this._booting = true;
     this._bootToasts = [];
     this._initFreshVillage();
-    if (this._persist) this.loadFromStorage();
+    if (this._persist && this.storageKey) this.loadFromStorage();
 
     this._onStateChange = typeof options.onStateChange === 'function' ? options.onStateChange : null;
     this._onEvent = typeof options.onEvent === 'function' ? options.onEvent : null;
@@ -1814,12 +1822,12 @@
   };
 
   FoundationSimV6.prototype.saveToStorage = function () {
-    if (!this._persist) return false;
+    if (!this._persist || !this.storageKey) return false;
     this._lastSaveAttemptAt = Date.now();
     try {
       if (typeof localStorage === 'undefined') return false;
       var save = this.exportSave();
-      localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+      localStorage.setItem(this.storageKey, JSON.stringify(save));
       this.lastSavedAt = save.savedAt;
       this._saveDirty = false;
       return true;
@@ -1829,11 +1837,11 @@
   };
 
   FoundationSimV6.prototype.loadFromStorage = function () {
-    if (!this._persist) return { ok: false };
+    if (!this._persist || !this.storageKey) return { ok: false };
     var save;
     try {
       if (typeof localStorage === 'undefined') return { ok: false };
-      var raw = localStorage.getItem(SAVE_KEY);
+      var raw = localStorage.getItem(this.storageKey);
       if (raw === null) return { ok: false };
       save = JSON.parse(raw);
     } catch (_) {
@@ -1844,7 +1852,7 @@
 
   FoundationSimV6.prototype.resetVillage = function () {
     try {
-      if (this._persist && typeof localStorage !== 'undefined') localStorage.removeItem(SAVE_KEY);
+      if (this._persist && this.storageKey && typeof localStorage !== 'undefined') localStorage.removeItem(this.storageKey);
     } catch (_) {
       // A blocked storage backend still allows the current village to reset.
     }
@@ -1852,6 +1860,22 @@
     this._notify('skip');
     this._emit({ type: 'toast', text: '🌱 새로운 영지를 시작했습니다!', tone: 'success' });
     return { ok: true };
+  };
+
+  FoundationSimV6.prototype.switchAccountStorage = function (storageKey) {
+    // Flush any pending changes to the previous account before leaving it.
+    if (this._saveDirty && this.storageKey) this.saveToStorage();
+    this.storageKey = storageKey || null;
+    this._initFreshVillage();
+    this._resetBoostState();
+    this._saveDirty = false;
+    if (this._persist && this.storageKey) {
+      var has = false;
+      try { has = typeof localStorage !== 'undefined' && localStorage.getItem(this.storageKey) !== null; } catch (_) { has = false; }
+      if (has) this.loadFromStorage();
+    }
+    this._notify('skip');
+    return this.getState();
   };
 
   FoundationSimV6.prototype.setVillageName = function (name) {

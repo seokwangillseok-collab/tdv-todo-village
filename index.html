@@ -64,6 +64,8 @@
             <input type="file" id="tv6-import-file" accept=".json,application/json" hidden />
             <button type="button" class="tv6-util-btn is-install" id="tv6-btn-install-pwa" hidden title="홈 화면에 앱으로 설치">📲 앱 설치</button>
             <button type="button" class="tv6-util-btn is-danger" id="tv6-btn-reset-village" title="새 영지 처음부터 시작">🔄 초기화</button>
+            <span class="tv6-user-badge" id="tv6-user-badge" title="현재 로그인된 계정">👤 게스트</span>
+            <button type="button" class="tv6-util-btn" id="tv6-btn-logout" title="로그아웃 / 계정 전환">🚪 로그아웃</button>
           </div>
         </div>
       </div>
@@ -414,10 +416,55 @@
         </footer>
       </div>
     </div>
+
+    <!-- Local Account Login / Sign-Up Screen -->
+    <div class="tv6-auth-backdrop" id="tv6-auth-modal" role="dialog" aria-modal="true" aria-labelledby="tv6-auth-heading" hidden>
+      <div class="tv6-auth-card">
+        <header class="tv6-auth-head">
+          <img class="tv6-auth-icon" src="icons/icon-192.png" alt="TDV" width="64" height="64" />
+          <h2 class="tv6-auth-title" id="tv6-auth-heading">TDV</h2>
+          <p class="tv6-auth-sub">아이디와 비밀번호로 나만의 영지를 시작하세요 (기기 내 안전 저장)</p>
+        </header>
+
+        <div class="tv6-auth-tabs" role="tablist" aria-label="계정 모드 선택">
+          <button type="button" class="tv6-auth-tab is-active" id="tv6-auth-tab-signup" role="tab" aria-selected="true" data-auth-mode="signup">새 계정 만들기</button>
+          <button type="button" class="tv6-auth-tab" id="tv6-auth-tab-login" role="tab" aria-selected="false" data-auth-mode="login">로그인</button>
+        </div>
+
+        <div class="tv6-auth-quick-list" id="tv6-auth-quick-list" hidden aria-label="저장된 계정 빠른 선택"></div>
+
+        <form class="tv6-auth-form" id="tv6-auth-form" novalidate>
+          <div class="tv6-auth-field">
+            <label class="tv6-auth-label" for="tv6-auth-id">아이디</label>
+            <input type="text" class="tv6-todo-input tv6-auth-input" id="tv6-auth-id" autocomplete="username" maxlength="20" placeholder="아이디 (2~20자)" required />
+          </div>
+
+          <div class="tv6-auth-field">
+            <label class="tv6-auth-label" for="tv6-auth-pw">비밀번호</label>
+            <input type="password" class="tv6-todo-input tv6-auth-input" id="tv6-auth-pw" autocomplete="current-password" placeholder="비밀번호 (4자 이상)" required />
+          </div>
+
+          <div class="tv6-auth-field" id="tv6-auth-pw2-wrap">
+            <label class="tv6-auth-label" for="tv6-auth-pw2">비밀번호 확인</label>
+            <input type="password" class="tv6-todo-input tv6-auth-input" id="tv6-auth-pw2" autocomplete="new-password" placeholder="비밀번호를 한 번 더 입력하세요" />
+          </div>
+
+          <label class="tv6-auth-legacy-wrap" id="tv6-auth-legacy-wrap" hidden>
+            <input type="checkbox" class="tv6-auth-legacy-check" id="tv6-auth-adopt-legacy" />
+            <span>기존 영지 데이터를 이 계정으로 이어받기 (체크 안 하면 처음부터 시작)</span>
+          </label>
+
+          <div class="tv6-auth-error" id="tv6-auth-error" role="alert" hidden></div>
+
+          <button type="submit" class="tv6-btn-primary tv6-auth-submit" id="tv6-auth-submit">✨ 새 계정 만들고 시작하기</button>
+        </form>
+      </div>
+    </div>
   </div>
 
   <!-- Three.js r146 (Offline Local Bundle) & Standalone Todo Village Scripts (Exact Load Order) -->
   <script src="js/vendor/three.min.js"></script>
+  <script src="js/auth-accounts.js"></script>
   <script src="js/sim-engine.js"></script>
   <script src="js/buildings-pack-a.js"></script>
   <script src="js/buildings-pack-b.js"></script>

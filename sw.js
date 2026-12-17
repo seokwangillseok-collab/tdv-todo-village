@@ -1,4 +1,4 @@
-const CACHE_NAME = 'todo-village-pwa-v4';
+const CACHE_NAME = 'todo-village-pwa-v5';
 
 const PRECACHE_URLS = [
   './',
@@ -6,6 +6,7 @@ const PRECACHE_URLS = [
   './manifest.webmanifest',
   './css/styles.css',
   './js/vendor/three.min.js',
+  './js/auth-accounts.js',
   './js/sim-engine.js',
   './js/buildings-pack-a.js',
   './js/buildings-pack-b.js',

@@ -358,6 +358,10 @@
     return window.VillageAudioBGM || null;
   }
 
+  function getAuth() {
+    return window.TDVAuth || null;
+  }
+
   function playSfx(methodName) {
     var audio = getAudio();
     if (audio && typeof audio[methodName] === 'function') {
@@ -433,6 +437,8 @@
       theme: 'day',
       stageFullscreen: false,
       nativeFullscreenEntered: false,
+      authOpen: false,
+      authMode: 'signup',
       onboardingOpen: false,
       onboardingDismissedLocal: false,
       buildCategory: 'all',
@@ -2155,6 +2161,220 @@
       syncMobileNavUi();
     }
 
+    // ==================== Local Account Auth Modal ====================
+    function updateUserBadge(user) {
+      var badge = $('tv6-user-badge');
+      if (!badge) return;
+      var label = user ? (user.displayName || user.id || '영주') : '게스트';
+      badge.textContent = '👤 ' + label;
+      badge.title = user ? ('로그인된 계정: ' + label) : '현재 로그인된 계정 없음';
+    }
+
+    function setAuthError(msg) {
+      var errEl = $('tv6-auth-error');
+      if (!errEl) return;
+      var text = msg ? String(msg).trim() : '';
+      errEl.textContent = text;
+      errEl.hidden = !text;
+    }
+
+    function renderAuthQuickAccounts() {
+      var listEl = $('tv6-auth-quick-list');
+      if (!listEl) return;
+      var auth = getAuth();
+      var accounts = (auth && typeof auth.listAccounts === 'function') ? (auth.listAccounts() || []) : [];
+      if (uiState.authMode !== 'login' || !accounts.length) {
+        listEl.hidden = true;
+        listEl.innerHTML = '';
+        return;
+      }
+      var chipsHtml = accounts.map(function (acc) {
+        var accId = acc && acc.id ? String(acc.id) : '';
+        var disp = (acc && acc.displayName) ? String(acc.displayName) : accId;
+        if (!accId) return '';
+        return '<button type="button" class="tv6-auth-quick-chip" data-auth-quick-id="' + escapeHtml(accId) + '">👤 ' + escapeHtml(disp) + '</button>';
+      }).join('');
+      if (!chipsHtml) {
+        listEl.hidden = true;
+        listEl.innerHTML = '';
+        return;
+      }
+      listEl.innerHTML =
+        '<div class="tv6-auth-quick-label">저장된 계정 빠른 선택</div>' +
+        '<div class="tv6-auth-quick-chips">' + chipsHtml + '</div>';
+      listEl.hidden = false;
+    }
+
+    function setAuthMode(mode) {
+      var nextMode = mode === 'login' ? 'login' : 'signup';
+      uiState.authMode = nextMode;
+      var isLogin = nextMode === 'login';
+
+      var signupTab = $('tv6-auth-tab-signup');
+      var loginTab = $('tv6-auth-tab-login');
+      if (signupTab) {
+        signupTab.classList.toggle('is-active', !isLogin);
+        signupTab.setAttribute('aria-selected', String(!isLogin));
+      }
+      if (loginTab) {
+        loginTab.classList.toggle('is-active', isLogin);
+        loginTab.setAttribute('aria-selected', String(isLogin));
+      }
+
+      var pwInput = $('tv6-auth-pw');
+      if (pwInput) {
+        pwInput.setAttribute('autocomplete', isLogin ? 'current-password' : 'new-password');
+      }
+
+      var pw2Wrap = $('tv6-auth-pw2-wrap');
+      if (pw2Wrap) pw2Wrap.hidden = isLogin;
+
+      var legacyWrap = $('tv6-auth-legacy-wrap');
+      var legacyCheck = $('tv6-auth-adopt-legacy');
+      var auth = getAuth();
+      var hasLegacy = Boolean(auth && typeof auth.hasLegacySave === 'function' && auth.hasLegacySave());
+      if (legacyCheck) legacyCheck.checked = false;
+      if (legacyWrap) legacyWrap.hidden = isLogin || !hasLegacy;
+
+      var submitBtn = $('tv6-auth-submit');
+      if (submitBtn) {
+        submitBtn.textContent = isLogin ? '🔑 로그인' : '✨ 새 계정 만들고 시작하기';
+      }
+
+      setAuthError('');
+      renderAuthQuickAccounts();
+    }
+
+    function openAuthModal(preferredMode) {
+      var modal = $('tv6-auth-modal');
+      if (!modal) return;
+      var auth = getAuth();
+      var accounts = (auth && typeof auth.listAccounts === 'function') ? (auth.listAccounts() || []) : [];
+      var targetMode = preferredMode === 'login' || preferredMode === 'signup'
+        ? preferredMode
+        : (accounts.length > 0 ? 'login' : 'signup');
+
+      uiState.authOpen = true;
+      var obModal = $('tv6-onboarding-modal');
+      if (obModal) {
+        uiState.onboardingOpen = false;
+        obModal.hidden = true;
+      }
+
+      var pwEl = $('tv6-auth-pw');
+      var pw2El = $('tv6-auth-pw2');
+      var legacyCheck = $('tv6-auth-adopt-legacy');
+      if (pwEl) pwEl.value = '';
+      if (pw2El) pw2El.value = '';
+      if (legacyCheck) legacyCheck.checked = false;
+
+      setAuthMode(targetMode);
+      modal.hidden = false;
+
+      var idEl = $('tv6-auth-id');
+      if (idEl) {
+        setTimeout(function () {
+          try { idEl.focus(); } catch (e) { /* ignore */ }
+        }, 30);
+      }
+    }
+
+    function closeAuthModal() {
+      uiState.authOpen = false;
+      var modal = $('tv6-auth-modal');
+      if (modal) modal.hidden = true;
+      var pwEl = $('tv6-auth-pw');
+      var pw2El = $('tv6-auth-pw2');
+      if (pwEl) pwEl.value = '';
+      if (pw2El) pw2El.value = '';
+      setAuthError('');
+    }
+
+    function resetRenderCaches() {
+      lastDockSig = '';
+      uiState.lastSavedAtSeen = null;
+      Object.keys(uiState.lastRenderSigs).forEach(function (k) {
+        uiState.lastRenderSigs[k] = '';
+      });
+    }
+
+    function onAuthSuccess(user) {
+      if (!user) return;
+      closeAuthModal();
+      setBuildMode(null);
+      setSelectedBuilding(null);
+      setFocusRunning(false);
+      uiState.onboardingDismissedLocal = false;
+      uiState.onboardingOpen = false;
+      var obNameInput = $('tv6-ob-village-name');
+      if (obNameInput) obNameInput.value = '';
+      resetRenderCaches();
+      updateUserBadge(user);
+
+      var nextState = null;
+      if (sim && typeof sim.switchAccountStorage === 'function') {
+        nextState = sim.switchAccountStorage(user.storageKey);
+      }
+      if (!nextState && sim && typeof sim.getState === 'function') {
+        nextState = sim.getState();
+      }
+      if (nextState) {
+        if (
+          renderer &&
+          typeof renderer.stampPath === 'function' &&
+          Array.isArray(nextState.initialPaths)
+        ) {
+          nextState.initialPaths.forEach(function (pt) {
+            if (pt && typeof pt.x === 'number' && typeof pt.z === 'number') {
+              renderer.stampPath(pt.x, pt.z, pt.strength != null ? pt.strength : 0.7);
+            }
+          });
+        }
+        handleStateChange(nextState);
+        syncOnboardingModal(nextState);
+      }
+
+      playSfx('playTaskDone');
+      showToast('👋 ' + (user.displayName || user.id) + '님, 환영합니다!', 'success');
+    }
+
+    function handleLogout() {
+      if (sim && typeof sim.saveToStorage === 'function') {
+        try { sim.saveToStorage(); } catch (e) { /* ignore */ }
+      }
+      var auth = getAuth();
+      if (auth && typeof auth.logout === 'function') {
+        auth.logout();
+      }
+      if (sim && typeof sim.switchAccountStorage === 'function') {
+        sim.switchAccountStorage(null);
+      }
+      setFocusRunning(false);
+      setBuildMode(null);
+      setSelectedBuilding(null);
+      if (uiState.stageFullscreen) setStageFullscreen(false);
+
+      var hudEl = $('tv6-hud');
+      var mobileHudToggle = $('tv6-mobile-hud-toggle');
+      if (uiState.mobileHudExpanded && hudEl && mobileHudToggle) {
+        uiState.mobileHudExpanded = false;
+        hudEl.classList.remove('is-hud-expanded');
+        mobileHudToggle.classList.remove('is-expanded');
+        mobileHudToggle.setAttribute('aria-expanded', 'false');
+        mobileHudToggle.textContent = '⚙️ 더보기';
+      }
+
+      var obModal = $('tv6-onboarding-modal');
+      uiState.onboardingOpen = false;
+      if (obModal) obModal.hidden = true;
+
+      updateUserBadge(null);
+      var idEl = $('tv6-auth-id');
+      if (idEl) idEl.value = '';
+      openAuthModal('login');
+      showToast('🚪 로그아웃되었습니다.', 'info');
+    }
+
     // ==================== Onboarding Setup Modal ====================
     function renderOnboardingLists(state) {
       var todoListEl = $('tv6-ob-todo-list');
@@ -2195,6 +2415,16 @@
     function syncOnboardingModal(state) {
       var modal = $('tv6-onboarding-modal');
       if (!modal || !state) return;
+
+      var auth = getAuth();
+      var isLoggedOut = Boolean(auth && typeof auth.getCurrentUser === 'function' && !auth.getCurrentUser());
+      if (uiState.authOpen || isLoggedOut) {
+        if (uiState.onboardingOpen || !modal.hidden) {
+          uiState.onboardingOpen = false;
+          modal.hidden = true;
+        }
+        return;
+      }
 
       var isAllEmpty =
         (!state.todos || !state.todos.length) &&
@@ -3115,6 +3345,96 @@
         });
       }
 
+      // Local Account Auth Modal & Logout Listeners
+      var authTabSignup = $('tv6-auth-tab-signup');
+      if (authTabSignup) {
+        authTabSignup.addEventListener('click', function () {
+          setAuthMode('signup');
+        });
+      }
+
+      var authTabLogin = $('tv6-auth-tab-login');
+      if (authTabLogin) {
+        authTabLogin.addEventListener('click', function () {
+          setAuthMode('login');
+        });
+      }
+
+      var authQuickList = $('tv6-auth-quick-list');
+      if (authQuickList) {
+        authQuickList.addEventListener('click', function (e) {
+          var chip = e.target.closest('[data-auth-quick-id]');
+          if (!chip) return;
+          var pickedId = chip.getAttribute('data-auth-quick-id') || '';
+          var idEl = $('tv6-auth-id');
+          var pwEl = $('tv6-auth-pw');
+          if (idEl) idEl.value = pickedId;
+          setAuthError('');
+          if (pwEl) pwEl.focus();
+        });
+      }
+
+      var authForm = $('tv6-auth-form');
+      if (authForm) {
+        authForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var auth = getAuth();
+          if (!auth) {
+            setAuthError('계정 시스템을 불러오지 못했습니다. 새로고침 후 다시 시도해주세요.');
+            return;
+          }
+          var idEl = $('tv6-auth-id');
+          var pwEl = $('tv6-auth-pw');
+          var pw2El = $('tv6-auth-pw2');
+          var legacyWrap = $('tv6-auth-legacy-wrap');
+          var legacyCheck = $('tv6-auth-adopt-legacy');
+
+          var username = idEl ? idEl.value.trim() : '';
+          var password = pwEl ? pwEl.value : '';
+          var password2 = pw2El ? pw2El.value : '';
+
+          if (!username) {
+            setAuthError('아이디를 입력해주세요.');
+            if (idEl) idEl.focus();
+            return;
+          }
+          if (!password) {
+            setAuthError('비밀번호를 입력해주세요.');
+            if (pwEl) pwEl.focus();
+            return;
+          }
+
+          var res;
+          if (uiState.authMode === 'signup') {
+            if (password !== password2) {
+              setAuthError('비밀번호 확인이 일치하지 않습니다.');
+              if (pw2El) pw2El.focus();
+              return;
+            }
+            var adoptLegacy = Boolean(legacyCheck && legacyCheck.checked && legacyWrap && !legacyWrap.hidden);
+            res = auth.register(username, password, { adoptLegacy: adoptLegacy });
+            if (!res || !res.ok || !res.user) {
+              setAuthError((res && res.error) || '계정을 만들 수 없습니다. 입력 내용을 확인해주세요.');
+              return;
+            }
+            onAuthSuccess(res.user);
+          } else {
+            res = auth.login(username, password);
+            if (!res || !res.ok || !res.user) {
+              setAuthError((res && res.error) || '아이디 또는 비밀번호가 올바르지 않습니다.');
+              if (pwEl) pwEl.focus();
+              return;
+            }
+            onAuthSuccess(res.user);
+          }
+        });
+      }
+
+      var logoutBtn = $('tv6-btn-logout');
+      if (logoutBtn) {
+        logoutBtn.addEventListener('click', handleLogout);
+      }
+
       // Events Tab form & list
       var eventDateInput = $('tv6-event-date');
       if (eventDateInput && !eventDateInput.value) {
@@ -3457,11 +3777,15 @@
     }
 
     // ==================== Bootstrap Sim & 3D Renderer ====================
+    var bootAuth = getAuth();
+    var bootUser = (bootAuth && typeof bootAuth.getCurrentUser === 'function') ? bootAuth.getCurrentUser() : null;
     var SimCtor = window.FoundationSimV6 || window.FoundationSimV5;
     if (typeof SimCtor === 'function') {
       sim = new SimCtor({
         onStateChange: handleStateChange,
-        onEvent: handleSimEvent
+        onEvent: handleSimEvent,
+        waitForAuth: Boolean(bootAuth && !bootUser),
+        storageKey: bootUser ? bootUser.storageKey : null
       });
     } else {
       var todoListFallback = $('tv6-todo-list');
@@ -3548,6 +3872,10 @@
     }
 
     bindEvents();
+    updateUserBadge(bootUser);
+    if (bootAuth && !bootUser) {
+      openAuthModal();
+    }
     syncBgmUi();
     syncMobileNavUi();
     syncFullscreenButtonUi();
