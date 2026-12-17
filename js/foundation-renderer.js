@@ -24,7 +24,12 @@
     boulevard: { w: 2.25, l: 2.0, border: '#9a9ea4', core: '#b7bcc2', pad: 0.18, sidewalk: '#e4dfd3', swPad: 0.70, color: 0xb7bcc2 }
   };
   var ROAD_STYLE_ORDER = ['dirt', 'cobble', 'brick', 'marble', 'boulevard'];
-  var RURAL_BUILDINGS = { farm: 1, dairy: 1, lumber: 1, windmill: 1, garden: 1, harbor: 1, shipyard: 1, paddy_field: 1, ranch: 1, hill_mine: 1, steam_factory: 1 };
+  var RURAL_BUILDINGS = {
+    farm: 1, dairy: 1, lumber: 1, windmill: 1, garden: 1, harbor: 1, shipyard: 1,
+    paddy_field: 1, ranch: 1, hill_mine: 1, steam_factory: 1,
+    apiary: 1, orchard: 1, herbalist: 1, charcoal_kiln: 1,
+    botanical_courtyard: 1, terracotta_kiln: 1, iron_foundry: 1, locomotive_shed: 1
+  };
 
   var DEFAULT_BUILDING_RADII = {
     // Pack A & B (v5 core + monuments)
@@ -282,7 +287,8 @@
       }
     }
     var packLM = global.V6_LANDMARK_BUILDERS || {};
-    return typeof packLM[cleanId] === 'function';
+    var packLM2 = global.V6_LANDMARK_BUILDERS_2 || {};
+    return typeof packLM[cleanId] === 'function' || typeof packLM2[cleanId] === 'function';
   }
 
   function lookupBuildingDef(buildingId) {
@@ -310,13 +316,20 @@
   function lookupBuildingRadius(buildingId) {
     var cleanId = normalizeBuildId(buildingId);
     var def = lookupBuildingDef(cleanId);
-    if (def && def.radius) return def.radius;
+    if (def && Number(def.radius) > 0) return Number(def.radius);
     return DEFAULT_BUILDING_RADII[cleanId] || 1.7;
   }
 
   function isRiversideBuilding(buildingId) {
     var cleanId = normalizeBuildId(buildingId);
-    if (cleanId === 'harbor' || cleanId === 'shipyard') return true;
+    if (
+      cleanId === 'harbor' ||
+      cleanId === 'shipyard' ||
+      cleanId === 'fisherman_hut' ||
+      cleanId === 'customs_house' ||
+      cleanId === 'venetian_pier' ||
+      cleanId === 'steam_dock'
+    ) return true;
     var def = lookupBuildingDef(cleanId);
     return !!(def && def.riversideOnly);
   }
@@ -948,9 +961,13 @@
     var packB = global.V5_BUILDING_BUILDERS_B || {};
     var packC = global.V6_BUILDING_BUILDERS_C || {};
     var packD = global.V6_BUILDING_BUILDERS_D || {};
-    var packRural = global.V6_RURAL_INDUSTRY_BUILDERS || {};
     var packLM = global.V6_LANDMARK_BUILDERS || {};
-    var builder = packA[cleanType] || packB[cleanType] || packC[cleanType] || packD[cleanType] || packRural[cleanType] || packLM[cleanType];
+    var packRural = global.V6_RURAL_INDUSTRY_BUILDERS || {};
+    var packE1 = global.V6_BUILDERS_E1 || {};
+    var packE2 = global.V6_BUILDERS_E2 || {};
+    var packE3 = global.V6_BUILDERS_E3 || {};
+    var packLM2 = global.V6_LANDMARK_BUILDERS_2 || {};
+    var builder = packA[cleanType] || packB[cleanType] || packC[cleanType] || packD[cleanType] || packLM[cleanType] || packRural[cleanType] || packE1[cleanType] || packE2[cleanType] || packE3[cleanType] || packLM2[cleanType];
     var model = typeof builder === 'function'
       ? builder(THREE, helpers, e, lvl, anim)
       : buildFallbackBuilding(THREE, helpers, e);
@@ -1934,7 +1951,7 @@
       var pb = list[pi];
       if (!pb) continue;
       var pType = pb.type || pb.id;
-      if (pType === 'harbor' || pType === 'shipyard') {
+      if (isRiversideBuilding(pType)) {
         var pSide = (pb.x - getRiverCenter(pb.z)) >= 0 ? 1 : -1;
         var pClear = (pb.radius || 1.7) + 1.45;
         ports.push({ x: pb.x, z: pb.z, radius: pb.radius || 1.7, side: pSide, clearZ: pClear });
@@ -2517,7 +2534,7 @@
       if (!bItem) continue;
       if (bItem.buildProgress === undefined || bItem.buildProgress >= 0.99) doneCnt++;
       var bType = bItem.type || bItem.id;
-      if (bType === 'harbor' || bType === 'shipyard') portCount++;
+      if (isRiversideBuilding(bType)) portCount++;
     }
     var lastB = bLen > 0 ? buildings[bLen - 1] : null;
     var bSig = bLen + ':' + doneCnt + ':' + (lastB ? (lastB.uid || lastB.id || '') : '');

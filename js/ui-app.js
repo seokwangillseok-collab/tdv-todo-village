@@ -207,9 +207,10 @@
     var fp = getGameData().FOCUS_PRESETS;
     if (!fp) {
       return [
-        { id: 'demo', label: '10초 체험', seconds: 10, gold: 24, wood: 14, stone: 10, xp: 25 },
-        { id: 'pomodoro', label: '25분', seconds: 1500, gold: 55, wood: 32, stone: 24, xp: 55 },
-        { id: 'deep', label: '50분', seconds: 3000, gold: 120, wood: 70, stone: 55, xp: 110 }
+        { id: 'quick15', label: '15분 짧은 집중', seconds: 900, gold: 110, wood: 36, stone: 28, xp: 35 },
+        { id: 'pomodoro', label: '25분 뽀모도로', seconds: 1500, gold: 180, wood: 60, stone: 48, xp: 55 },
+        { id: 'deep', label: '50분 딥워크', seconds: 3000, gold: 380, wood: 120, stone: 96, xp: 110 },
+        { id: 'demo', label: '10초 체험 (통계 미포함)', seconds: 10, gold: 60, wood: 25, stone: 20, xp: 20, countsForStats: false }
       ];
     }
     var arr = Array.isArray(fp)
@@ -449,7 +450,7 @@
       exPreset: '30',
       actionDepth: 0,
       focusPresetId: null,
-      focusRemainingSec: 10,
+      focusRemainingSec: 1500,
       focusRunning: false,
       lastSavedAtSeen: null,
       savePulseTimer: null,
@@ -639,7 +640,15 @@
       var def = getBuildingDef(uiState.selectedBuildId);
       var name = getBuildingEraName(def, era);
       var emoji = def && def.emoji ? def.emoji + ' ' : '';
-      var placeHint = def && (def.riversideOnly || def.id === 'harbor' || def.id === 'shipyard')
+      var placeHint = def && (
+        def.riversideOnly ||
+        def.id === 'harbor' ||
+        def.id === 'shipyard' ||
+        def.id === 'fisherman_hut' ||
+        def.id === 'customs_house' ||
+        def.id === 'venetian_pier' ||
+        def.id === 'steam_dock'
+      )
         ? '📍 강변 근처를 클릭해 ['
         : '📍 초원 어디든 클릭해 [';
       textEl.textContent = placeHint + emoji + name + '] 배치';
@@ -1465,17 +1474,77 @@
         mLmBadge.hidden = readyCount <= 0;
       }
 
+      var stats = (state && state.stats && typeof state.stats === 'object') ? state.stats : {};
+      var statsSnap = {
+        activeDays: Math.max(0, Math.floor(Number(stats.activeDays) || 0)),
+        todosCompleted: Math.max(0, Math.floor(Number(stats.todosCompleted) || 0)),
+        deepTodosCompleted: Math.max(0, Math.floor(Number(stats.deepTodosCompleted) || 0)),
+        longProjectsCompleted: Math.max(0, Math.floor(Number(stats.longProjectsCompleted) || 0)),
+        focusTotalMinutes: Math.max(0, Math.floor(Number(stats.focusTotalMinutes) || 0)),
+        focusCount: Math.max(0, Math.floor(Number(stats.focusCount) || 0)),
+        maxHabitStreak: Math.max(0, Math.floor(Number(stats.maxHabitStreak) || 0))
+      };
+
+      var res = (state && state.resources) || {};
       var sig = JSON.stringify({
+        s: statsSnap,
         f: uiState.landmarkFilter,
         sel: uiState.selectedLandmarkId,
         q: queue.map(function (q) { return q && q.id; }),
         l: landmarks.map(function (lm) {
-          return [lm.id, lm.status, lm.queueIndex, lm.buildingUid, lm.progressText || '', lm.project && lm.project.steps];
+          var critSig = Array.isArray(lm.criteria)
+            ? lm.criteria.map(function (c) { return [c && (c.label || c.text || ''), !!(c && c.met)]; })
+            : null;
+          var defB = getLandmarkDef(lm.id) || {};
+          var lmCost = lm.cost || defB.cost || null;
+          var canAff = lm.status === 'built'
+            ? true
+            : (lm.affordable !== undefined ? !!lm.affordable : canAfford(res, lmCost));
+          var shortKeySig = (lm.status !== 'built' && lmCost)
+            ? getCostEntries(lmCost)
+                .filter(function (e) { return (Number(res[e.key]) || 0) < e.amount; })
+                .map(function (e) { return e.key; })
+                .join(',')
+            : '';
+          return [lm.id, lm.status, lm.queueIndex, lm.buildingUid, lm.progressText || '', critSig, canAff, shortKeySig, lm.project && lm.project.steps];
         }),
         p: landmarks.length ? null : projects.map(function (p) { return [p.id, p.steps]; })
       });
       if (uiState.lastRenderSigs.projects === sig) return;
       uiState.lastRenderSigs.projects = sig;
+
+      // Render Real-Life Productivity Stats Summary Banner
+      var statsEl = $('tv6-stats-summary');
+      if (statsEl) {
+        statsEl.innerHTML =
+          '<div class="tv6-stats-head">📊 내 누적 기록</div>' +
+          '<div class="tv6-stats-grid">' +
+            '<div class="tv6-stat-chip" title="누적 출석 일수">' +
+              '<span class="tv6-stat-label">🗓️ 출석</span>' +
+              '<strong class="tv6-stat-val">' + statsSnap.activeDays.toLocaleString() + '일</strong>' +
+            '</div>' +
+            '<div class="tv6-stat-chip" title="완료한 할 일 수">' +
+              '<span class="tv6-stat-label">✅ 할 일</span>' +
+              '<strong class="tv6-stat-val">' + statsSnap.todosCompleted.toLocaleString() + '회</strong>' +
+            '</div>' +
+            '<div class="tv6-stat-chip" title="1시간 이상 소요된 깊은 작업 완료 수">' +
+              '<span class="tv6-stat-label">⏱️ 깊은작업</span>' +
+              '<strong class="tv6-stat-val">' + statsSnap.deepTodosCompleted.toLocaleString() + '회</strong>' +
+            '</div>' +
+            '<div class="tv6-stat-chip" title="완료한 장기 프로젝트 수">' +
+              '<span class="tv6-stat-label">🏆 프로젝트</span>' +
+              '<strong class="tv6-stat-val">' + statsSnap.longProjectsCompleted.toLocaleString() + '개</strong>' +
+            '</div>' +
+            '<div class="tv6-stat-chip" title="누적 집중 시간 및 완료 횟수">' +
+              '<span class="tv6-stat-label">🧘 집중</span>' +
+              '<strong class="tv6-stat-val">' + statsSnap.focusTotalMinutes.toLocaleString() + '분 <span class="tv6-stat-sub">· ' + statsSnap.focusCount.toLocaleString() + '회</span></strong>' +
+            '</div>' +
+            '<div class="tv6-stat-chip" title="역대 최장 습관 연속 달성 일수">' +
+              '<span class="tv6-stat-label">🔥 최장습관</span>' +
+              '<strong class="tv6-stat-val">' + statsSnap.maxHabitStreak.toLocaleString() + '일</strong>' +
+            '</div>' +
+          '</div>';
+      }
 
       // Render Top Mini Filter Row
       var filtersEl = $('tv6-lm-filters');
@@ -1569,13 +1638,18 @@
 
         var stepsHtml = '';
         var proj = lm.project;
-        if (proj && Array.isArray(proj.steps) && proj.steps.length && st !== 'built') {
-          var doneCount = proj.steps.filter(function (s) { return s.done || s.completed; }).length;
-          var pct = Math.round((doneCount / proj.steps.length) * 100);
+        var validSteps = (proj && Array.isArray(proj.steps))
+          ? proj.steps.filter(function (s) {
+              return s && String(s.title || s.text || s.name || '').trim().length > 0;
+            })
+          : [];
+        if (proj && validSteps.length > 0 && st !== 'built') {
+          var doneCount = validSteps.filter(function (s) { return s.done || s.completed; }).length;
+          var pct = Math.round((doneCount / validSteps.length) * 100);
           stepsHtml =
             '<div class="tv6-project-bar" aria-hidden="true"><div class="tv6-project-fill" style="width:' + pct + '%"></div></div>' +
             '<div class="tv6-project-steps">' +
-            proj.steps.map(function (step) {
+            validSteps.map(function (step) {
               var done = Boolean(step.done || step.completed);
               return '<button type="button" class="tv6-step-row' + (done ? ' is-done' : '') +
                 '" data-project-id="' + escapeHtml(proj.id) + '" data-step-id="' + escapeHtml(step.id) +
@@ -1585,17 +1659,37 @@
             }).join('') + '</div>';
         }
 
+        var lmCost = lm.cost || defBase.cost || null;
+        var hasCost = Boolean(lmCost && getCostEntries(lmCost).length > 0);
+        var canBuildNow = lm.affordable !== undefined ? !!lm.affordable : canAfford(res, lmCost);
+        var costRowHtml = (st !== 'built' && hasCost)
+          ? '<div class="tv6-lm-cost-row">' +
+              '<span class="tv6-lm-cost-label">🏗️ 건설 자원</span>' +
+              '<span class="tv6-lm-cost-chips">' + renderCostChips(lmCost, res) + '</span>' +
+            '</div>'
+          : '';
+
         var actionHtml = '';
         var isPlacingThis = uiState.selectedLandmarkId === lm.id;
         if (st === 'ready') {
-          actionHtml =
-            '<div class="tv6-lm-actions">' +
-            '<button type="button" class="tv6-lm-btn ' + (isPlacingThis ? 'is-active' : 'is-primary') +
-            '" data-lm-action="place" data-lm-id="' + escapeHtml(lm.id) + '">' +
-            (isPlacingThis ? '📍 배치 중… (클릭)' : '📍 직접 배치') + '</button>' +
-            '<button type="button" class="tv6-lm-btn" data-lm-action="queue" data-lm-id="' +
-            escapeHtml(lm.id) + '">🤖 자동건설 추가</button>' +
-            '</div>';
+          if (canBuildNow) {
+            actionHtml =
+              '<div class="tv6-lm-actions">' +
+              '<button type="button" class="tv6-lm-btn ' + (isPlacingThis ? 'is-active' : 'is-primary') +
+              '" data-lm-action="place" data-lm-id="' + escapeHtml(lm.id) + '">' +
+              (isPlacingThis ? '📍 배치 중… (클릭)' : '📍 직접 배치') + '</button>' +
+              '<button type="button" class="tv6-lm-btn" data-lm-action="queue" data-lm-id="' +
+              escapeHtml(lm.id) + '">🤖 자동건설 추가</button>' +
+              '</div>';
+          } else {
+            actionHtml =
+              '<div class="tv6-lm-actions">' +
+              '<button type="button" class="tv6-lm-btn is-short-place" data-lm-action="place" data-lm-id="' +
+              escapeHtml(lm.id) + '">📍 직접 배치 (자원 부족)</button>' +
+              '<button type="button" class="tv6-lm-btn is-gold" data-lm-action="queue" data-lm-id="' +
+              escapeHtml(lm.id) + '">🤖 자동건설 추가 (자원 비축)</button>' +
+              '</div>';
+          }
         } else if (st === 'queued') {
           var qPos = 1;
           for (var qi = 0; qi < queue.length; qi++) {
@@ -1605,12 +1699,17 @@
               break;
             }
           }
+          var queueStatusText = canBuildNow
+            ? ('✨ 착공 준비 완료! (#' + qPos + ')')
+            : ('⏳ 자원 비축 중... (#' + qPos + ')');
           actionHtml =
             '<div class="tv6-lm-actions">' +
-            '<span class="tv6-lm-status is-queued" style="margin-left:0">⏳ 자동건설 대기 (#' + qPos + ')</span>' +
-            '<button type="button" class="tv6-lm-btn ' + (isPlacingThis ? 'is-active' : 'is-primary') +
+            '<span class="tv6-lm-status ' + (canBuildNow ? 'is-ready' : 'is-queued') + '" style="margin-left:0">' +
+            escapeHtml(queueStatusText) + '</span>' +
+            '<button type="button" class="tv6-lm-btn ' +
+            (isPlacingThis ? 'is-active' : (canBuildNow ? 'is-primary' : 'is-short-place')) +
             '" data-lm-action="place" data-lm-id="' + escapeHtml(lm.id) + '">' +
-            (isPlacingThis ? '📍 배치 중…' : '📍 지금 직접 배치') + '</button>' +
+            (isPlacingThis ? '📍 배치 중…' : (canBuildNow ? '📍 지금 직접 배치' : '📍 직접 배치 (자원 부족)')) + '</button>' +
             '<button type="button" class="tv6-lm-btn is-ghost" data-lm-action="unqueue" data-lm-id="' +
             escapeHtml(lm.id) + '">취소</button>' +
             '</div>';
@@ -1624,6 +1723,39 @@
             '</div>';
         }
 
+        var hasCriteria = Array.isArray(lm.criteria) && lm.criteria.length > 0;
+        var condProgressHtml = '';
+        if (st === 'locked') {
+          if (hasCriteria) {
+            condProgressHtml =
+              '<div class="tv6-lm-criteria">' +
+              lm.criteria.map(function (c) {
+                var isMet = !!(c && c.met);
+                var cLabel = (c && (c.label || c.text || c.name)) || '';
+                var isEraCrit = /시대$/.test(cLabel);
+                var chipText = cLabel;
+                if (isEraCrit) {
+                  chipText = isMet ? cLabel : (cLabel + ' 필요');
+                } else if (c && c.target != null) {
+                  var curVal = Math.max(0, Math.floor(Number(c.current) || 0));
+                  var tgtVal = Math.max(0, Math.floor(Number(c.target) || 0));
+                  var shownVal = Math.min(curVal, tgtVal);
+                  chipText = cLabel + ' ' + shownVal + '/' + tgtVal + (c.unit || '');
+                }
+                var icon = isMet ? '✅ ' : (isEraCrit ? '🔒 ' : '⏳ ');
+                return '<span class="tv6-lm-crit ' + (isMet ? 'is-met' : 'is-unmet') + '">' +
+                  icon + escapeHtml(chipText) + '</span>';
+              }).join('') +
+              '</div>';
+          } else {
+            condProgressHtml =
+              (lm.conditionText ? '<div class="tv6-lm-cond">' + escapeHtml(lm.conditionText) + '</div>' : '') +
+              (lm.progressText ? '<div class="tv6-lm-progress">📊 ' + escapeHtml(lm.progressText) + '</div>' : '');
+          }
+        } else if (st !== 'built' && lm.conditionText) {
+          condProgressHtml = '<div class="tv6-lm-cond">' + escapeHtml(lm.conditionText) + '</div>';
+        }
+
         return '<div class="tv6-lm-card ' + meta.cls + '" data-landmark-card="' + escapeHtml(lm.id) + '">' +
           '<div class="tv6-lm-head">' +
           '<span class="tv6-lm-name"><span>' + escapeHtml(lm.emoji || '🏛️') + '</span><span>' +
@@ -1631,12 +1763,8 @@
           '<span class="tv6-lm-era is-era-' + eraNum + '">' + eraNum + '시대</span>' +
           '<span class="tv6-lm-status ' + meta.cls + '">' + escapeHtml(meta.label) + '</span>' +
           '</div>' +
-          (lm.conditionText && st !== 'built'
-            ? '<div class="tv6-lm-cond">' + escapeHtml(lm.conditionText) + '</div>'
-            : '') +
-          (st === 'locked' && lm.progressText
-            ? '<div class="tv6-lm-progress">📊 ' + escapeHtml(lm.progressText) + '</div>'
-            : '') +
+          condProgressHtml +
+          costRowHtml +
           (st !== 'built' && bonusParts.length
             ? '<div class="tv6-lm-bonus">' + escapeHtml(bonusParts.join(' · ')) + '</div>'
             : '') +
@@ -1671,12 +1799,20 @@
     }
 
     // ==================== Focus Timer ====================
+    function getDefaultFocusPreset(presets) {
+      if (!presets || !presets.length) return null;
+      for (var i = 0; i < presets.length; i++) {
+        if (presets[i].id === 'pomodoro') return presets[i];
+      }
+      return presets[0];
+    }
+
     function getSelectedFocusPreset() {
       var presets = getFocusPresets();
       for (var i = 0; i < presets.length; i++) {
         if (presets[i].id === uiState.focusPresetId) return presets[i];
       }
-      return presets[0];
+      return getDefaultFocusPreset(presets);
     }
 
     function renderFocusPanel() {
@@ -1688,19 +1824,26 @@
 
       var presets = getFocusPresets();
       if (!uiState.focusPresetId && presets.length) {
-        uiState.focusPresetId = presets[0].id;
-        uiState.focusRemainingSec = presets[0].seconds;
+        var defaultPreset = getDefaultFocusPreset(presets);
+        if (defaultPreset) {
+          uiState.focusPresetId = defaultPreset.id;
+          uiState.focusRemainingSec = defaultPreset.seconds;
+        }
       }
       var activePreset = getSelectedFocusPreset();
 
       if (presetsEl) {
         presetsEl.innerHTML = presets
           .map(function (p) {
+            var isDemo = p.id === 'demo' || p.countsForStats === false;
             return (
               '<button type="button" class="tv6-preset-btn' +
-              (p.id === activePreset.id ? ' is-active' : '') +
+              (activePreset && p.id === activePreset.id ? ' is-active' : '') +
+              (isDemo ? ' is-demo' : '') +
               '" data-preset-id="' +
               escapeHtml(p.id) +
+              '" aria-pressed="' +
+              String(Boolean(activePreset && p.id === activePreset.id)) +
               '">' +
               escapeHtml(p.label) +
               '</button>'
@@ -1748,7 +1891,7 @@
           if (uiState.focusRemainingSec <= 0) {
             var preset = getSelectedFocusPreset();
             setFocusRunning(false);
-            uiState.focusRemainingSec = preset ? preset.seconds : 10;
+            uiState.focusRemainingSec = preset ? preset.seconds : 1500;
             if (sim && typeof sim.completeFocus === 'function' && preset) {
               runUserAction(function () { return sim.completeFocus(preset.id); });
               playSfx('playFocusDone');
@@ -3678,7 +3821,7 @@
         focusResetBtn.addEventListener('click', function () {
           setFocusRunning(false);
           var preset = getSelectedFocusPreset();
-          uiState.focusRemainingSec = preset ? preset.seconds : 10;
+          uiState.focusRemainingSec = preset ? preset.seconds : 1500;
           renderFocusPanel();
         });
       }
@@ -3733,6 +3876,16 @@
           var action = actBtn.getAttribute('data-lm-action');
           var lmId = actBtn.getAttribute('data-lm-id');
           if (action === 'place' && lmId) {
+            var curSt = sim.getState();
+            var targetLm = findLandmarkState(curSt, lmId);
+            var targetCost = (targetLm && targetLm.cost) || ((getLandmarkDef(lmId) || {}).cost) || null;
+            var isTargetAff = targetLm && targetLm.affordable !== undefined
+              ? !!targetLm.affordable
+              : canAfford(curSt && curSt.resources, targetCost);
+            if (!isTargetAff && uiState.selectedLandmarkId !== lmId) {
+              showToast('건설 자원이 부족합니다. "🤖 자동건설 추가 (자원 비축)"로 예약하면 자원이 모이는 대로 자동 착공됩니다!', 'warn');
+              return;
+            }
             setLandmarkBuildMode(uiState.selectedLandmarkId === lmId ? null : lmId);
           } else if (action === 'queue' && lmId && typeof sim.queueLandmarkForAutoBuild === 'function') {
             if (uiState.selectedLandmarkId === lmId) setBuildMode(null);

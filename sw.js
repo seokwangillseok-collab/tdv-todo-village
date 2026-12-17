@@ -1,4 +1,4 @@
-const CACHE_NAME = 'todo-village-pwa-v5';
+const CACHE_NAME = 'todo-village-pwa-v7';
 
 const PRECACHE_URLS = [
   './',
@@ -14,6 +14,10 @@ const PRECACHE_URLS = [
   './js/buildings-pack-d.js',
   './js/buildings-pack-landmarks.js',
   './js/buildings-pack-rural.js',
+  './js/buildings-pack-e1-medieval.js',
+  './js/buildings-pack-e2-renaissance.js',
+  './js/buildings-pack-e3-modern.js',
+  './js/buildings-pack-landmarks-2.js',
   './js/foundation-renderer.js',
   './js/audio-bgm.js',
   './js/ui-app.js',

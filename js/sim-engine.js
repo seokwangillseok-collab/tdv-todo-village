@@ -1123,73 +1123,166 @@
       }
     },
 
+    // Pure real-life productivity milestones: era gate + stats thresholds (see LANDMARK_METRICS).
     LANDMARKS: [
       {
         id: 'abbey', name: '대성당 수도원', emoji: '⛪', era: 1, radius: 2.3, bonusPop: 14, xp: 65, incomeGold: 22,
         desc: '회랑과 종탑을 갖춘 석조 수도원',
-        conditionText: '프로젝트 [대성당 수도원] 완수 + 할 일 8회', condition: { type: 'milestone', minEra: 1, projectId: 'proj_abbey', minTasks: 8 }
+        cost: { gold: 1500, wood: 300, stone: 400, cloth: 100, food: 90 },
+        conditionText: '누적 집중 60분 달성 + 플레이 3일 출석', condition: { type: 'milestone', minEra: 1, stats: { focusTotalMinutes: 60, activeDays: 3 } }
       },
       {
         id: 'manor', name: '영주의 석조 성채', emoji: '🏰', era: 1, radius: 2.3, bonusPop: 15, xp: 65, incomeGold: 25,
         desc: '언덕 위 성벽과 망루',
-        conditionText: '영지 Lv.5 + 영토 2단계(강변 영지) + 할 일 15회', condition: { type: 'milestone', minEra: 1, minLevel: 5, minTerritory: 2, minTasks: 15 }
+        cost: { gold: 1900, wood: 380, stone: 480, ore: 120, livestock: 90 },
+        conditionText: '장기 프로젝트 1개 완수 + 할 일 15회 완료', condition: { type: 'milestone', minEra: 1, stats: { longProjectsCompleted: 1, todosCompleted: 15 } }
       },
       {
         id: 'stone_aqueduct', name: '고대 석조 수로교', emoji: '🌉', era: 1, radius: 2.4, bonusPop: 12, xp: 55, incomeGold: 18,
         desc: '돌 아치 위로 물이 흐르는 수로교',
-        conditionText: '영지 Lv.3 달성 + 할 일/습관/집중 5회 완료', condition: { type: 'milestone', minEra: 1, minLevel: 3, minTasks: 5 }
+        cost: { gold: 1200, wood: 280, stone: 540, ore: 90 },
+        conditionText: '습관 3일 연속 달성 + 할 일 5회 완료', condition: { type: 'milestone', minEra: 1, stats: { maxHabitStreak: 3, todosCompleted: 5 } }
       },
       {
         id: 'tournament_arena', name: '기사단 마상경기장', emoji: '⚔️', era: 1, radius: 2.4, bonusPop: 14, xp: 60, incomeGold: 20,
         desc: '목조 관람석이 있는 마상경기장',
-        conditionText: '할 일/습관/집중 10회 완료 + 건물 22채 보유', condition: { type: 'milestone', minEra: 1, minTasks: 10, minBuildings: 22 }
+        cost: { gold: 1700, wood: 420, stone: 360, livestock: 110, cloth: 80 },
+        conditionText: '기한 내 할 일 5회 완료 + 집중 타이머 3회 완주', condition: { type: 'milestone', minEra: 1, stats: { onTimeTodosCompleted: 5, focusCount: 3 } }
       },
       {
         id: 'clock_tower', name: '대광장 시계탑', emoji: '🕰️', era: 2, radius: 2.1, bonusPop: 16, xp: 75, incomeGold: 28,
         desc: '광장에 시간을 알리는 시계탑',
-        conditionText: '2시대(르네상스) + 프로젝트 [대광장 시계탑] 완수 + Lv.6', condition: { type: 'milestone', minEra: 2, projectId: 'proj_clock', minLevel: 6 }
+        cost: { gold: 3600, wood: 500, stone: 640, craft: 180, knowledge: 150 },
+        conditionText: '2시대 + 습관 7일 연속 + 플레이 7일 출석', condition: { type: 'milestone', minEra: 2, stats: { maxHabitStreak: 7, activeDays: 7 } }
       },
       {
         id: 'duomo_cathedral', name: '피렌체 붉은 돔 대성당', emoji: '🕌', era: 2, radius: 2.5, bonusPop: 22, xp: 90, incomeGold: 36,
         desc: '붉은 벽돌 돔과 대리석 외벽',
-        conditionText: '2시대 + 영지 Lv.7 + 할 일 22회 + 건물 28채', condition: { type: 'milestone', minEra: 2, minLevel: 7, minTasks: 22, minBuildings: 28 },
+        cost: { gold: 5200, wood: 640, stone: 880, craft: 240, wine: 180 },
+        conditionText: '2시대 + 1시간 이상 깊은 할 일 10회 + 누적 집중 180분', condition: { type: 'milestone', minEra: 2, stats: { deepTodosCompleted: 10, focusTotalMinutes: 180 } },
         produces: { key: 'culture', ratePerMin: 4 }
       },
       {
         id: 'royal_palace', name: '르네상스 왕궁·정원', emoji: '👑', era: 2, radius: 2.6, bonusPop: 24, xp: 95, incomeGold: 40,
         desc: '화단과 분수를 품은 왕궁',
-        conditionText: '2시대 + Lv.8 + 건물 34채 + 장기 프로젝트 1개 완수(또는 할 일 35회)', condition: { type: 'milestone', minEra: 2, minLevel: 8, minBuildings: 34, minLongProjectsOrTasks: { longProjects: 1, tasks: 35 } },
+        cost: { gold: 6200, wood: 740, stone: 940, craft: 260, knowledge: 240 },
+        conditionText: '2시대 + 장기 프로젝트 3개 완수 + 기한 내 완료 15회', condition: { type: 'milestone', minEra: 2, stats: { longProjectsCompleted: 3, onTimeTodosCompleted: 15 } },
         produces: { key: 'craft', ratePerMin: 5 }
       },
       {
         id: 'grand_colosseum', name: '고전 대원형극장', emoji: '🏛️', era: 2, radius: 2.6, bonusPop: 20, xp: 85, incomeGold: 34,
         desc: '석조 아치가 둘러싼 원형극장',
-        conditionText: '2시대 + 영토 3단계(언덕 장원) + 할 일 28회', condition: { type: 'milestone', minEra: 2, minTerritory: 3, minTasks: 28 },
+        cost: { gold: 4600, wood: 720, stone: 860, wine: 200, ore: 170 },
+        conditionText: '2시대 + 할 일 30회 완료 + 일정·이벤트 5회 완료', condition: { type: 'milestone', minEra: 2, stats: { todosCompleted: 30, eventsCompleted: 5 } },
         produces: { key: 'wine', ratePerMin: 5 }
       },
       {
         id: 'observatory', name: '왕립 천문·박물관', emoji: '🔭', era: 3, radius: 2.3, bonusPop: 22, xp: 100, incomeGold: 38,
         desc: '관측 돔과 표본 전시실',
-        conditionText: '3시대(근대 유럽) + 프로젝트 [왕립 천문·박물관] 완수 + Lv.9', condition: { type: 'milestone', minEra: 3, projectId: 'proj_observatory', minLevel: 9 },
+        cost: { gold: 9500, wood: 860, stone: 1000, steel: 260, culture: 220 },
+        conditionText: '3시대 + 집중 15회 완주 + 누적 집중 450분', condition: { type: 'milestone', minEra: 3, stats: { focusCount: 15, focusTotalMinutes: 450 } },
         produces: { key: 'knowledge', ratePerMin: 6 }
-      },
-      {
-        id: 'iron_spire', name: '만국박람회 철탑', emoji: '🗼', era: 3, radius: 2.4, bonusPop: 28, xp: 115, incomeGold: 50,
-        desc: '철골 격자가 드러난 전망탑',
-        conditionText: '3시대 + Lv.11 + 건물 42채 + 할 일 55회', condition: { type: 'milestone', minEra: 3, minLevel: 11, minBuildings: 42, minTasks: 55 },
-        produces: { key: 'steel', ratePerMin: 6 }
       },
       {
         id: 'crystal_palace', name: '대수정궁 박람회장', emoji: '💎', era: 3, radius: 2.7, bonusPop: 26, xp: 110, incomeGold: 46,
         desc: '유리와 철골로 지은 전시장',
-        conditionText: '3시대 + 영토 4단계(백작령 도시) + 할 일 45회', condition: { type: 'milestone', minEra: 3, minTerritory: 4, minTasks: 45 },
+        cost: { gold: 13500, wood: 900, stone: 1200, steam: 360, culture: 300, coal: 240 },
+        conditionText: '3시대 + 습관 14일 연속 + 출석 14일 + 할 일 50회', condition: { type: 'milestone', minEra: 3, stats: { maxHabitStreak: 14, activeDays: 14, todosCompleted: 50 } },
         produces: { key: 'steam', ratePerMin: 6 }
+      },
+      {
+        id: 'iron_spire', name: '만국박람회 철탑', emoji: '🗼', era: 3, radius: 2.4, bonusPop: 28, xp: 115, incomeGold: 50,
+        desc: '철골 격자가 드러난 전망탑',
+        cost: { gold: 12000, wood: 1000, stone: 1350, steel: 400, coal: 300, steam: 220 },
+        conditionText: '3시대 + 장기 프로젝트 5개 완수 + 깊은 할 일 25회', condition: { type: 'milestone', minEra: 3, stats: { longProjectsCompleted: 5, deepTodosCompleted: 25 } },
+        produces: { key: 'steel', ratePerMin: 6 }
       },
       {
         id: 'grand_opera', name: '파리 그랑 오페라 궁전', emoji: '🎻', era: 3, radius: 2.6, bonusPop: 30, xp: 125, incomeGold: 55,
         desc: '대계단과 조각이 있는 오페라 극장',
-        conditionText: '3시대 + 영토 5단계 + [그랑 오페라] 프로젝트 + 장기 프로젝트 2개(또는 할 일 70회)', condition: { type: 'milestone', minEra: 3, minTerritory: 5, projectId: 'proj_opera', minLongProjectsOrTasks: { longProjects: 2, tasks: 70 } },
+        cost: { gold: 15000, wood: 1100, stone: 1300, culture: 420, steel: 280 },
+        conditionText: '3시대 + 출석 30일 + 할 일 100회 + 습관 21일 연속', condition: { type: 'milestone', minEra: 3, stats: { activeDays: 30, todosCompleted: 100, maxHabitStreak: 21 } },
         produces: { key: 'culture', ratePerMin: 8 }
+      },
+      {
+        id: 'fortress_citadel', name: '왕국 성채 요새', emoji: '🛡️', era: 1, radius: 2.6, bonusPop: 18, xp: 70, incomeGold: 30,
+        desc: '두꺼운 성벽과 네 개의 탑이 지켜 선 왕국의 요새',
+        cost: { gold: 2400, wood: 480, stone: 560, ore: 180, food: 120 },
+        conditionText: '짧은 할 일(30분 이하) 10회 + 습관 체크 10회', condition: { type: 'milestone', minEra: 1, stats: { quickTodosCompleted: 10, habitChecks: 10 } }
+      },
+      {
+        id: 'great_windmill_keep', name: '대풍차 곡창 요새', emoji: '🌾', era: 1, radius: 2.5, bonusPop: 16, xp: 65, incomeGold: 26,
+        desc: '거대한 풍차와 곡창을 품은 방어 탑',
+        cost: { gold: 1400, wood: 360, stone: 340, food: 150, livestock: 80 },
+        conditionText: '할 일 12회 완료 + 플레이 4일 출석', condition: { type: 'milestone', minEra: 1, stats: { todosCompleted: 12, activeDays: 4 } }
+      },
+      {
+        id: 'pilgrim_basilica', name: '순례자 대성당', emoji: '🕊️', era: 1, radius: 2.6, bonusPop: 19, xp: 70, incomeGold: 32,
+        desc: '순례자들이 모여드는 로마네스크 대성당',
+        cost: { gold: 2000, wood: 340, stone: 480, cloth: 130, food: 100 },
+        conditionText: '집중 타이머 5회 완주 + 누적 집중 100분', condition: { type: 'milestone', minEra: 1, stats: { focusCount: 5, focusTotalMinutes: 100 } }
+      },
+      {
+        id: 'round_table_hall', name: '원탁 기사 대연회장', emoji: '⚔️', era: 1, radius: 2.5, bonusPop: 18, xp: 68, incomeGold: 28,
+        desc: '기사들이 둘러앉는 거대한 원탁 연회장',
+        cost: { gold: 1800, wood: 440, stone: 400, livestock: 120, cloth: 90 },
+        conditionText: '일정·이벤트 3회 완료 + 기한 내 할 일 8회', condition: { type: 'milestone', minEra: 1, stats: { eventsCompleted: 3, onTimeTodosCompleted: 8 } }
+      },
+      {
+        id: 'venice_doge_palace', name: '베네치아 두칼레 궁전', emoji: '🦁', era: 2, radius: 2.7, bonusPop: 25, xp: 100, incomeGold: 44,
+        desc: '분홍 대리석 아케이드가 물가를 따라 이어진 총독 궁전',
+        cost: { gold: 5800, wood: 700, stone: 900, knowledge: 260, wine: 200 },
+        conditionText: '2시대 + 할 일 40회 + 기한 내 완료 20회', condition: { type: 'milestone', minEra: 2, stats: { todosCompleted: 40, onTimeTodosCompleted: 20 } },
+        produces: { key: 'culture', ratePerMin: 5 }
+      },
+      {
+        id: 'renaissance_bridge_plaza', name: '폰테 베키오 상점교', emoji: '🌉', era: 2, radius: 2.6, bonusPop: 22, xp: 92, incomeGold: 42,
+        desc: '다리 위에 금은방과 상점이 늘어선 아치 다리',
+        cost: { gold: 4200, wood: 560, stone: 780, craft: 220, ore: 180 },
+        conditionText: '2시대 + 습관 체크 25회 + 습관 10일 연속', condition: { type: 'milestone', minEra: 2, stats: { habitChecks: 25, maxHabitStreak: 10 } },
+        produces: { key: 'craft', ratePerMin: 6 }
+      },
+      {
+        id: 'medici_botanical_villa', name: '메디치 대정원 별궁', emoji: '🌿', era: 2, radius: 2.7, bonusPop: 24, xp: 96, incomeGold: 40,
+        desc: '정형 화단과 분수가 펼쳐진 메디치가의 별궁',
+        cost: { gold: 4800, wood: 520, stone: 640, wine: 240, knowledge: 160 },
+        conditionText: '2시대 + 출석 10일 + 장기 프로젝트 2개 완수', condition: { type: 'milestone', minEra: 2, stats: { activeDays: 10, longProjectsCompleted: 2 } },
+        produces: { key: 'wine', ratePerMin: 6 }
+      },
+      {
+        id: 'grand_bell_campanile', name: '산마르코 대종탑', emoji: '🔔', era: 2, radius: 2.2, bonusPop: 23, xp: 94, incomeGold: 40,
+        desc: '광장을 굽어보는 붉은 벽돌 종탑',
+        cost: { gold: 3400, wood: 480, stone: 620, ore: 160, knowledge: 200 },
+        conditionText: '2시대 + 집중 10회 완주 + 누적 집중 240분(4시간)', condition: { type: 'milestone', minEra: 2, stats: { focusCount: 10, focusTotalMinutes: 240 } },
+        produces: { key: 'knowledge', ratePerMin: 6 }
+      },
+      {
+        id: 'grand_central_terminus', name: '유럽 대중앙역', emoji: '🚂', era: 3, radius: 2.8, bonusPop: 32, xp: 130, incomeGold: 60,
+        desc: '철골 유리 지붕 아래 대륙 열차가 모이는 종착역',
+        cost: { gold: 14000, wood: 1150, stone: 1450, steel: 380, steam: 360, coal: 300 },
+        conditionText: '3시대 + 할 일 75회 + 일정·이벤트 12회', condition: { type: 'milestone', minEra: 3, stats: { todosCompleted: 75, eventsCompleted: 12 } },
+        produces: { key: 'steam', ratePerMin: 9 }
+      },
+      {
+        id: 'national_pantheon', name: '대판테온 영묘', emoji: '🏛️', era: 3, radius: 2.8, bonusPop: 30, xp: 125, incomeGold: 56,
+        desc: '거대한 돔과 기둥이 위인들을 모신 신전',
+        cost: { gold: 11000, wood: 1050, stone: 1400, culture: 340, steel: 260 },
+        conditionText: '3시대 + 깊은 할 일(1시간+) 35회 + 누적 집중 600분(10시간)', condition: { type: 'milestone', minEra: 3, stats: { deepTodosCompleted: 35, focusTotalMinutes: 600 } },
+        produces: { key: 'knowledge', ratePerMin: 9 }
+      },
+      {
+        id: 'royal_botanic_dome', name: '왕립 대식물원 돔', emoji: '🌺', era: 3, radius: 2.7, bonusPop: 28, xp: 115, incomeGold: 52,
+        desc: '열대 식물이 가득한 철골 유리 돔 식물원',
+        cost: { gold: 8500, wood: 800, stone: 900, culture: 300, steam: 240, coal: 200 },
+        conditionText: '3시대 + 습관 체크 60회 + 출석 21일', condition: { type: 'milestone', minEra: 3, stats: { habitChecks: 60, activeDays: 21 } },
+        produces: { key: 'culture', ratePerMin: 8 }
+      },
+      {
+        id: 'world_expo_palace', name: '만국박람회 그랑팔레', emoji: '🌐', era: 3, radius: 2.9, bonusPop: 36, xp: 140, incomeGold: 70,
+        desc: '세계의 발명품이 전시되는 거대한 유리 박람회 궁전',
+        cost: { gold: 15000, wood: 1150, stone: 1450, culture: 420, steel: 320, steam: 300 },
+        conditionText: '3시대 + 장기 프로젝트 8개 + 기한 내 완료 40회 + 출석 45일', condition: { type: 'milestone', minEra: 3, stats: { longProjectsCompleted: 8, onTimeTodosCompleted: 40, activeDays: 45 } },
+        produces: { key: 'culture', ratePerMin: 10 }
       }
     ],
 
@@ -1200,9 +1293,10 @@
     },
 
     FOCUS_PRESETS: {
-      demo: { id: 'demo', label: '10초 체험', seconds: 10, gold: 60, wood: 25, stone: 20, xp: 20 },
-      pomodoro: { id: 'pomodoro', label: '25분 집중', seconds: 1500, gold: 180, wood: 60, stone: 48, xp: 55 },
-      deep: { id: 'deep', label: '50분 몰입', seconds: 3000, gold: 380, wood: 120, stone: 96, xp: 110 }
+      demo: { id: 'demo', label: '10초 체험 (통계 미포함)', seconds: 10, minutes: 0, isDemo: true, gold: 60, wood: 25, stone: 20, xp: 20, reward: { gold: 60, wood: 25, stone: 20, xp: 20 } },
+      quick15: { id: 'quick15', label: '15분 짧은 집중', seconds: 900, minutes: 15, isDemo: false, gold: 95, wood: 45, stone: 32, xp: 75, reward: { gold: 95, wood: 45, stone: 32, xp: 75 } },
+      pomodoro: { id: 'pomodoro', label: '25분 뽀모도로', seconds: 1500, minutes: 25, isDemo: false, gold: 180, wood: 60, stone: 48, xp: 55, reward: { gold: 180, wood: 60, stone: 48, xp: 55 } },
+      deep: { id: 'deep', label: '50분 딥워크', seconds: 3000, minutes: 50, isDemo: false, gold: 380, wood: 120, stone: 96, xp: 110, reward: { gold: 380, wood: 120, stone: 96, xp: 110 } }
     },
 
     // Gold sinks & productivity boosters
@@ -1248,6 +1342,188 @@
   // 3. Helper Utilities
   // =========================================================================
 
+  // ---- Expansion pack: 49 additional regular buildings (data-driven; 100 total) ----
+  (function registerExpansionBuildings() {
+    var COST_KEYS = { g: 'gold', w: 'wood', s: 'stone', fo: 'food', lv: 'livestock', cl: 'cloth', or: 'ore', cr: 'craft',
+      wi: 'wine', kn: 'knowledge', co: 'coal', st: 'steel', sm: 'steam', cu: 'culture' };
+    function parseCost(text) {
+      var out = {};
+      text.split(' ').forEach(function (token) {
+        var m = /^([a-z]+)(\d+)$/.exec(token);
+        out[COST_KEYS[m[1]]] = Number(m[2]);
+      });
+      return out;
+    }
+    // [id, era, category, emoji, radius, eraNames, eraDescs, cost, pop, xp, incomeGold, produces, flags]
+    // produces: [primaryKey, rate] or [primaryKey, rate, secondaryKey, rate]; flags: 'r' = riversideOnly
+    var SPECS = [
+      ['cooper', 1, 'craft', '🪣', 1.2, ['술통 공방', '길드 통장이 공방', '근대 제통 공장'],
+        ['통장이가 나무판을 휘어 맥주통과 물통을 짜 맞춥니다.', '길드 장인들이 오크통에 쇠테를 둘러 포도주 저장용 통을 만듭니다.', '증기 톱과 압착기로 균일한 통을 대량으로 만들어 출하합니다.'],
+        'g170 w85 s30 fo15', 2, 24, 5, null, ''],
+      ['tannery', 1, 'craft', '🥾', 1.3, ['무두질 공방', '길드 가죽 공방', '근대 제혁소'],
+        ['가죽을 잿물에 담가 무두질해 장화와 허리띠를 만듭니다.', '염색한 고급 가죽으로 안장과 책 표지를 만듭니다.', '약품 통에서 가죽을 무두질해 공장에 공급합니다.'],
+        'g200 w70 s55 lv14', 2, 26, 6, null, ''],
+      ['pottery', 1, 'craft', '🏺', 1.2, ['토기 가마', '유약 도자 공방', '근대 도자 공장'],
+        ['물레를 돌려 빚은 항아리와 그릇을 가마에서 굽습니다.', '유약을 입힌 도자기에 푸른 무늬를 그려 넣습니다.', '틀과 가스 가마로 식기 세트를 대량 생산합니다.'],
+        'g160 w65 s50 cl12', 2, 24, 5, null, ''],
+      ['apiary', 1, 'craft', '🐝', 1.3, ['양봉장', '수도원 꿀벌 농원', '근대 양봉 농원'],
+        ['나무 벌통에서 꿀벌이 꿀을 모으고 아이들이 벌집을 살핍니다.', '수도원 정원에서 꿀과 밀랍을 거두어 초와 과자를 만듭니다.', '이동식 벌통 상자로 꿀을 체계적으로 수확합니다.'],
+        'g140 w60 s25 fo25', 2, 22, 4, ['food', 4], ''],
+      ['orchard', 1, 'craft', '🍎', 1.7, ['과수원', '돌담 과수원', '근대 과수 농원'],
+        ['사과와 배나무가 줄지어 선 언덕 과수원입니다.', '돌담으로 둘러싼 과수원에서 과일과 사과술을 빚습니다.', '품종을 나누어 가꾸고 나무 상자에 담아 도시로 보냅니다.'],
+        'g190 w75 s35 fo20', 2, 24, 5, ['food', 5], ''],
+      ['butcher', 1, 'craft', '🥩', 1.2, ['푸줏간', '길드 정육점', '근대 정육 시장'],
+        ['도마 위에서 고기를 다듬어 갈고리에 매달아 팝니다.', '길드 정육점이 소금에 절인 햄과 소시지를 내놓습니다.', '유리 진열장에 정리된 고기가 시장 손님을 맞이합니다.'],
+        'g210 w70 s55 lv20 fo15', 2, 26, 6, null, ''],
+      ['chandler', 1, 'craft', '🕯️', 1.1, ['양초 공방', '밀랍 양초 공방', '가스등 양초 상점'],
+        ['동물 기름과 심지를 녹여 양초를 굳힙니다.', '밀랍 양초를 향초와 성당용 큰 초로 만듭니다.', '가스등 시대에도 선물용 양초를 찾는 손님이 이어집니다.'],
+        'g170 w55 s40 lv15 cl10', 2, 22, 5, null, ''],
+      ['herbalist', 1, 'living', '🌿', 1.3, ['약초꾼 오두막', '수도원 약초 정원사', '근대 약용 식물원'],
+        ['초가 처마에 약초 다발이 걸린 숲속 오두막입니다.', '수도원 정원사가 약초를 구분해 환자에게 나누어 줍니다.', '유리 온실에서 약용 식물을 기르고 이름표를 붙입니다.'],
+        'g150 w60 s35 fo20', 2, 22, 4, null, ''],
+      ['fletcher', 1, 'craft', '🏹', 1.2, ['활 공방', '길드 궁수 공방', '근대 사냥 용품점'],
+        ['주목 나무를 깎아 활을 만들고 깃털을 붙여 화살을 만듭니다.', '길드 장인이 정확한 활과 화살통을 만들어 기사단에 납품합니다.', '사냥 클럽 신사들이 정교한 활과 장비를 둘러봅니다.'],
+        'g200 w95 s45 or10', 2, 25, 5, null, ''],
+      ['charcoal_kiln', 1, 'mill', '🔥', 1.4, ['숯가마', '목탄 가마', '근대 코크스 가마'],
+        ['흙으로 덮은 장작더미에서 연기가 피어올라 숯이 구워집니다.', '벽돌 가마가 대장간과 유리 공방에 쓸 숯을 꾸준히 공급합니다.', '밀폐 가마에서 석탄을 구워 강한 코크스를 만듭니다.'],
+        'g240 w110 s55 or15', 2, 28, 7, ['wood', 8, 'coal', 6], ''],
+      ['fisherman_hut', 1, 'craft', '🎣', 1.1, ['어부의 오두막', '강변 어시장', '근대 수산 시장'],
+        ['강가 말뚝 위 오두막에서 그물을 말리고 물고기를 손질합니다.', '아침마다 어부들이 잡은 생선을 늘어놓고 흥정합니다.', '얼음을 채운 상자에 담긴 생선이 기차 시간에 맞춰 출하됩니다.'],
+        'g180 w80 s30 cl15', 2, 24, 6, ['food', 7], 'r'],
+      ['granary', 1, 'mill', '🌾', 1.5, ['곡식 창고', '석조 곡창', '근대 곡물 저장소'],
+        ['높은 마루 위에 곡식 자루를 쌓아 쥐와 습기를 피합니다.', '두꺼운 석벽 곡창이 흉년에 대비해 곡식을 보관합니다.', '철제 저장고와 도르래로 곡물을 옮기고 무게를 답니다.'],
+        'g230 w100 s70 fo30', 3, 30, 7, ['food', 8], ''],
+      ['watchtower', 1, 'living', '🗼', 1.25, ['감시 망루', '석조 감시탑', '근대 전망 망루'],
+        ['파수꾼이 나무 망루에서 길과 강을 살피며 종을 칩니다.', '석조 탑 꼭대기에서 횃불 신호로 소식을 전합니다.', '전망대가 된 옛 탑에서 시민들이 마을 전경을 내려다봅니다.'],
+        'g260 w90 s110 or12', 2, 26, 6, null, ''],
+      ['guild_hall', 1, 'culture', '🏛️', 1.7, ['길드 회관', '상인 길드 회관', '근대 상공회의소'],
+        ['장인과 상인이 모여 가격과 규칙을 정하는 목조 회관입니다.', '문장이 걸린 회관에서 길드 대표들이 계약과 분쟁을 조정합니다.', '상공인들이 시장 소식과 교역 정책을 논의하는 회의소입니다.'],
+        'g340 w120 s110 cl25 fo20', 4, 32, 9, null, ''],
+      ['stone_mason', 1, 'craft', '🧱', 1.4, ['석공 작업장', '석공 길드 공방', '근대 석재 가공소'],
+        ['석공이 망치와 정으로 돌을 네모나게 다듬습니다.', '길드 석공들이 성당 기둥과 아치용 돌을 조각합니다.', '동력 톱과 크레인으로 석재를 규격대로 가공합니다.'],
+        'g270 w80 s90 or20', 3, 28, 7, ['stone', 7, 'ore', 4], ''],
+      ['stable', 1, 'living', '🐴', 1.6, ['마구간', '귀족 마구간', '근대 승마 마방'],
+        ['말에게 건초를 먹이고 편자를 갈아 주는 마구간입니다.', '귀족의 명마를 기르고 안장과 마구를 잘 갖추어 둡니다.', '승마 클럽 손님이 말을 빌리고 마부가 마차를 준비합니다.'],
+        'g240 w115 s60 fo30', 3, 26, 7, ['livestock', 7], ''],
+
+      ['perfumer', 2, 'craft', '🌸', 1.25, ['향초 공방', '르네상스 향수 공방', '근대 향수 조향소'],
+        ['꽃잎과 허브를 말려 향주머니와 향초를 만듭니다.', '증류기로 꽃에서 향을 뽑아 귀족 부인에게 팔 향수를 만듭니다.', '조향사가 향료를 섞어 유리병에 담고 상표를 붙입니다.'],
+        'g620 w110 s100 wi25 cr25', 3, 34, 13, ['craft', 6], ''],
+      ['jeweler', 2, 'culture', '💍', 1.25, ['금은 세공소', '르네상스 보석 공방', '근대 보석 상점'],
+        ['금속을 두드려 반지와 장신구를 만드는 작은 세공소입니다.', '보석 세공사가 귀족 의뢰로 목걸이와 문장 반지를 만듭니다.', '유리장 속 보석을 점원이 천 위에 꺼내 보여 줍니다.'],
+        'g880 w100 s120 cr40 kn20', 3, 38, 20, ['craft', 6], ''],
+      ['luthier', 2, 'culture', '🎻', 1.3, ['악기 공방', '현악기 제작 공방', '근대 악기 제조소'],
+        ['장인이 나무를 깎아 류트와 피리를 만들고 줄을 맵니다.', '바이올린 몸통에 니스를 바르고 소리를 확인합니다.', '작업대마다 건반과 관악기 부품이 놓인 제조소입니다.'],
+        'g760 w140 s100 cr35 kn20', 3, 36, 17, ['craft', 5, 'culture', 4], ''],
+      ['silk_dyer', 2, 'craft', '🧶', 1.35, ['염색 공방', '비단 염색 공방', '근대 염료 공장'],
+        ['큰 통에서 식물 염료로 천을 물들여 볕에 널어 말립니다.', '선명한 붉은색과 푸른색으로 비단을 염색합니다.', '화학 염료를 연구해 색이 쉽게 바래지 않는 천을 만듭니다.'],
+        'g680 w120 s110 cl40 wi20', 3, 34, 15, ['cloth', 8], ''],
+      ['bookbinder', 2, 'craft', '📖', 1.2, ['제본 공방', '르네상스 제본소', '근대 제본·출판소'],
+        ['낱장을 모아 실로 꿰매고 가죽 표지를 붙입니다.', '금박 문양을 찍어 장정본을 만들고 학자에게 납품합니다.', '기계 제본기가 책을 빠르게 묶어 서점으로 보냅니다.'],
+        'g640 w110 s100 cr25 kn30', 3, 34, 14, ['knowledge', 5], ''],
+      ['spice_house', 2, 'culture', '🧂', 1.4, ['향신료 창고', '동방 향신료 상회', '근대 식민지 상점'],
+        ['후추와 계피 자루가 향긋하게 쌓여 있는 창고입니다.', '동방에서 온 향신료를 저울에 달아 요리사와 약제사에게 팝니다.', '향신료와 차, 커피를 이국적인 포장으로 판매합니다.'],
+        'g820 w100 s120 fo30 wi30', 4, 36, 18, ['wine', 5], ''],
+      ['botanical_courtyard', 2, 'living', '🌳', 1.7, ['약초 안뜰', '식물 정원 중정', '근대 식물 수집원'],
+        ['담장 안뜰에 약초와 향기로운 꽃을 구획 지어 심었습니다.', '회랑으로 둘러싼 중정에 희귀한 식물이 자랍니다.', '탐험가들이 가져온 식물에 이름표를 달아 전시합니다.'],
+        'g700 w140 s110 fo40 wi20', 4, 32, 13, null, ''],
+      ['fencing_school', 2, 'culture', '🤺', 1.4, ['검술 도장', '르네상스 검술 학교', '근대 펜싱 클럽'],
+        ['목검을 든 견습생들이 기본 자세를 반복해 익힙니다.', '검술 사범이 가는 검 다루는 법과 예절을 가르칩니다.', '흰 복장의 회원들이 대결하며 승부를 겨룹니다.'],
+        'g720 w130 s110 cr30 or20', 4, 34, 15, null, ''],
+      ['academy_music', 2, 'culture', '🎼', 1.6, ['성가 학당', '음악 아카데미', '근대 음악원'],
+        ['성가대 소년들이 악보를 보며 성가를 연습합니다.', '화성과 작곡을 가르치는 음악 아카데미입니다.', '연습실마다 피아노와 현악기 소리가 흘러나옵니다.'],
+        'g940 w120 s140 cr30 kn45', 5, 40, 20, ['knowledge', 6], ''],
+      ['terracotta_kiln', 2, 'mill', '🧱', 1.6, ['기와 가마', '테라코타 가마', '근대 벽돌 가마'],
+        ['흙을 틀에 찍어 말린 뒤 가마에서 기와를 굽습니다.', '붉은 테라코타 기와와 화분이 가마에서 나옵니다.', '대형 가마가 벽돌과 타일을 쉬지 않고 구워 냅니다.'],
+        'g650 w150 s130 or35 cr20', 4, 32, 14, ['stone', 7, 'craft', 5], ''],
+      ['mosaic_studio', 2, 'craft', '🎨', 1.3, ['모자이크 공방', '모자이크 스튜디오', '근대 타일 공방'],
+        ['색 돌을 잘게 깨어 바닥 무늬를 맞추어 봅니다.', '작은 유리 조각으로 성당 벽화를 붙이는 장인들이 일합니다.', '타일로 카페와 역사를 장식할 패턴을 설계합니다.'],
+        'g760 w100 s150 cr40 wi15', 3, 36, 16, ['craft', 6], ''],
+      ['observing_tower', 2, 'culture', '🔭', 1.3, ['관측 망루', '천문 관측탑', '근대 관측소'],
+        ['밤하늘의 별 위치를 기록하는 낮은 관측 망루입니다.', '황동 천문기구로 행성과 달을 관측하는 학자들이 모입니다.', '회전 돔의 망원경으로 시민들에게 별을 보여 줍니다.'],
+        'g980 w120 s190 cr30 kn45', 4, 40, 20, ['knowledge', 6], ''],
+      ['merchant_palazzo', 2, 'living', '🏠', 1.8, ['상인 저택', '상인 팔라초', '근대 상업 저택'],
+        ['아래층은 가게, 위층은 가족이 사는 상인의 석조 저택입니다.', '안뜰과 회랑을 갖춘 부유한 상인의 팔라초입니다.', '상회 사무실과 응접실이 한 건물에 어우러졌습니다.'],
+        'g1000 w150 s190 cl40 cr30 wi30', 7, 42, 22, null, ''],
+      ['public_bath', 2, 'living', '🛁', 1.6, ['공중 목욕탕', '대리석 공중욕장', '근대 온천 욕장'],
+        ['물을 데워 주민이 함께 씻고 쉬는 공중 목욕탕입니다.', '대리석 욕조와 증기실에서 시민들이 피로를 풉니다.', '타일 욕장에서 요양객이 온천수에 몸을 담급니다.'],
+        'g680 w100 s170 wi20 kn15', 5, 34, 14, null, ''],
+      ['customs_house', 2, 'culture', '🛃', 1.5, ['세관 검문소', '강변 세관', '근대 항만 세관'],
+        ['강가에서 배의 짐을 확인하고 통행세를 걷습니다.', '관리들이 화물 장부를 대조해 관세를 매깁니다.', '인장이 찍힌 서류가 오가는 항만 세관입니다.'],
+        'g900 w150 s150 cr30 kn30', 4, 36, 21, null, 'r'],
+      ['venetian_pier', 2, 'mill', '🚤', 1.5, ['곤돌라 선착장', '베네치아 부두', '근대 수상 정거장'],
+        ['길쭉한 곤돌라가 말뚝에 묶여 손님을 기다립니다.', '색칠한 말뚝과 아치 부두에 상인들의 작은 배가 오갑니다.', '수상 버스가 정해진 시각에 승객을 싣고 떠납니다.'],
+        'g860 w170 s130 cl30 cr25', 4, 34, 22, null, 'r'],
+      ['bell_foundry', 2, 'mill', '🔔', 1.5, ['종 주조소', '교회 종 주조소', '근대 청동 주조소'],
+        ['큰 거푸집에 청동을 부어 종을 만듭니다.', '교회와 시청에 설치할 종을 식혀 소리를 점검합니다.', '정밀한 주형으로 종과 청동 장식을 주조합니다.'],
+        'g780 w130 s140 or45 cr25', 4, 36, 17, ['ore', 7, 'craft', 4], ''],
+
+      ['patisserie', 3, 'culture', '🥐', 1.3, ['제과 점포', '궁정 제과점', '파리 파티스리'],
+        ['오븐에서 갓 나온 빵과 과자가 줄지어 놓입니다.', '귀족 식탁에 오를 정교한 설탕 과자를 만듭니다.', '유리 진열장 속 케이크와 마카롱이 줄지어 반짝입니다.'],
+        'g1250 w180 s190 fo50 st15 cu25', 4, 42, 22, ['food', 6, 'culture', 4], ''],
+      ['tailor_salon', 3, 'culture', '🧥', 1.35, ['재단사 점포', '귀족 양복점', '파리 맞춤 살롱'],
+        ['재단사가 치수를 재어 옷감을 자르고 바느질합니다.', '귀족을 위해 모직과 비단으로 복장을 맞춥니다.', '유행 잡지에서 고른 드레스를 살롱에서 맞춰 줍니다.'],
+        'g1400 w170 s180 cl60 st15 cu30', 4, 44, 24, ['cloth', 7, 'culture', 4], ''],
+      ['photo_studio', 3, 'culture', '📷', 1.25, ['초상 화실', '초상화 공방', '사진관'],
+        ['화가가 손님의 초상을 연필로 스케치합니다.', '초상화가가 가족의 모습을 유화로 그립니다.', '삼각대 위 카메라 앞에서 시민이 처음 사진을 찍습니다.'],
+        'g1500 w140 s170 st25 sm20 cu35', 3, 44, 24, ['culture', 5], ''],
+      ['bookshop_arcade', 3, 'culture', '📚', 1.6, ['책방', '회랑 서점', '유리 아케이드 서점가'],
+        ['작은 책방에서 손으로 베낀 책을 빌려 줍니다.', '인쇄본이 선반에 가득한 회랑 서점입니다.', '유리 지붕 아래 헌책방과 서점이 줄지어 서 있습니다.'],
+        'g1350 w170 s200 kn35 cu35', 5, 42, 22, ['knowledge', 6], ''],
+      ['newspaper_hq', 3, 'culture', '📰', 1.7, ['소식 게시판', '신문 인쇄소', '일간지 신문사'],
+        ['광장 게시판에 소식과 공고가 붙습니다.', '인쇄소에서 주간 신문이 찍혀 시장에 배달됩니다.', '기자와 인쇄공이 아침 신문 마감에 맞춰 바쁩니다.'],
+        'g1700 w190 s210 kn45 st30 sm25', 6, 48, 28, ['knowledge', 7], ''],
+      ['telegraph_tower', 3, 'mill', '📡', 1.2, ['봉화대', '신호탑', '전신탑'],
+        ['언덕 위 봉화로 먼 마을에 소식을 알립니다.', '깃발과 거울로 신호를 주고받는 탑입니다.', '전선을 타고 온 전신이 도시와 도시를 이어 줍니다.'],
+        'g1600 w150 s220 st45 sm35 co15', 3, 46, 26, ['steam', 6], ''],
+      ['water_tower', 3, 'mill', '💧', 1.3, ['물탱크 망루', '석조 급수탑', '철제 급수탑'],
+        ['높은 나무 통에 물을 모아 마을에 흘려 보냅니다.', '석조 급수탑이 수로 물을 저장해 분수에 공급합니다.', '철제 물탱크가 기차와 공장에 물을 대 줍니다.'],
+        'g1250 w160 s240 st35 sm25', 3, 38, 20, ['steam', 5], ''],
+      ['iron_foundry', 3, 'mill', '🏭', 2.0, ['제철 화덕', '제철 공방', '근대 제철소'],
+        ['돌 화덕에서 철광석을 녹여 쇳덩이를 만듭니다.', '풀무와 주형으로 쇳물을 부어 철물을 만듭니다.', '용광로 불빛이 밤하늘을 붉히고 강철 빔이 출하됩니다.'],
+        'g1800 w220 s240 or45 co35 st30', 6, 52, 30, ['steel', 8], ''],
+      ['locomotive_shed', 3, 'mill', '🚉', 2.1, ['마차 정비고', '기관차 차고', '증기기관차 격납고'],
+        ['마차 바퀴와 수레 축을 점검하고 기름칠하는 정비고입니다.', '선로 끝 차고에서 기관차를 정비합니다.', '둥근 지붕 아래 증기기관차가 나란히 대기합니다.'],
+        'g1900 w200 s250 st50 sm40 co25', 5, 50, 30, ['steam', 8], ''],
+      ['brewery_hall', 3, 'craft', '🍺', 1.7, ['양조장', '수도원 맥주 양조장', '근대 맥주 공장'],
+        ['큰 솥에서 맥아를 끓여 맥주를 빚습니다.', '수도원 지하 저장고에서 맥주가 숙성됩니다.', '구리 솥과 병입 라인이 맥주를 쉴 새 없이 만듭니다.'],
+        'g1450 w230 s180 fo60 wi35 st15', 5, 44, 24, ['wine', 7], ''],
+      ['conservatory_cafe', 3, 'living', '🌴', 1.5, ['온실 찻집', '유리 온실 카페', '근대 온실 카페'],
+        ['작은 온실 안에서 차와 과자를 대접합니다.', '귀부인들이 오렌지나무 사이에서 차를 즐깁니다.', '철제 유리 온실에서 손님이 식물을 구경하며 커피를 마십니다.'],
+        'g1350 w190 s160 fo40 cu30 st15', 4, 42, 22, ['culture', 5], ''],
+      ['court_house', 3, 'living', '🏛️', 1.9, ['재판소', '시립 재판정', '근대 법원'],
+        ['마을 원로가 광장에서 분쟁을 듣고 판결합니다.', '시립 재판정에서 서기가 공판 기록을 남깁니다.', '법복 입은 판사와 변호사가 법정에서 변론합니다.'],
+        'g1750 w210 s290 kn45 st25 cu35', 6, 50, 26, ['knowledge', 6], ''],
+      ['central_bank_annex', 3, 'culture', '🏦', 1.8, ['금고 별관', '은행 별관', '중앙은행 별관'],
+        ['튼튼한 철문 뒤에 금화 궤짝을 보관합니다.', '환어음과 예금 장부를 다루는 은행 별관입니다.', '두꺼운 금고와 대리석 영업장이 있는 중앙은행 별관입니다.'],
+        'g2200 w180 s300 kn40 st45 cu50', 5, 52, 36, null, ''],
+      ['music_hall', 3, 'culture', '🎶', 1.9, ['악단 무대', '음악당 홀', '근대 콘서트홀'],
+        ['장터 무대에서 악사들이 흥겹게 연주합니다.', '귀족과 시민이 함께 듣는 실내 연주 홀입니다.', '샹들리에 아래 오케스트라가 교향곡을 연주합니다.'],
+        'g1850 w210 s220 cu45 kn30 st20', 6, 50, 28, ['culture', 7], ''],
+      ['steam_dock', 3, 'mill', '🚢', 1.9, ['나루 부두', '증기선 선착장', '증기 도크'],
+        ['나무 잔교에 작은 배들이 짐을 부립니다.', '석조 선착장에서 범선과 증기선이 짐을 싣습니다.', '증기 크레인이 철제 화물을 선박에 실어 올립니다.'],
+        'g1900 w260 s230 st45 sm40 co20', 5, 50, 32, ['steam', 8], 'r'],
+      ['boulevard_kiosk', 3, 'living', '🏪', 1.1, ['노점 가판', '광장 가판대', '대로 키오스크'],
+        ['작은 노점에서 간식과 신문을 팝니다.', '광장 가판대에서 꽃과 소식을 팝니다.', '대로변 철제 키오스크에 광고 포스터가 붙습니다.'],
+        'g1100 w130 s130 cl30 cu25 st10', 3, 40, 18, ['culture', 4], '']
+    ];
+    SPECS.forEach(function (row) {
+      var prod = row[11];
+      var def = {
+        id: row[0], unlockEra: row[1], category: row[2], emoji: row[3], radius: row[4],
+        eraNames: { 1: row[5][0], 2: row[5][1], 3: row[5][2] },
+        eraDescs: { 1: row[6][0], 2: row[6][1], 3: row[6][2] },
+        cost: parseCost(row[7]), pop: row[8], xp: row[9], maxLevel: 3, upgradeCostMult: 2.0, incomeGold: row[10]
+      };
+      if (prod) {
+        def.produces = { key: prod[0], ratePerMin: prod[1] };
+        if (prod.length > 2) def.alsoProduces = { key: prod[2], ratePerMin: prod[3] };
+      }
+      if (row[12] === 'r') def.riversideOnly = true;
+      GAME_DATA_V6.BUILDINGS[def.id] = def;
+    });
+  })();
+
   GAME_DATA_V6.BUILDING_LIST = Object.values(GAME_DATA_V6.BUILDINGS);
 
   var LANDMARK_LIST = GAME_DATA_V6.LANDMARKS;
@@ -1292,9 +1568,12 @@
     return secondary && RESOURCE_ERAS[secondary.key] <= era && era >= (secondary.minEra || 1) ? secondary : def.produces;
   }
 
+  function countBuildingsOfEra(era) {
+    return GAME_DATA_V6.BUILDING_LIST.filter(function (def) { return def.unlockEra === era; }).length;
+  }
   var ERA_UNLOCK_TOASTS = {
-    2: '🏛️ 르네상스 시대 도달! 신규 르네상스 건축물 15종 해금!',
-    3: '🎩 19세기 근대 유럽 도달! 신규 근대 유럽 건축물 15종 해금!'
+    2: '🏛️ 르네상스 시대 도달! 신규 르네상스 건축물 ' + countBuildingsOfEra(2) + '종 해금!',
+    3: '🎩 19세기 근대 유럽 도달! 신규 근대 유럽 건축물 ' + countBuildingsOfEra(3) + '종 해금!'
   };
 
   var AUTO_BUILD_INTERVAL = 42.0;
@@ -1317,7 +1596,8 @@
   var URBAN_ROW_TYPES = new Set(('cottage manor_house bakery tavern blacksmith weaver chapel printing_press ' +
     'apothecary guild_bank art_atelier bell_palazzo clockmaker cartographer glassworks loggia department_store ' +
     'grand_hotel post_office fire_station city_library theater').split(' '));
-  var PASTORAL_TYPES = new Set('farm dairy lumber windmill garden orangery winery olive_press paddy_field ranch hill_mine steam_factory'.split(' '));
+  var PASTORAL_TYPES = new Set(('farm dairy lumber windmill garden orangery winery olive_press paddy_field ranch hill_mine steam_factory ' +
+    'apiary orchard herbalist charcoal_kiln botanical_courtyard terracotta_kiln iron_foundry locomotive_shed').split(' '));
   var HILL_TYPES = new Set(['hill_mine']);
   var OUTER_INDUSTRY_TYPES = new Set(['steam_factory']);
 
@@ -1488,6 +1768,7 @@
     this._uidCounter = 1;
     this._simTime = 0;
     this._autoBuildTimer = 0;
+    this._landmarkQueueTimer = 0;
     this._autoExpandTimer = 0;
     this._merchantTimer = 0;
     this._chainTimer = 0;
@@ -1578,6 +1859,8 @@
     this._initStarterWorld();
     this.customProjects = [];
     this.events = [];
+    this.stats = this._freshStats();
+    this._recordActiveToday();
     this._syncVehicles();
     this._syncTradingShips();
     this._refreshLandmarkUnlocks(true);
@@ -1695,6 +1978,47 @@
     return null;
   }
 
+  var STAT_COUNT_KEYS = ['todosCompleted', 'quickTodosCompleted', 'deepTodosCompleted', 'onTimeTodosCompleted',
+    'longProjectsCompleted', 'eventsCompleted', 'habitChecks', 'maxHabitStreak', 'focusCount', 'focusTotalMinutes'];
+
+  FoundationSimV6.prototype._freshStats = function () {
+    var stats = { activeDates: [] };
+    STAT_COUNT_KEYS.forEach(function (key) { stats[key] = 0; });
+    return stats;
+  };
+
+  FoundationSimV6.prototype._recordActiveToday = function () {
+    if (!this.stats) this.stats = this._freshStats();
+    var today = todayStr();
+    if (this.stats.activeDates.indexOf(today) < 0) this.stats.activeDates.push(today);
+  };
+
+  FoundationSimV6.prototype._loadStats = function (save) {
+    var raw = save.stats && typeof save.stats === 'object' ? save.stats : {};
+    var stats = this._freshStats();
+    STAT_COUNT_KEYS.forEach(function (key) {
+      var n = Math.floor(Number(raw[key]));
+      stats[key] = Number.isFinite(n) && n > 0 ? Math.min(n, 1e9) : 0;
+    });
+    var seen = new Set();
+    (Array.isArray(raw.activeDates) ? raw.activeDates : []).forEach(function (d) {
+      if (validCalendarDate(d)) seen.add(d);
+    });
+    stats.activeDates = Array.from(seen).sort().slice(-3660);
+    // Backfill legacy saves (and never let derived data fall below what the village already shows).
+    var todos = this.todos;
+    var doneTodos = todos.filter(function (t) { return t.done; });
+    stats.todosCompleted = Math.max(stats.todosCompleted, doneTodos.length);
+    stats.quickTodosCompleted = Math.max(stats.quickTodosCompleted, doneTodos.filter(function (t) { return todoMinutes(t) <= 30; }).length);
+    stats.deepTodosCompleted = Math.max(stats.deepTodosCompleted, doneTodos.filter(function (t) { return todoMinutes(t) >= 60; }).length);
+    stats.eventsCompleted = Math.max(stats.eventsCompleted, this.events.filter(function (e) { return e.done; }).length);
+    stats.longProjectsCompleted = Math.max(stats.longProjectsCompleted,
+      this.customProjects.filter(function (p) { return p.completed; }).length);
+    this.habits.forEach(function (h) { stats.maxHabitStreak = Math.max(stats.maxHabitStreak, h.streak); });
+    this.stats = stats;
+    this._recordActiveToday();
+  };
+
   FoundationSimV6.prototype.exportSave = function () {
     return JSON.parse(JSON.stringify({
       version: 1,
@@ -1721,6 +2045,7 @@
       events: this.events,
       autoBuildQueue: this.autoBuildQueue,
       unlockedLandmarks: Array.from(this._unlockedLandmarks),
+      stats: this.stats,
       festivalEndsAt: this.festivalEndsAt,
       focusBoostReady: this.focusBoostReady,
       streakShields: this.streakShields,
@@ -1782,6 +2107,7 @@
     this.autoBuildQueue = save.autoBuildQueue;
     this._unlockedLandmarks = new Set(save.unlockedLandmarks);
     this._loadBoostState(save);
+    this._loadStats(save);
 
     // Resume the shared ID sequence before spawning movers or accepting new work.
     var ids = this.buildings.map(b => b.uid).concat(
@@ -1874,6 +2200,7 @@
       try { has = typeof localStorage !== 'undefined' && localStorage.getItem(this.storageKey) !== null; } catch (_) { has = false; }
       if (has) this.loadFromStorage();
     }
+    this._recordActiveToday();
     this._notify('skip');
     return this.getState();
   };
@@ -2590,6 +2917,8 @@
     return Object.keys(cost || {}).every(function (key) { return (resources[key] || 0) >= cost[key]; });
   };
 
+  FoundationSimV6.prototype._spendResources = function (cost) { return this._spend(cost); };
+
   FoundationSimV6.prototype._spend = function (cost) {
     var resources = this.resources;
     Object.keys(cost || {}).forEach(function (key) {
@@ -2989,7 +3318,20 @@
 
     // 4b. Autonomous organic building placement / upgrades when autoBuild is ON
     // (paused while a territory expansion is reserved so resources can accumulate)
-    if (this.autoBuild && !this.territoryExpandQueued) {
+    // A queued grand monument gets its own check: it waits until resources reach lm.cost.
+    if (this.autoBuildQueue.length) {
+      this._landmarkQueueTimer += safeDt;
+      if (this._landmarkQueueTimer >= 1) {
+        this._landmarkQueueTimer = 0;
+        var queuedDef = GAME_DATA_V6.LANDMARKS[this.autoBuildQueue[0].id];
+        if (queuedDef && this._canAfford(queuedDef.cost) && !this._findConstructingBuilding()) {
+          var queuedResult = this.triggerAutoBuildOnce(true);
+          if (queuedResult && queuedResult.ok) stateDirty = true;
+          else this._landmarkQueueTimer = -4;
+        }
+      }
+    }
+    if (this.autoBuild && !this.territoryExpandQueued && !this.autoBuildQueue.length) {
       this._autoBuildTimer += safeDt * (this.focusActive ? 1.5 : 1.0) * (1 + 0.25 * builderLv);
       if (this._autoBuildTimer >= AUTO_BUILD_INTERVAL && !this._findConstructingBuilding()) {
         this._autoBuildTimer = 0;
@@ -3102,7 +3444,7 @@
   };
 
   FoundationSimV6.prototype._autoExpandTerritory = function () {
-    if (!this.autoBuild || this.territoryExpandQueued) return false;
+    if (!this.autoBuild || this.territoryExpandQueued || this.autoBuildQueue.length) return false;
     var tiers = GAME_DATA_V6.TERRITORY_TIERS;
     if (this.territoryStage >= tiers.length) return false;
     if (!this._canAfford(tiers[this.territoryStage].cost)) return false;
@@ -3134,6 +3476,8 @@
   FoundationSimV6.prototype._autoMerchantBalance = function () {
     if (!this.autoBuild) return false;
     var swapped = this._stepCircularSwap();
+    if (this._importForQueuedLandmark()) return true;
+    if (this.autoBuildQueue.length) return swapped; // keep gold for the queued monument
     if (this.resources.gold < 1600) return swapped;
     var self = this;
     var best = null;
@@ -3152,6 +3496,32 @@
     return true;
   };
 
+  // Buys missing materials for the queued landmark, keeping enough gold back for its own gold cost.
+  FoundationSimV6.prototype._importForQueuedLandmark = function () {
+    if (!this.autoBuildQueue.length) return false;
+    var def = GAME_DATA_V6.LANDMARKS[this.autoBuildQueue[0].id];
+    if (!def || !def.cost) return false;
+    var bought = false;
+    for (var n = 0; n < 4; n++) {
+      var pick = null;
+      for (var key in def.cost) {
+        if (key === 'gold') continue;
+        var missing = def.cost[key] - (this.resources[key] || 0);
+        if (missing <= 0) continue;
+        var offer = GAME_DATA_V6.TRADE_OFFERS.find(function (o) { return o.key === key; });
+        if (!offer || offer.unlockEra > this.era) continue;
+        if (this.resources.gold - offer.costGold < def.cost.gold) continue;
+        if (!pick || missing > pick.missing) pick = { offer: offer, missing: missing };
+      }
+      if (!pick) break;
+      this.resources.gold -= pick.offer.costGold;
+      this.resources[pick.offer.key] = (this.resources[pick.offer.key] || 0) + pick.offer.amount;
+      bought = true;
+    }
+    if (bought) this._emit({ type: 'log', icon: '⚓', text: '상인들이 대역사 [' + def.name + '] 건설용 자재를 수입했습니다.' });
+    return bought;
+  };
+
   FoundationSimV6.prototype._stepAutonomousMerchant = function () { return this._autoMerchantBalance(); };
 
   // Quietly swap one abundant raw resource for the scarcest unlocked one (no popups).
@@ -3162,7 +3532,8 @@
     var from = null;
     Object.keys(surplus).forEach(function (k) {
       if (RESOURCE_ERAS[k] > self.era) return;
-      var over = (self.resources[k] || 0) - surplus[k];
+      var reserved = self.autoBuildQueue.length ? ((GAME_DATA_V6.LANDMARKS[self.autoBuildQueue[0].id] || {}).cost || {})[k] || 0 : 0;
+      var over = (self.resources[k] || 0) - Math.max(surplus[k], reserved);
       if (over > 0 && (!from || over > from.over)) from = { key: k, over: over };
     });
     if (!from) return false;
@@ -3357,11 +3728,16 @@
   FoundationSimV6.prototype.triggerAutoBuildOnce = function (quiet) {
     if (this.autoBuildQueue.length) {
       var id = this.autoBuildQueue[0].id;
+      var queuedLandmark = GAME_DATA_V6.LANDMARKS[id];
+      // Regular auto-building and upgrades stay paused while the monument saves up.
+      if (!queuedLandmark || !this._canAfford(queuedLandmark.cost)) {
+        return { ok: false, reason: 'insufficient_resources', waiting: true };
+      }
       var site = this._findOrganicSpot(id);
       if (site) {
         var result = this.placeLandmarkAt(site.x, site.z, id, quiet, site.rotY);
         if (result.ok) this._emit({
-          type: 'toast', tone: 'success', text: '🏗️ 자동건설: ' + GAME_DATA_V6.LANDMARKS[id].name + ' 착공!'
+          type: 'toast', tone: 'success', text: '🏛️ 대역사 착공: ' + queuedLandmark.name + '!'
         });
         return result;
       }
@@ -3627,6 +4003,12 @@
       this._rolloverHabits();
       this.completedTaskCount += 1;
       var reward = this.previewTodoReward(todoMinutes(todo), todo.dueDate || '', todo.createdDate);
+      var mins = todoMinutes(todo);
+      this.stats.todosCompleted += 1;
+      if (mins <= 30) this.stats.quickTodosCompleted += 1;
+      if (mins >= 60) this.stats.deepTodosCompleted += 1;
+      if (todo.dueDate && reward.isOnTime) this.stats.onTimeTodosCompleted += 1;
+      this._recordActiveToday();
       var bonus = this.streakBonus;
       var festMult = this._festivalMult();
       var gold = Math.round(reward.gold * bonus);
@@ -3681,6 +4063,7 @@
       difficulty: difficultyForMinutes(minutes)
     };
     this.todos.unshift(item);
+    this._recordActiveToday();
     this._notify();
     return item;
   };
@@ -3721,6 +4104,7 @@
     var project = this._newCustomProject(cleanTitle, cleanDueDate,
       stepTitles.length ? stepTitles : DEFAULT_PROJECT_STEPS, new Date());
     this.customProjects.unshift(project);
+    this._recordActiveToday();
     this._notify();
     return project;
   };
@@ -3777,6 +4161,8 @@
         if (!resource.core && resource.unlockEra <= this.era) this.resources[resource.id] += Math.round(15 * charter * fest);
       }
       this.completedTaskCount += 2;
+      this.stats.longProjectsCompleted += 1;
+      this._recordActiveToday();
       this._grantXp(milestoneXp + Math.round(170 * charter * fest));
 
       var celebration = '🏆 장기 프로젝트 완수! 대보상 +' + grandGold + 'G 🪵+' + grandWood + ' 🪨+' + grandStone;
@@ -3824,6 +4210,7 @@
     var category = EVENT_CATEGORIES.includes(details.category) ? details.category : 'event';
     var event = this._newEvent(title, date, time, category, cleanProductivityText(details.memo));
     this.events.unshift(event);
+    this._recordActiveToday();
     this._notify();
     return event;
   };
@@ -3836,6 +4223,8 @@
     if (event.done && !event.rewardClaimed) {
       event.rewardClaimed = true;
       this.completedTaskCount += 1;
+      this.stats.eventsCompleted += 1;
+      this._recordActiveToday();
       this.resources.gold += 75;
       this.resources.wood += 15;
       this.resources.stone += 10;
@@ -3869,6 +4258,7 @@
       doneToday: false
     };
     this.habits.push(habit);
+    this._recordActiveToday();
     this._recalcStreakBonus();
     this._notify();
     return habit;
@@ -3917,6 +4307,9 @@
     if (habit.doneToday) {
       this.completedTaskCount += 1;
       habit.streak += 1;
+      this.stats.habitChecks += 1;
+      this.stats.maxHabitStreak = Math.max(this.stats.maxHabitStreak, habit.streak);
+      this._recordActiveToday();
       this._recalcStreakBonus();
       var gold = Math.round(55 * this.streakBonus);
       this.resources.gold += gold;
@@ -3969,6 +4362,11 @@
       this.resources.steam += reward.steam;
     }
     this.completedTaskCount += 1;
+    if (!preset.isDemo && preset.seconds >= 60) {
+      this.stats.focusCount += 1;
+      this.stats.focusTotalMinutes += Math.round(preset.seconds / 60);
+    }
+    this._recordActiveToday();
     this._grantXp(xp);
 
     if (contract) {
@@ -4021,30 +4419,43 @@
     return { ok: true, project: project };
   };
 
+  var LANDMARK_METRICS = {
+    maxHabitStreak: { label: '습관 연속', unit: '일' },
+    todosCompleted: { label: '할 일', unit: '회' },
+    onTimeTodosCompleted: { label: '기한 내 할 일', unit: '회' },
+    deepTodosCompleted: { label: '깊은 할 일', unit: '회' },
+    eventsCompleted: { label: '일정', unit: '회' },
+    longProjectsCompleted: { label: '장기 프로젝트', unit: '개' },
+    focusCount: { label: '집중', unit: '회' },
+    focusTotalMinutes: { label: '누적 집중', unit: '분' },
+    activeDays: { label: '출석', unit: '일' },
+    quickTodosCompleted: { label: '짧은 할 일', unit: '회' },
+    habitChecks: { label: '습관 체크', unit: '회' }
+  };
+
+  FoundationSimV6.prototype._statValue = function (key) {
+    return key === 'activeDays' ? this.stats.activeDates.length : (this.stats[key] || 0);
+  };
+
   FoundationSimV6.prototype._landmarkProgress = function (def) {
     var c = def.condition || {};
     var minEra = c.minEra || def.era || 1;
+    var eraMet = this.era >= minEra;
+    var criteria = [{ label: minEra + '시대', current: this.era, target: minEra, met: eraMet, unit: '' }];
+    var met = eraMet;
     var parts = [];
-    var met = this.era >= minEra;
-    var longDone = this.customProjects.filter(function (p) { return p.completed; }).length;
-    if (!met) parts.push('🔒 ' + minEra + '시대 필요');
-    function check(ok, text) { if (!ok) met = false; parts.push(text); }
-    if (c.minLevel) check(this.level >= c.minLevel, 'Lv.' + this.level + '/' + c.minLevel);
-    if (c.minTasks) check(this.completedTaskCount >= c.minTasks, '할 일 ' + this.completedTaskCount + '/' + c.minTasks);
-    if (c.minBuildings) check(this.buildings.length >= c.minBuildings, '건물 ' + this.buildings.length + '/' + c.minBuildings);
-    if (c.minTerritory) check(this.territoryStage >= c.minTerritory, '영토 ' + this.territoryStage + '/' + c.minTerritory + '단계');
-    if (c.projectId) {
-      var project = this.projects.find(function (p) { return p.id === c.projectId; });
-      var steps = project ? project.steps : [];
-      var done = steps.filter(function (st) { return st.done; }).length;
-      check(!!project && done === steps.length, '프로젝트 ' + done + '/' + steps.length);
-    }
-    var alt = c.minLongProjectsOrTasks;
-    if (alt) {
-      check(longDone >= alt.longProjects || this.completedTaskCount >= alt.tasks,
-        '장기 프로젝트 ' + longDone + '/' + alt.longProjects + ' 또는 할 일 ' + this.completedTaskCount + '/' + alt.tasks);
-    }
-    return { met: met, text: parts.join(' · ') };
+    var self = this;
+    var targets = c.stats || {};
+    Object.keys(targets).forEach(function (key) {
+      var m = LANDMARK_METRICS[key] || { label: key, unit: '' };
+      var current = self._statValue(key);
+      var ok = current >= targets[key];
+      if (!ok) met = false;
+      criteria.push({ label: m.label, current: current, target: targets[key], met: ok, unit: m.unit });
+      parts.push(m.label + ' ' + Math.min(current, targets[key]) + '/' + targets[key] + m.unit);
+    });
+    var text = (eraMet ? '' : '🔒 ' + minEra + '시대 필요 · ') + parts.join(' · ');
+    return { met: met, text: text, criteria: criteria };
   };
 
   // Era is always checked first: a landmark can never unlock before its era.
@@ -4081,7 +4492,7 @@
     if (!this._unlockedLandmarks.has(id) || this.buildings.some(b => b.id === id) ||
         this.autoBuildQueue.some(item => item.id === id)) return { ok: false, reason: '대기열에 추가할 수 없습니다.' };
     this.autoBuildQueue.push({ kind: 'landmark', id: id });
-    this._emit({ type: 'toast', tone: 'success', text: '🤖 ' + GAME_DATA_V6.LANDMARKS[id].name + '을(를) 자동건설 목록에 추가했습니다!' });
+    this._emit({ type: 'toast', tone: 'success', text: '🤖 ' + GAME_DATA_V6.LANDMARKS[id].name + '을(를) 자동건설 목록에 추가했습니다! 자원이 모이면 자동 착공됩니다.' });
     this._notify();
     return { ok: true };
   };
@@ -4100,8 +4511,14 @@
     }
     if (!Number.isFinite(x) || !Number.isFinite(z)) return { ok: false, reason: '잘못된 위치입니다.' };
     var def = GAME_DATA_V6.LANDMARKS[id];
+    if (!this._canAfford(def.cost)) {
+      if (!quiet) this._emit({ type: 'toast', tone: 'warn',
+        text: '💰 ' + def.name + ' 착공 자원이 부족합니다! 자동건설 목록에 추가해두면 자원이 모일 때 자동 착공됩니다.' });
+      return { ok: false, reason: 'insufficient_resources' };
+    }
     var valid = this._isValidPlacement(x, z, def.radius, this.territoryRadius);
     if (!valid.ok) return valid;
+    this._spendResources(def.cost);
 
     var index = this.autoBuildQueue.findIndex(item => item.id === id);
     if (index >= 0) this.autoBuildQueue.splice(index, 1);
@@ -4284,19 +4701,22 @@
       streakBonus: this.streakBonus,
       autoBuild: this.autoBuild,
       completedTaskCount: this.completedTaskCount,
+      stats: Object.assign({}, this.stats, { activeDates: this.stats.activeDates.slice(), activeDays: this.stats.activeDates.length }),
       autoBuildQueue: this.autoBuildQueue.map(item => ({ ...item })),
       landmarks: LANDMARK_LIST.map(function (def) {
         var building = sim.buildings.find(b => b.id === def.id);
         var queueIndex = sim.autoBuildQueue.findIndex(item => item.id === def.id);
         var unlocked = sim._unlockedLandmarks.has(def.id);
+        var progress = sim._landmarkProgress(def);
         return {
           id: def.id, name: def.name, emoji: def.emoji, era: def.era, desc: def.desc,
           radius: def.radius, bonusPop: def.bonusPop, incomeGold: def.incomeGold,
           conditionText: def.conditionText, unlocked: unlocked,
-          progressText: sim._landmarkProgress(def).text,
+          cost: Object.assign({}, def.cost), affordable: sim._canAfford(def.cost),
+          progressText: progress.text, criteria: progress.criteria,
           status: building ? 'built' : queueIndex >= 0 ? 'queued' : unlocked ? 'ready' : 'locked',
           queueIndex: queueIndex, buildingUid: building ? building.uid : null,
-          project: projects.find(project => project.landmarkId === def.id) || null
+          project: null
         };
       }),
       focusActive: this.focusActive,

@@ -2172,26 +2172,46 @@ body {
 
 .tv6-app .tv6-focus-presets {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
   width: 100%;
 }
 
 .tv6-app .tv6-preset-btn {
   border: 1px solid var(--tv6-border);
   background: #faf5e8;
-  border-radius: 8px;
-  padding: 6px 4px;
+  border-radius: 9px;
+  padding: 7px 6px;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
   font-size: 11.5px;
   font-weight: 700;
+  line-height: 1.25;
+  word-break: keep-all;
   color: var(--tv6-ink-soft);
   cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.tv6-app .tv6-preset-btn:hover {
+  background: #fffdf8;
+  border-color: var(--tv6-border-strong);
+  color: var(--tv6-ink);
+}
+
+.tv6-app .tv6-preset-btn.is-demo {
+  font-size: 10.5px;
+  color: var(--tv6-ink-muted);
 }
 
 .tv6-app .tv6-preset-btn.is-active {
   background: var(--tv6-green-soft);
   border-color: var(--tv6-green);
   color: var(--tv6-green-dark);
+  box-shadow: 0 1px 4px rgba(74, 122, 62, 0.16);
 }
 
 .tv6-app .tv6-focus-clock {
@@ -2343,6 +2363,68 @@ body {
 .tv6-app .tv6-step-row.is-done {
   color: var(--tv6-ink-muted);
   text-decoration: line-through;
+}
+
+/* Real-Life Productivity Stats Banner (Landmarks Tab Top) */
+.tv6-app .tv6-stats-summary {
+  background: linear-gradient(180deg, #fcf8ee 0%, #f3e8cf 100%);
+  border: 1px solid rgba(168, 111, 20, 0.34);
+  border-radius: 12px;
+  padding: 8px 9px;
+  box-shadow: 0 2px 6px rgba(56, 40, 22, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tv6-app .tv6-stats-head {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #5e3e0f;
+  letter-spacing: -0.01em;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tv6-app .tv6-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.tv6-app .tv6-stat-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  background: rgba(255, 253, 247, 0.88);
+  border: 1px solid rgba(112, 84, 52, 0.18);
+  min-width: 0;
+}
+
+.tv6-app .tv6-stat-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--tv6-ink-soft);
+  white-space: nowrap;
+}
+
+.tv6-app .tv6-stat-val {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--tv6-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tv6-app .tv6-stat-sub {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--tv6-ink-muted);
 }
 
 /* Landmarks Tab (v7: 12 Landmarks + Auto-Build Queue + Manual Placement) */
@@ -2502,6 +2584,77 @@ body {
   word-break: keep-all;
 }
 
+.tv6-app .tv6-lm-criteria {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 1px;
+}
+
+.tv6-app .tv6-lm-crit {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+.tv6-app .tv6-lm-crit.is-met {
+  background: rgba(74, 122, 62, 0.14);
+  border: 1px solid rgba(74, 122, 62, 0.34);
+  color: var(--tv6-green-dark);
+}
+
+.tv6-app .tv6-lm-crit.is-unmet {
+  background: rgba(198, 138, 37, 0.13);
+  border: 1px solid rgba(198, 138, 37, 0.34);
+  color: #74490a;
+}
+
+.tv6-app .tv6-lm-cost-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  background: rgba(242, 234, 216, 0.65);
+  border: 1px dashed rgba(112, 84, 52, 0.24);
+}
+
+.tv6-app .tv6-lm-cost-label {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--tv6-ink-muted);
+  white-space: nowrap;
+  margin-right: 1px;
+}
+
+.tv6-app .tv6-lm-cost-chips {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.tv6-app .tv6-lm-cost-row .tv6-cost-chip {
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 10px;
+  background: rgba(255, 253, 247, 0.9);
+  border: 1px solid rgba(112, 84, 52, 0.16);
+}
+
+.tv6-app .tv6-lm-cost-row .tv6-cost-chip.is-short {
+  background: rgba(189, 90, 60, 0.15);
+  border-color: rgba(189, 90, 60, 0.36);
+  color: #9c3419;
+}
+
 .tv6-app .tv6-lm-bonus {
   font-size: 10.5px;
   font-weight: 700;
@@ -2554,6 +2707,18 @@ body {
 .tv6-app .tv6-lm-btn.is-ghost {
   background: rgba(112, 84, 52, 0.08);
   color: var(--tv6-ink-soft);
+}
+
+.tv6-app .tv6-lm-btn.is-short-place {
+  background: rgba(242, 234, 216, 0.78);
+  border-color: rgba(189, 90, 60, 0.35);
+  color: #8c4832;
+  opacity: 0.86;
+}
+
+.tv6-app .tv6-lm-btn.is-short-place:hover {
+  opacity: 1;
+  background: rgba(189, 90, 60, 0.12);
 }
 
 .tv6-app .tv6-lm-built-row {
