@@ -1,4 +1,4 @@
-const CACHE_NAME = 'todo-village-pwa-v3';
+const CACHE_NAME = 'todo-village-pwa-v4';
 
 const PRECACHE_URLS = [
   './',

@@ -1695,27 +1695,7 @@
     }
     var sctx = this._pathScratchCtx;
 
-    // 1. Legacy desire-path mask (blended softly with Nano Banana stone/dirt pattern)
-    sctx.clearRect(0, 0, size, size);
-    sctx.filter = 'none';
-    sctx.globalCompositeOperation = 'source-over';
-    sctx.drawImage(this.pathMaskCanvas, 0, 0);
-    sctx.globalCompositeOperation = 'source-in';
-    var desirePat = pal.cobble ? nano.cobble : nano.dirt;
-    if (desirePat) {
-      sctx.fillStyle = desirePat;
-      sctx.fillRect(0, 0, size, size);
-    } else {
-      sctx.fillStyle = 'rgb(' + pal.core[0] + ',' + pal.core[1] + ',' + pal.core[2] + ')';
-      sctx.fillRect(0, 0, size, size);
-      if (pal.cobble) {
-        sctx.globalCompositeOperation = 'source-atop';
-        sctx.fillStyle = this._getRoadPattern('cobble');
-        sctx.fillRect(0, 0, size, size);
-      }
-    }
-    sctx.globalCompositeOperation = 'source-over';
-    ctx.drawImage(this._pathScratchCanvas, 0, 0);
+    // 1. Legacy villager footstep dirt smudges removed — clean green meadows & paved road tiles only!
 
     // 2. Old-Town warm stone courtyard aprons beneath urban blocks (softly feathered)
     var bldgs = this.lastStateBuildings;
@@ -1894,44 +1874,8 @@
     }
   };
 
-  FoundationRendererV6.prototype.stampPath = function (x, z, strength) {
-    if (this.destroyed || isWaterAt(x, z)) return;
-    var uv = worldToPathUV(x, z);
-    if (uv.u < 0.02 || uv.u > 0.98 || uv.v < 0.02 || uv.v > 0.98) return;
-
-    var px = uv.u * PATH_TEX_SIZE;
-    var py = uv.v * PATH_TEX_SIZE;
-    var s = clamp(strength !== undefined ? strength : 0.45, 0.05, 1.0);
-    var radius = 9 + s * 6;
-
-    var mctx = this.pathMaskCtx;
-    var gradM = mctx.createRadialGradient(px, py, radius * 0.15, px, py, radius);
-    gradM.addColorStop(0, 'rgba(255,255,255,' + (0.28 * s) + ')');
-    gradM.addColorStop(0.6, 'rgba(255,255,255,' + (0.14 * s) + ')');
-    gradM.addColorStop(1, 'rgba(255,255,255,0)');
-    mctx.fillStyle = gradM;
-    mctx.beginPath();
-    mctx.arc(px, py, radius, 0, Math.PI * 2);
-    mctx.fill();
-
-    var pal = ERA_PATH_PALETTES[this.currentEra] || ERA_PATH_PALETTES[1];
-    var fctx = this.terrainFinalCtx;
-    var gradF = fctx.createRadialGradient(px, py, radius * 0.15, px, py, radius);
-    gradF.addColorStop(0, 'rgba(' + pal.core[0] + ',' + pal.core[1] + ',' + pal.core[2] + ',' + (0.32 * s) + ')');
-    gradF.addColorStop(0.65, 'rgba(' + pal.edge[0] + ',' + pal.edge[1] + ',' + pal.edge[2] + ',' + (0.16 * s) + ')');
-    gradF.addColorStop(1, 'rgba(' + pal.edge[0] + ',' + pal.edge[1] + ',' + pal.edge[2] + ',0)');
-    fctx.fillStyle = gradF;
-    fctx.beginPath();
-    fctx.arc(px, py, radius, 0, Math.PI * 2);
-    fctx.fill();
-
-    if (pal.cobble) {
-      fctx.fillStyle = 'rgba(' + pal.speckle[0] + ',' + pal.speckle[1] + ',' + pal.speckle[2] + ',' + (0.22 * s) + ')';
-      fctx.fillRect(px - 2, py - 2, 3, 3);
-      fctx.fillRect(px + 2, py + 1, 2, 2);
-    }
-
-    this.terrainTexture.needsUpdate = true;
+  FoundationRendererV6.prototype.stampPath = function () {
+    // Footstep dirt paths disabled — clean green meadows & unit paved road tiles only
   };
 
   // -------------------------------------------------------------------------

@@ -2925,20 +2925,6 @@
         v.rotY = Math.atan2(actualDx, actualDz);
       }
       v.walkPhase += safeDt * 9.5;
-
-      // Emit organic desire path stamp every ~0.35s while walking
-      v._stampTimer += safeDt;
-      if (v._stampTimer >= 0.35) {
-        v._stampTimer = 0;
-        if (!isWaterAtV4(v.x, v.z)) {
-          this._emit({
-            type: 'pathStamp',
-            x: Number(v.x.toFixed(2)),
-            z: Number(v.z.toFixed(2)),
-            strength: 0.26
-          });
-        }
-      }
     }
 
     this._stepVehicles(safeDt);
