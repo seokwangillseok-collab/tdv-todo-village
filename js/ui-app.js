@@ -10,10 +10,13 @@
     { id: 'wood', icon: '🪵', name: '목재', unlockEra: 1, core: true },
     { id: 'stone', icon: '🪨', name: '석재', unlockEra: 1, core: true },
     { id: 'food', icon: '🌾', name: '식량', unlockEra: 1 },
+    { id: 'livestock', icon: '🐮', name: '축산', unlockEra: 1 },
     { id: 'cloth', icon: '🧵', name: '직물', unlockEra: 1 },
+    { id: 'ore', icon: '⛏️', name: '철광석', unlockEra: 1 },
     { id: 'craft', icon: '🏺', name: '공예', unlockEra: 2 },
     { id: 'wine', icon: '🍷', name: '와인', unlockEra: 2 },
     { id: 'knowledge', icon: '📜', name: '지식', unlockEra: 2 },
+    { id: 'coal', icon: '⛽', name: '석탄', unlockEra: 3 },
     { id: 'steel', icon: '⚙️', name: '강철', unlockEra: 3 },
     { id: 'steam', icon: '🚂', name: '증기', unlockEra: 3 },
     { id: 'culture', icon: '🎭', name: '문화', unlockEra: 3 }
@@ -246,6 +249,85 @@
     return yyyy + '-' + mm + '-' + dd;
   }
 
+  function getOffsetDateIso(daysOffset) {
+    var d = new Date();
+    d.setDate(d.getDate() + (Number(daysOffset) || 0));
+    var yyyy = d.getFullYear();
+    var mm = String(d.getMonth() + 1).padStart(2, '0');
+    var dd = String(d.getDate()).padStart(2, '0');
+    return yyyy + '-' + mm + '-' + dd;
+  }
+
+  function formatDurationLabel(minutes) {
+    var m = Number(minutes) || 60;
+    if (m <= 15) return '15분';
+    if (m <= 30) return '30분';
+    if (m <= 60) return '1시간';
+    if (m <= 120) return '2시간';
+    return '3시간+';
+  }
+
+  function computeTodoRewardPreview(sim, durationMinutes, dueDate) {
+    var mins = Number(durationMinutes) || 60;
+    var cleanDue = dueDate ? String(dueDate).trim() : '';
+    if (sim && typeof sim.previewTodoReward === 'function') {
+      try {
+        var res = sim.previewTodoReward(mins, cleanDue);
+        if (res && typeof res === 'object') return res;
+      } catch (e) { /* fallback below */ }
+    }
+    var baseMap = {
+      15: { gold: 55, wood: 24, stone: 16, xp: 40 },
+      30: { gold: 80, wood: 34, stone: 24, xp: 60 },
+      60: { gold: 110, wood: 48, stone: 34, xp: 85 },
+      120: { gold: 165, wood: 72, stone: 52, xp: 130 },
+      180: { gold: 240, wood: 105, stone: 76, xp: 190 }
+    };
+    var base = baseMap[mins] || (mins <= 15 ? baseMap[15] : mins <= 30 ? baseMap[30] : mins <= 60 ? baseMap[60] : mins <= 120 ? baseMap[120] : baseMap[180]);
+    var diff = cleanDue ? diffCalendarDays(cleanDue) : null;
+    var hasOnTimeBonus = diff !== null && diff >= 0;
+    return {
+      gold: base.gold,
+      wood: base.wood,
+      stone: base.stone,
+      xp: base.xp,
+      onTimeBonusPct: hasOnTimeBonus ? 25 : 0
+    };
+  }
+
+  function formatTodoRewardSummary(rewardObj, includePrefix) {
+    if (!rewardObj) return '';
+    var r = rewardObj.base || rewardObj;
+    var parts = [];
+    if (r.gold) parts.push('🪙' + Math.round(r.gold));
+    if (r.wood) parts.push('🪵' + Math.round(r.wood));
+    if (r.stone) parts.push('🪨' + Math.round(r.stone));
+    if (r.xp) parts.push('+' + Math.round(r.xp) + 'XP');
+    var bonusPct = Number(rewardObj.onTimeBonusPct || rewardObj.deadlineBonusPct || 0);
+    if (!bonusPct && rewardObj.onTimeBonus && rewardObj.onTimeBonus > 1) {
+      bonusPct = Math.round((rewardObj.onTimeBonus - 1) * 100);
+    }
+    if (!bonusPct && rewardObj.deadlineBonus && rewardObj.deadlineBonus > 1) {
+      bonusPct = Math.round((rewardObj.deadlineBonus - 1) * 100);
+    }
+    var text = (includePrefix ? '예상 보상: ' : '') + parts.join(' ');
+    if (bonusPct > 0) {
+      text += ' · 기한 준수 +' + bonusPct + '%';
+    }
+    return text;
+  }
+
+  function getTodoDDayBadge(dateStr, isDone) {
+    if (!dateStr) return null;
+    if (isDone) return { text: '✓ 완료', cls: 'is-done', diff: null };
+    var diff = diffCalendarDays(dateStr);
+    if (diff === null) return null;
+    if (diff === 0) return { text: '🔥 오늘 마감', cls: 'is-today', diff: 0 };
+    if (diff > 0 && diff <= 3) return { text: '📅 D-' + diff, cls: 'is-soon', diff: diff };
+    if (diff > 3) return { text: '📅 D-' + diff, cls: 'is-upcoming', diff: diff };
+    return { text: '📅 지남 (D+' + Math.abs(diff) + ')', cls: 'is-past', diff: diff };
+  }
+
   function diffCalendarDays(dateStr) {
     if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
     var parts = dateStr.split('-');
@@ -335,6 +417,12 @@
       boulevard: '🛣️ 대로'
     };
 
+    var THEME_CYCLE = [
+      { id: 'day', icon: '☀️', label: '낮' },
+      { id: 'sunset', icon: '🌆', label: '노을' },
+      { id: 'night', icon: '🌙', label: '밤' }
+    ];
+
     var uiState = {
       activeTab: 'todos',
       selectedBuildId: null,
@@ -343,10 +431,16 @@
       roadMode: false,
       selectedRoadStyle: 'cobble',
       theme: 'day',
-      cameraMode: 'orbit',
+      stageFullscreen: false,
+      nativeFullscreenEntered: false,
+      onboardingOpen: false,
+      onboardingDismissedLocal: false,
       buildCategory: 'all',
       landmarkFilter: 'all',
       shopFilter: 'all',
+      exFrom: 'food',
+      exTo: 'gold',
+      exPreset: '30',
       actionDepth: 0,
       focusPresetId: null,
       focusRemainingSec: 10,
@@ -608,7 +702,7 @@
         var curEraInfo = getEraInfo(curEra);
         if (curEra >= 3 || !curEraInfo || !curEraInfo.nextCost) {
           eraBtn.disabled = true;
-          eraBtn.classList.remove('is-short');
+          eraBtn.classList.remove('is-short', 'is-ready-pulse');
           eraBtn.textContent = '✨ 최고 시대 달성';
           eraBtn.title = '근대 유럽 시대에 도달했습니다';
         } else {
@@ -616,6 +710,7 @@
           var canAdvEra = canAfford(res, curEraInfo.nextCost);
           eraBtn.disabled = false;
           eraBtn.classList.toggle('is-short', !canAdvEra);
+          eraBtn.classList.toggle('is-ready-pulse', Boolean(state.eraAdvanceReady));
           var costStr = formatCost(curEraInfo.nextCost);
           eraBtn.innerHTML = '<span>⏳ 시대 진화</span><span class="tv6-btn-cost-chips">' + renderCostChips(curEraInfo.nextCost, res) + '</span>';
           eraBtn.title =
@@ -696,7 +791,14 @@
         var isOn = !!state.autoBuild;
         autoBtn.classList.toggle('is-on', isOn);
         autoBtn.setAttribute('aria-pressed', String(isOn));
-        autoBtn.textContent = isOn ? '🤖 자율 발전: 켜짐' : '🤖 자율 발전: 꺼짐';
+        var fullLabel = autoBtn.querySelector('.tv6-label-full');
+        var shortLabel = autoBtn.querySelector('.tv6-label-short');
+        if (fullLabel && shortLabel) {
+          fullLabel.textContent = isOn ? '🤖 자율 발전: 켜짐' : '🤖 자율 발전: 꺼짐';
+          shortLabel.textContent = isOn ? '🤖 자율' : '🤖 꺼짐';
+        } else {
+          autoBtn.textContent = isOn ? '🤖 자율 발전: 켜짐' : '🤖 자율 발전: 꺼짐';
+        }
       }
 
       renderSpecialtyBar(state);
@@ -1076,7 +1178,7 @@
       uiState.lastRenderSigs.customProjects = sig;
 
       if (!items.length) {
-        listEl.innerHTML = '<div class="tv6-empty" style="padding:10px 6px">진행 중인 장기 프로젝트가 없습니다. 위의 [+ 새 장기 프로젝트]로 큰 목표를 등록해 보세요!</div>';
+        listEl.innerHTML = '<div class="tv6-empty" style="padding:10px 6px">아직 진행 중인 장기 프로젝트가 없어요. 위의 [+ 새 장기 프로젝트]로 큰 목표를 세워보세요!</div>';
         return;
       }
 
@@ -1118,31 +1220,60 @@
       }).join('');
     }
 
+    function updateTodoRewardPreview() {
+      var previewEl = $('tv6-todo-reward-preview');
+      if (!previewEl) return;
+      var durEl = $('tv6-todo-duration');
+      var dueEl = $('tv6-todo-due');
+      var mins = durEl ? Number(durEl.value) || 60 : 60;
+      var due = dueEl ? dueEl.value.trim() : '';
+      var reward = computeTodoRewardPreview(sim, mins, due);
+      previewEl.textContent = formatTodoRewardSummary(reward, true);
+    }
+
+    function updateObRewardPreview() {
+      var previewEl = $('tv6-ob-reward-preview');
+      if (!previewEl) return;
+      var durEl = $('tv6-ob-todo-duration');
+      var dueEl = $('tv6-ob-todo-due');
+      var mins = durEl ? Number(durEl.value) || 60 : 60;
+      var due = dueEl ? dueEl.value.trim() : '';
+      var reward = computeTodoRewardPreview(sim, mins, due);
+      previewEl.textContent = formatTodoRewardSummary(reward, true);
+    }
+
     function renderTodos(state) {
       var container = $('tv6-todo-list');
       if (!container || !state) return;
       var todos = state.todos || [];
-      var sig = todos
+      var sig = getTodayIso() + '|' + todos
         .map(function (t) {
-          return t.id + ':' + (t.done || t.completed ? 1 : 0) + ':' + (t.title || t.text || '');
+          return t.id + ':' + (t.done || t.completed ? 1 : 0) + ':' + (t.title || t.text || '') + ':' + (t.durationMinutes || '') + ':' + (t.dueDate || '');
         })
         .join('|');
       if (uiState.lastRenderSigs.todos === sig) return;
       uiState.lastRenderSigs.todos = sig;
 
       if (!todos.length) {
-        container.innerHTML = '<div class="tv6-empty">아직 단기 할 일이 없습니다. 위에서 새 할 일을 추가해 보세요!</div>';
+        container.innerHTML = '<div class="tv6-empty">아직 등록된 할 일이 없어요. 위에서 소요 시간과 목표 날짜를 정해 첫 할 일을 추가해보세요!</div>';
         return;
       }
 
-      var diffLabels = { easy: '가벼움', medium: '보통', hard: '묵직함' };
       container.innerHTML = todos
         .map(function (t) {
           var isDone = !!(t.done || t.completed);
-          var diff = t.difficulty || 'medium';
           var title = t.title || t.text || '';
+          var hasDuration = t.durationMinutes != null && Number(t.durationMinutes) > 0;
+          var mins = hasDuration ? Number(t.durationMinutes) : (t.difficulty === 'easy' ? 15 : t.difficulty === 'hard' ? 120 : 60);
+          var durLabel = formatDurationLabel(mins);
+          var dday = t.dueDate ? getTodoDDayBadge(t.dueDate, isDone) : null;
+          var rewardObj = t.reward || (hasDuration || t.dueDate ? computeTodoRewardPreview(sim, mins, t.dueDate) : null);
+          var rewardText = rewardObj
+            ? formatTodoRewardSummary(rewardObj, false)
+            : getDifficultyRewardText(t.difficulty || 'medium');
+
           return (
-            '<div class="tv6-item-card' +
+            '<div class="tv6-item-card tv6-todo-card' +
             (isDone ? ' is-done' : '') +
             '" data-todo-id="' +
             escapeHtml(t.id) +
@@ -1154,15 +1285,17 @@
             '<div class="tv6-item-title">' +
             escapeHtml(title) +
             '</div>' +
+            '<div class="tv6-todo-badges">' +
+            '<span class="tv6-duration-badge">⏱️ ' + escapeHtml(durLabel) + '</span>' +
+            (dday ? '<span class="tv6-dday-badge ' + dday.cls + '" title="목표 날짜: ' + escapeHtml(t.dueDate) + '">' + escapeHtml(dday.text) + '</span>' : '') +
+            '</div>' +
             '<div class="tv6-item-meta">' +
-            escapeHtml(getDifficultyRewardText(diff)) +
+            escapeHtml(rewardText) +
             '</div>' +
             '</div>' +
-            '<span class="tv6-diff-badge is-' +
-            escapeHtml(diff) +
-            '">' +
-            escapeHtml(diffLabels[diff] || '보통') +
-            '</span>' +
+            '<button type="button" class="tv6-icon-del-btn" data-todo-delete="' +
+            escapeHtml(t.id) +
+            '" title="할 일 삭제" aria-label="할 일 삭제">×</button>' +
             '</div>'
           );
         })
@@ -1200,7 +1333,7 @@
       uiState.lastRenderSigs.events = sig;
 
       if (!events.length) {
-        container.innerHTML = '<div class="tv6-empty">등록된 일정이 없습니다. 위에서 약속·마감·기념일을 추가해 보세요!</div>';
+        container.innerHTML = '<div class="tv6-empty">아직 등록된 일정이 없어요. 위에서 약속·마감·기념일을 추가해보세요!</div>';
         return;
       }
 
@@ -1256,7 +1389,7 @@
       uiState.lastRenderSigs.habits = sig;
 
       if (!habits.length) {
-        container.innerHTML = '<div class="tv6-empty">등록된 습관이 없습니다.</div>';
+        container.innerHTML = '<div class="tv6-empty">아직 등록된 습관이 없어요. 위에서 매일 실천할 습관을 추가해보세요!</div>';
         return;
       }
 
@@ -1286,6 +1419,9 @@
             '<span class="tv6-habit-streak">🔥 ' +
             streak +
             '일</span>' +
+            '<button type="button" class="tv6-icon-del-btn" data-habit-delete="' +
+            escapeHtml(h.id) +
+            '" title="습관 삭제" aria-label="습관 삭제">×</button>' +
             '</div>'
           );
         })
@@ -1328,7 +1464,7 @@
         sel: uiState.selectedLandmarkId,
         q: queue.map(function (q) { return q && q.id; }),
         l: landmarks.map(function (lm) {
-          return [lm.id, lm.status, lm.queueIndex, lm.buildingUid, lm.project && lm.project.steps];
+          return [lm.id, lm.status, lm.queueIndex, lm.buildingUid, lm.progressText || '', lm.project && lm.project.steps];
         }),
         p: landmarks.length ? null : projects.map(function (p) { return [p.id, p.steps]; })
       });
@@ -1491,6 +1627,9 @@
           '</div>' +
           (lm.conditionText && st !== 'built'
             ? '<div class="tv6-lm-cond">' + escapeHtml(lm.conditionText) + '</div>'
+            : '') +
+          (st === 'locked' && lm.progressText
+            ? '<div class="tv6-lm-progress">📊 ' + escapeHtml(lm.progressText) + '</div>'
             : '') +
           (st !== 'built' && bonusParts.length
             ? '<div class="tv6-lm-bonus">' + escapeHtml(bonusParts.join(' · ')) + '</div>'
@@ -1664,9 +1803,23 @@
       }
     }
 
+    function computeExchangeAmount(res, fromKey, preset) {
+      var stock = Math.floor(Number((res || {})[fromKey]) || 0);
+      if (preset === 'half') {
+        return Math.max(1, Math.floor(stock * 0.5));
+      }
+      return Math.max(1, Number(preset) || 30);
+    }
+
     function renderShop(state) {
       var container = $('tv6-shop-content');
       if (!container || !state) return;
+
+      // Avoid closing an open native <select> dropdown during background simulation ticks
+      var activeEl = document.activeElement;
+      if (activeEl && (activeEl.id === 'tv6-ex-from' || activeEl.id === 'tv6-ex-to')) {
+        return;
+      }
 
       var filtersEl = $('tv6-shop-filters');
       if (filtersEl) {
@@ -1695,6 +1848,23 @@
       var unlockedSeasons = Array.isArray(state.unlockedSeasons) ? state.unlockedSeasons : ['spring'];
       var activeSeason = state.activeSeason || 'spring';
 
+      var unlockedResources = getResourceList().filter(function (r) {
+        return r.id === 'gold' || Number(r.unlockEra || 1) <= curEra;
+      });
+      var unlockedResIds = unlockedResources.map(function (r) { return r.id; });
+      if (unlockedResIds.indexOf(uiState.exFrom) < 0) {
+        uiState.exFrom = unlockedResIds.indexOf('food') >= 0 ? 'food' : (unlockedResIds[1] || unlockedResIds[0] || 'food');
+      }
+      if (unlockedResIds.indexOf(uiState.exTo) < 0) {
+        uiState.exTo = unlockedResIds.indexOf('gold') >= 0 ? 'gold' : (unlockedResIds[0] || 'gold');
+      }
+      if (uiState.exFrom === uiState.exTo && unlockedResIds.length > 1) {
+        uiState.exTo = unlockedResIds.find(function (id) { return id !== uiState.exFrom; }) || uiState.exTo;
+      }
+
+      var allChains = Array.isArray(state.activeChains) ? state.activeChains : [];
+      var unlockedChains = allChains.filter(function (c) { return Number(c.era || c.unlockEra || 1) <= curEra; });
+
       var sigParts = [
         uiState.shopFilter,
         curEra,
@@ -1704,9 +1874,12 @@
         shields,
         activeSeason,
         unlockedSeasons.join(','),
+        uiState.exFrom,
+        uiState.exTo,
+        uiState.exPreset,
         upgradeList.map(function (u) { return u.id + ':' + (upgradesState[u.id] || 0); }).join(','),
-        tradeOffers.filter(function (o) { return o.unlockEra <= curEra; })
-          .map(function (o) { return o.key + ':' + Math.floor(Number(res[o.key]) || 0); }).join(',')
+        unlockedResources.map(function (r) { return r.id + ':' + Math.floor(Number(res[r.id]) || 0); }).join(','),
+        unlockedChains.map(function (c) { return c.id + ':' + (c.active ? 2 : (c.buildingsCount > 0 ? 1 : 0)); }).join(',')
       ];
       var sig = sigParts.join('|');
       if (uiState.lastRenderSigs.shop === sig) return;
@@ -1760,8 +1933,106 @@
         );
       }
 
-      // 2. Riverside Trade Post
+      // 2. Riverside Trade Post (Free Bidirectional Exchange + Circular Chains + Quick Gold Trade)
       if (f === 'all' || f === 'trade') {
+        var fromKey = uiState.exFrom;
+        var toKey = uiState.exTo;
+        var fromMeta = getResourceMeta(fromKey);
+        var toMeta = getResourceMeta(toKey);
+        var fromStock = Math.floor(Number(res[fromKey]) || 0);
+        var exAmt = computeExchangeAmount(res, fromKey, uiState.exPreset);
+        var exPreview = (sim && typeof sim.previewExchange === 'function')
+          ? sim.previewExchange(fromKey, toKey, exAmt)
+          : null;
+        var outAmt = exPreview && exPreview.outputAmount != null
+          ? Number(exPreview.outputAmount)
+          : Math.floor(exAmt * 0.9);
+        var feePct = exPreview && exPreview.feePct != null ? exPreview.feePct : 10;
+        var previewOk = exPreview ? !!exPreview.ok : (fromKey !== toKey && outAmt > 0);
+        var hasEnoughStock = fromStock >= exAmt && exAmt > 0;
+        var canExecuteEx = previewOk && hasEnoughStock && outAmt > 0;
+
+        var buildOptions = function (selectedId) {
+          return unlockedResources.map(function (r) {
+            var stock = Math.floor(Number(res[r.id]) || 0);
+            var label = (r.icon ? r.icon + ' ' : '') + r.name + ' (' + stock.toLocaleString() + ')';
+            return '<option value="' + escapeHtml(r.id) + '"' + (r.id === selectedId ? ' selected' : '') + '>' +
+              escapeHtml(label) + '</option>';
+          }).join('');
+        };
+
+        var exPresets = [
+          { id: '10', label: '10' },
+          { id: '30', label: '30' },
+          { id: '50', label: '50' },
+          { id: '100', label: '100' },
+          { id: 'half', label: '50% 보유' }
+        ];
+        var exChipsHtml = exPresets.map(function (p) {
+          var isAct = String(uiState.exPreset) === p.id;
+          return '<button type="button" class="tv6-exchange-chip' + (isAct ? ' is-active' : '') +
+            '" data-ex-amt="' + p.id + '" aria-pressed="' + isAct + '">' + escapeHtml(p.label) + '</button>';
+        }).join('');
+
+        var previewText = '';
+        var previewShort = false;
+        if (!previewOk) {
+          previewText = (exPreview && exPreview.reason) ? exPreview.reason : '교환할 수 없는 조합입니다.';
+          previewShort = true;
+        } else {
+          previewText = '예상 교환: ' + (fromMeta.icon ? fromMeta.icon + ' ' : '') + fromMeta.name + ' ' +
+            exAmt.toLocaleString() + ' → ' + (toMeta.icon ? toMeta.icon + ' ' : '') + toMeta.name + ' ' +
+            outAmt.toLocaleString() + ' (수수료 ' + feePct + '%)';
+          if (!hasEnoughStock) {
+            previewText += ' · 보유 부족 (' + fromStock.toLocaleString() + ')';
+            previewShort = true;
+          }
+        }
+
+        var exchangeWidgetHtml =
+          '<div class="tv6-exchange-card">' +
+            '<div class="tv6-exchange-head">' +
+              '<span class="tv6-exchange-title">🔄 자유 자원 교환소 (물물교환 · 판매)</span>' +
+              '<span class="tv6-exchange-fee">수수료 ' + feePct + '%</span>' +
+            '</div>' +
+            '<div class="tv6-exchange-row">' +
+              '<label class="tv6-exchange-field">' +
+                '<span class="tv6-exchange-label">보낼 자원</span>' +
+                '<select class="tv6-exchange-select" id="tv6-ex-from" aria-label="보낼 자원">' + buildOptions(fromKey) + '</select>' +
+              '</label>' +
+              '<button type="button" class="tv6-exchange-swap" data-ex-swap="1" title="보낼 자원 ↔ 받을 자원 맞바꾸기" aria-label="자원 방향 맞바꾸기">⇄</button>' +
+              '<label class="tv6-exchange-field">' +
+                '<span class="tv6-exchange-label">받을 자원</span>' +
+                '<select class="tv6-exchange-select" id="tv6-ex-to" aria-label="받을 자원">' + buildOptions(toKey) + '</select>' +
+              '</label>' +
+            '</div>' +
+            '<div class="tv6-exchange-chips" role="group" aria-label="교환 수량">' + exChipsHtml + '</div>' +
+            '<div class="tv6-exchange-foot">' +
+              '<div class="tv6-exchange-preview' + (previewShort ? ' is-short' : '') + '">' + escapeHtml(previewText) + '</div>' +
+              '<button type="button" class="tv6-shop-btn is-secondary tv6-exchange-submit" data-ex-submit="1"' +
+                (canExecuteEx ? '' : ' disabled') + '>교환하기</button>' +
+            '</div>' +
+          '</div>';
+
+        var chainsHtml = '';
+        if (unlockedChains.length > 0) {
+          var chainRows = unlockedChains.map(function (c) {
+            var isRunning = !!c.active;
+            var hasBld = Number(c.buildingsCount) > 0;
+            var pillCls = isRunning ? 'is-running' : (hasBld ? 'is-waiting' : 'is-idle');
+            var pillText = isRunning ? '가동 중' : (hasBld ? '원료 대기' : '건물 필요');
+            return '<div class="tv6-chain-item">' +
+              '<span class="tv6-chain-label">' + escapeHtml(c.label || c.name || c.id) + '</span>' +
+              '<span class="tv6-chain-pill ' + pillCls + '">' + pillText + '</span>' +
+            '</div>';
+          }).join('');
+          chainsHtml =
+            '<div class="tv6-chains-strip">' +
+              '<div class="tv6-chains-head"><span>♻️ 마을 자동 가공 순환</span><span class="tv6-chains-sub">' + curEra + '시대 순환 경제</span></div>' +
+              '<div class="tv6-chains-list">' + chainRows + '</div>' +
+            '</div>';
+        }
+
         var unlockedOffers = tradeOffers.filter(function (o) { return Number(o.unlockEra || 1) <= curEra; });
         var tradeHtml = unlockedOffers.map(function (offer) {
           var meta = getResourceMeta(offer.key);
@@ -1785,7 +2056,9 @@
 
         sections.push(
           '<section class="tv6-shop-section">' +
-            '<div class="tv6-shop-section-head"><span>⚖️ 강변 무역소 (골드 → 자원)</span><span class="tv6-shop-section-sub">' + curEra + '시대 교역품</span></div>' +
+            '<div class="tv6-shop-section-head"><span>⚖️ 강변 무역소 &amp; 자유 교환</span><span class="tv6-shop-section-sub">' + curEra + '시대 교역품</span></div>' +
+            exchangeWidgetHtml +
+            chainsHtml +
             '<div class="tv6-trade-grid">' + tradeHtml + '</div>' +
           '</section>'
         );
@@ -1882,6 +2155,155 @@
       syncMobileNavUi();
     }
 
+    // ==================== Onboarding Setup Modal ====================
+    function renderOnboardingLists(state) {
+      var todoListEl = $('tv6-ob-todo-list');
+      if (todoListEl) {
+        var todos = (state && Array.isArray(state.todos)) ? state.todos : [];
+        if (!todos.length) {
+          todoListEl.innerHTML = '<div class="tv6-ob-empty">추가된 할 일이 아직 없어요. 위에서 첫 할 일을 등록해보세요!</div>';
+        } else {
+          todoListEl.innerHTML = todos.map(function (t) {
+            var durLabel = formatDurationLabel(t.durationMinutes || 60);
+            var dday = t.dueDate ? getTodoDDayBadge(t.dueDate, false) : null;
+            return '<div class="tv6-ob-todo-row">' +
+              '<span class="tv6-ob-todo-name">' + escapeHtml(t.title || t.text || '') + '</span>' +
+              '<span class="tv6-duration-badge">⏱️ ' + escapeHtml(durLabel) + '</span>' +
+              (dday ? '<span class="tv6-dday-badge ' + dday.cls + '">' + escapeHtml(dday.text) + '</span>' : '') +
+              '<button type="button" class="tv6-icon-del-btn" data-ob-todo-del="' + escapeHtml(t.id) + '" title="삭제" aria-label="할 일 삭제">×</button>' +
+            '</div>';
+          }).join('');
+        }
+      }
+
+      var habitListEl = $('tv6-ob-habit-list');
+      if (habitListEl) {
+        var habits = (state && Array.isArray(state.habits)) ? state.habits : [];
+        if (!habits.length) {
+          habitListEl.innerHTML = '';
+        } else {
+          habitListEl.innerHTML = habits.map(function (h) {
+            return '<span class="tv6-ob-habit-chip">' +
+              '<span>' + escapeHtml((h.icon || '🌿') + ' ' + (h.title || h.name || '')) + '</span>' +
+              '<button type="button" class="tv6-ob-chip-del" data-ob-habit-del="' + escapeHtml(h.id) + '" title="습관 삭제" aria-label="습관 삭제">×</button>' +
+            '</span>';
+          }).join('');
+        }
+      }
+    }
+
+    function syncOnboardingModal(state) {
+      var modal = $('tv6-onboarding-modal');
+      if (!modal || !state) return;
+
+      var isAllEmpty =
+        (!state.todos || !state.todos.length) &&
+        (!state.habits || !state.habits.length) &&
+        (!state.customProjects || !state.customProjects.length) &&
+        (!state.events || !state.events.length);
+
+      if (state.onboardingCompleted) {
+        if (uiState.onboardingOpen || !modal.hidden) {
+          uiState.onboardingOpen = false;
+          modal.hidden = true;
+        }
+        return;
+      }
+
+      if (!uiState.onboardingOpen && !uiState.onboardingDismissedLocal && isAllEmpty) {
+        uiState.onboardingOpen = true;
+        modal.hidden = false;
+        updateObRewardPreview();
+      }
+
+      if (uiState.onboardingOpen) {
+        renderOnboardingLists(state);
+      }
+    }
+
+    function finishOnboarding(skipped) {
+      var modal = $('tv6-onboarding-modal');
+      var nameInput = $('tv6-ob-village-name');
+      var vName = !skipped && nameInput ? nameInput.value.trim() : '';
+
+      uiState.onboardingOpen = false;
+      uiState.onboardingDismissedLocal = true;
+      if (modal) modal.hidden = true;
+
+      if (sim) {
+        if (typeof sim.completeOnboarding === 'function') {
+          runUserAction(function () { return sim.completeOnboarding(vName || undefined); });
+        } else if (vName && typeof sim.setVillageName === 'function') {
+          runUserAction(function () { return sim.setVillageName(vName); });
+        }
+      }
+      if (!skipped) {
+        playSfx('playEraAdvance');
+        showToast('🏘️ 나만의 영지가 시작되었습니다! 할 일을 완료해 영지를 키워보세요!', 'success');
+      }
+    }
+
+    // ==================== Fullscreen Stage Controller ====================
+    function triggerRendererResize() {
+      if (renderer && typeof renderer.resize === 'function') {
+        renderer.resize();
+      }
+    }
+
+    function syncFullscreenButtonUi() {
+      var fsBtn = $('tv6-btn-fullscreen');
+      if (!fsBtn) return;
+      var active = !!uiState.stageFullscreen;
+      fsBtn.textContent = active ? '✕' : '⛶';
+      fsBtn.classList.toggle('is-active', active);
+      fsBtn.setAttribute('aria-pressed', String(active));
+      fsBtn.setAttribute('aria-label', active ? '전체 화면 종료' : '전체 화면 마을 보기');
+      fsBtn.title = active ? '전체 화면 종료 (ESC)' : '전체 화면 마을 보기';
+    }
+
+    function setStageFullscreen(active) {
+      var next = !!active;
+      if (uiState.stageFullscreen === next) return;
+      uiState.stageFullscreen = next;
+      if (root) {
+        root.classList.toggle('is-stage-fullscreen', next);
+      }
+      syncFullscreenButtonUi();
+
+      if (next) {
+        var docEl = document.documentElement;
+        if (docEl && typeof docEl.requestFullscreen === 'function' && !document.fullscreenElement) {
+          try {
+            var p = docEl.requestFullscreen();
+            if (p && typeof p.then === 'function') {
+              p.then(function () {
+                uiState.nativeFullscreenEntered = true;
+                triggerRendererResize();
+              }).catch(function () {
+                uiState.nativeFullscreenEntered = false;
+              });
+            } else {
+              uiState.nativeFullscreenEntered = true;
+            }
+          } catch (e) {
+            uiState.nativeFullscreenEntered = false;
+          }
+        }
+      } else {
+        uiState.nativeFullscreenEntered = false;
+        if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+          try {
+            var ep = document.exitFullscreen();
+            if (ep && typeof ep.catch === 'function') ep.catch(function () {});
+          } catch (e) { /* ignore */ }
+        }
+      }
+
+      triggerRendererResize();
+      requestAnimationFrame(triggerRendererResize);
+      setTimeout(triggerRendererResize, 120);
+    }
+
     // ==================== Full State Sync ====================
     var lastDockSig = '';
     function computeDockSig(state) {
@@ -1924,6 +2346,7 @@
       renderHabits(state);
       renderProjects(state);
       renderShop(state);
+      syncOnboardingModal(state);
     }
 
     function handleSimEvent(evt) {
@@ -2116,47 +2539,53 @@
         });
       }
 
-      // Theme buttons
-      ['day', 'sunset', 'night'].forEach(function (themeKey) {
-        var btn = $('tv6-theme-' + themeKey);
-        if (btn) {
-          btn.addEventListener('click', function () {
-            uiState.theme = themeKey;
-            ['day', 'sunset', 'night'].forEach(function (k) {
-              var b = $('tv6-theme-' + k);
-              if (b) {
-                b.classList.toggle('is-active', k === themeKey);
-                b.setAttribute('aria-pressed', String(k === themeKey));
-              }
-            });
-            if (renderer && typeof renderer.setTheme === 'function') {
-              renderer.setTheme(themeKey);
+      // Single-Icon Day/Sunset/Night Theme Cycle Button
+      var themeCycleBtn = $('tv6-theme-cycle');
+      if (themeCycleBtn) {
+        themeCycleBtn.addEventListener('click', function () {
+          var curIdx = 0;
+          for (var i = 0; i < THEME_CYCLE.length; i++) {
+            if (THEME_CYCLE[i].id === uiState.theme) {
+              curIdx = i;
+              break;
             }
-          });
-        }
-      });
-
-      // Camera mode toggle (orbit vs pan) & camera controls
-      function setCameraMode(mode) {
-        uiState.cameraMode = mode === 'pan' ? 'pan' : 'orbit';
-        var btn = $('tv6-btn-cam-mode');
-        if (btn) {
-          var isPan = uiState.cameraMode === 'pan';
-          btn.classList.toggle('is-pan', isPan);
-          btn.setAttribute('aria-pressed', String(isPan));
-          btn.textContent = isPan ? '✋ 이동' : '⟳ 회전';
-        }
-        if (renderer && typeof renderer.setCameraMode === 'function') {
-          renderer.setCameraMode(uiState.cameraMode);
-        }
-      }
-
-      var camModeBtn = $('tv6-btn-cam-mode');
-      if (camModeBtn) {
-        camModeBtn.addEventListener('click', function () {
-          setCameraMode(uiState.cameraMode === 'pan' ? 'orbit' : 'pan');
+          }
+          var next = THEME_CYCLE[(curIdx + 1) % THEME_CYCLE.length];
+          uiState.theme = next.id;
+          themeCycleBtn.textContent = next.icon;
+          themeCycleBtn.setAttribute('data-theme', next.id);
+          themeCycleBtn.title = '낮 / 노을 / 밤 전환 (현재: ' + next.label + ')';
+          if (renderer && typeof renderer.setTheme === 'function') {
+            renderer.setTheme(next.id);
+          }
         });
       }
+
+      // Fullscreen Village Panorama Button
+      var fullscreenBtn = $('tv6-btn-fullscreen');
+      if (fullscreenBtn) {
+        fullscreenBtn.addEventListener('click', function () {
+          setStageFullscreen(!uiState.stageFullscreen);
+        });
+      }
+
+      document.addEventListener('fullscreenchange', function () {
+        if (!document.fullscreenElement && uiState.nativeFullscreenEntered) {
+          uiState.nativeFullscreenEntered = false;
+          if (uiState.stageFullscreen) {
+            setStageFullscreen(false);
+          }
+        }
+        triggerRendererResize();
+      });
+
+      window.addEventListener('orientationchange', function () {
+        setTimeout(triggerRendererResize, 120);
+      });
+
+      window.addEventListener('resize', function () {
+        if (uiState.stageFullscreen) triggerRendererResize();
+      });
 
       var resetBtn = $('tv6-btn-reset-cam');
       if (resetBtn) {
@@ -2385,6 +2814,10 @@
           setBuildMode(null);
           setSelectedBuilding(null);
           setFocusRunning(false);
+          uiState.onboardingDismissedLocal = false;
+          uiState.onboardingOpen = false;
+          var obNameInput = $('tv6-ob-village-name');
+          if (obNameInput) obNameInput.value = '';
           runUserAction(function () { return sim.resetVillage(); });
           showToast('🔄 새 영지를 처음부터 시작합니다!', 'era');
         });
@@ -2524,28 +2957,65 @@
         });
       }
 
-      // Todo form
+      // Quick Due-Date Helper Chips (shared by Todo Tab & Onboarding Modal)
+      root.addEventListener('click', function (e) {
+        var chip = e.target.closest('[data-due-target][data-due-offset]');
+        if (!chip) return;
+        var targetId = chip.getAttribute('data-due-target');
+        var offset = chip.getAttribute('data-due-offset');
+        var targetInput = targetId ? $(targetId) : null;
+        if (!targetInput) return;
+        targetInput.value = offset === 'clear' ? '' : getOffsetDateIso(Number(offset) || 0);
+        if (targetId === 'tv6-todo-due') updateTodoRewardPreview();
+        else if (targetId === 'tv6-ob-todo-due') updateObRewardPreview();
+      });
+
+      // Todo form (Duration + Target Date + Live Reward Preview)
+      var todoDurationEl = $('tv6-todo-duration');
+      var todoDueEl = $('tv6-todo-due');
+      if (todoDurationEl) {
+        todoDurationEl.addEventListener('change', updateTodoRewardPreview);
+      }
+      if (todoDueEl) {
+        todoDueEl.addEventListener('change', updateTodoRewardPreview);
+        todoDueEl.addEventListener('input', updateTodoRewardPreview);
+      }
+
       var todoForm = $('tv6-todo-form');
       if (todoForm) {
         todoForm.addEventListener('submit', function (e) {
           e.preventDefault();
-          var input = $('tv6-todo-input');
-          var diffSelect = $('tv6-todo-difficulty');
+          var input = $('tv6-todo-title');
+          var durSelect = $('tv6-todo-duration');
+          var dueInput = $('tv6-todo-due');
           if (!input) return;
           var title = input.value.trim();
           if (!title) return;
-          var diff = diffSelect ? diffSelect.value : 'medium';
+          var durationMinutes = durSelect ? (Number(durSelect.value) || 60) : 60;
+          var dueDate = dueInput ? dueInput.value.trim() : '';
           if (sim && typeof sim.addTodo === 'function') {
-            runUserAction(function () { return sim.addTodo(title, diff); });
+            runUserAction(function () {
+              return sim.addTodo(title, { durationMinutes: durationMinutes, dueDate: dueDate });
+            });
           }
           input.value = '';
+          if (dueInput) dueInput.value = '';
+          updateTodoRewardPreview();
         });
       }
 
-      // Todo list click
+      // Todo list click (toggle or delete)
       var todoList = $('tv6-todo-list');
       if (todoList) {
         todoList.addEventListener('click', function (e) {
+          var delBtn = e.target.closest('[data-todo-delete]');
+          if (delBtn) {
+            var delId = delBtn.getAttribute('data-todo-delete');
+            if (sim && typeof sim.deleteTodo === 'function' && delId) {
+              runUserAction(function () { return sim.deleteTodo(delId); });
+            }
+            return;
+          }
           var card = e.target.closest('[data-todo-id]');
           if (!card) return;
           var tid = card.getAttribute('data-todo-id');
@@ -2553,6 +3023,95 @@
             var res = runUserAction(function () { return sim.toggleTodo(tid); });
             if (res && res.ok && res.todo && res.todo.done) playSfx('playTaskDone');
           }
+        });
+      }
+
+      // Onboarding Setup Modal Listeners
+      var obDurEl = $('tv6-ob-todo-duration');
+      var obDueEl = $('tv6-ob-todo-due');
+      if (obDurEl) obDurEl.addEventListener('change', updateObRewardPreview);
+      if (obDueEl) {
+        obDueEl.addEventListener('change', updateObRewardPreview);
+        obDueEl.addEventListener('input', updateObRewardPreview);
+      }
+
+      var obTodoForm = $('tv6-ob-todo-form');
+      if (obTodoForm) {
+        obTodoForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var titleEl = $('tv6-ob-todo-title');
+          var durEl = $('tv6-ob-todo-duration');
+          var dueEl = $('tv6-ob-todo-due');
+          var title = titleEl ? titleEl.value.trim() : '';
+          if (!title) return;
+          var durationMinutes = durEl ? (Number(durEl.value) || 60) : 60;
+          var dueDate = dueEl ? dueEl.value.trim() : '';
+          if (sim && typeof sim.addTodo === 'function') {
+            runUserAction(function () {
+              return sim.addTodo(title, { durationMinutes: durationMinutes, dueDate: dueDate });
+            });
+          }
+          if (titleEl) {
+            titleEl.value = '';
+            titleEl.focus();
+          }
+          if (dueEl) dueEl.value = '';
+          updateObRewardPreview();
+        });
+      }
+
+      var obTodoList = $('tv6-ob-todo-list');
+      if (obTodoList) {
+        obTodoList.addEventListener('click', function (e) {
+          var delBtn = e.target.closest('[data-ob-todo-del]');
+          if (!delBtn) return;
+          var tid = delBtn.getAttribute('data-ob-todo-del');
+          if (sim && typeof sim.deleteTodo === 'function' && tid) {
+            runUserAction(function () { return sim.deleteTodo(tid); });
+          }
+        });
+      }
+
+      var obHabitForm = $('tv6-ob-habit-form');
+      if (obHabitForm) {
+        obHabitForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var titleEl = $('tv6-ob-habit-title');
+          var title = titleEl ? titleEl.value.trim() : '';
+          if (!title) return;
+          if (sim && typeof sim.addHabit === 'function') {
+            runUserAction(function () { return sim.addHabit(title); });
+          }
+          if (titleEl) {
+            titleEl.value = '';
+            titleEl.focus();
+          }
+        });
+      }
+
+      var obHabitList = $('tv6-ob-habit-list');
+      if (obHabitList) {
+        obHabitList.addEventListener('click', function (e) {
+          var delBtn = e.target.closest('[data-ob-habit-del]');
+          if (!delBtn) return;
+          var hid = delBtn.getAttribute('data-ob-habit-del');
+          if (sim && typeof sim.deleteHabit === 'function' && hid) {
+            runUserAction(function () { return sim.deleteHabit(hid); });
+          }
+        });
+      }
+
+      var obStartBtn = $('tv6-ob-start-btn');
+      if (obStartBtn) {
+        obStartBtn.addEventListener('click', function () {
+          finishOnboarding(false);
+        });
+      }
+
+      var obSkipBtn = $('tv6-ob-skip-btn');
+      if (obSkipBtn) {
+        obSkipBtn.addEventListener('click', function () {
+          finishOnboarding(true);
         });
       }
 
@@ -2644,8 +3203,58 @@
 
       var shopContent = $('tv6-shop-content');
       if (shopContent) {
+        shopContent.addEventListener('change', function (e) {
+          if (!sim) return;
+          var target = e.target;
+          if (!target) return;
+          if (target.id === 'tv6-ex-from') {
+            var nextFrom = target.value;
+            if (nextFrom === uiState.exTo) {
+              uiState.exTo = uiState.exFrom;
+            }
+            uiState.exFrom = nextFrom;
+            target.blur();
+            uiState.lastRenderSigs.shop = '';
+            renderShop(sim.getState());
+          } else if (target.id === 'tv6-ex-to') {
+            var nextTo = target.value;
+            if (nextTo === uiState.exFrom) {
+              uiState.exFrom = uiState.exTo;
+            }
+            uiState.exTo = nextTo;
+            target.blur();
+            uiState.lastRenderSigs.shop = '';
+            renderShop(sim.getState());
+          }
+        });
         shopContent.addEventListener('click', function (e) {
           if (!sim) return;
+          var swapBtn = e.target.closest('[data-ex-swap]');
+          if (swapBtn) {
+            var tmpKey = uiState.exFrom;
+            uiState.exFrom = uiState.exTo;
+            uiState.exTo = tmpKey;
+            uiState.lastRenderSigs.shop = '';
+            renderShop(sim.getState());
+            return;
+          }
+          var exAmtBtn = e.target.closest('[data-ex-amt]');
+          if (exAmtBtn) {
+            uiState.exPreset = exAmtBtn.getAttribute('data-ex-amt') || '30';
+            uiState.lastRenderSigs.shop = '';
+            renderShop(sim.getState());
+            return;
+          }
+          var exSubmitBtn = e.target.closest('[data-ex-submit]');
+          if (exSubmitBtn && typeof sim.exchangeResources === 'function') {
+            var curSt = sim.getState();
+            var amt = computeExchangeAmount(curSt ? curSt.resources : {}, uiState.exFrom, uiState.exPreset);
+            var exRes = runUserAction(function () {
+              return sim.exchangeResources(uiState.exFrom, uiState.exTo, amt);
+            });
+            if (exRes && exRes.ok) playSfx('playTaskDone');
+            return;
+          }
           var actBtn = e.target.closest('[data-shop-action]');
           if (actBtn) {
             var act = actBtn.getAttribute('data-shop-action');
@@ -2688,9 +3297,35 @@
         });
       }
 
+      // Habit Add Form
+      var habitAddForm = $('tv6-habit-add-form');
+      if (habitAddForm) {
+        habitAddForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var titleEl = $('tv6-habit-title');
+          var title = titleEl ? titleEl.value.trim() : '';
+          if (!title) return;
+          if (sim && typeof sim.addHabit === 'function') {
+            var added = runUserAction(function () { return sim.addHabit(title); });
+            if (added) {
+              if (titleEl) titleEl.value = '';
+              showToast('🔥 새 매일 습관 "' + title + '"이(가) 추가되었습니다!', 'success');
+            }
+          }
+        });
+      }
+
       var habitList = $('tv6-habit-list');
       if (habitList) {
         habitList.addEventListener('click', function (e) {
+          var delBtn = e.target.closest('[data-habit-delete]');
+          if (delBtn) {
+            var delId = delBtn.getAttribute('data-habit-delete');
+            if (sim && typeof sim.deleteHabit === 'function' && delId) {
+              runUserAction(function () { return sim.deleteHabit(delId); });
+            }
+            return;
+          }
           var card = e.target.closest('[data-habit-id]');
           if (!card) return;
           var hid = card.getAttribute('data-habit-id');
@@ -2813,7 +3448,8 @@
           if (nextItem) nextItem.focus({ preventScroll: true });
         }
         if (e.key === 'Escape') {
-          if (uiState.roadMode) setRoadMode(false);
+          if (uiState.stageFullscreen) setStageFullscreen(false);
+          else if (uiState.roadMode) setRoadMode(false);
           else if (uiState.selectedBuildId || uiState.selectedLandmarkId) setBuildMode(null);
           else if (uiState.selectedBuildingUid) setSelectedBuilding(null);
         }
@@ -2914,6 +3550,9 @@
     bindEvents();
     syncBgmUi();
     syncMobileNavUi();
+    syncFullscreenButtonUi();
+    updateTodoRewardPreview();
+    updateObRewardPreview();
     renderFocusPanel();
 
     // Register Offline PWA Service Worker cleanly

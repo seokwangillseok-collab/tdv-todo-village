@@ -24,11 +24,15 @@
     boulevard: { w: 2.25, l: 2.0, border: '#9a9ea4', core: '#b7bcc2', pad: 0.18, sidewalk: '#e4dfd3', swPad: 0.70, color: 0xb7bcc2 }
   };
   var ROAD_STYLE_ORDER = ['dirt', 'cobble', 'brick', 'marble', 'boulevard'];
-  var RURAL_BUILDINGS = { farm: 1, dairy: 1, lumber: 1, windmill: 1, garden: 1, harbor: 1, shipyard: 1 };
+  var RURAL_BUILDINGS = { farm: 1, dairy: 1, lumber: 1, windmill: 1, garden: 1, harbor: 1, shipyard: 1, paddy_field: 1, ranch: 1, hill_mine: 1, steam_factory: 1 };
 
   var DEFAULT_BUILDING_RADII = {
     // Pack A & B (v5 core + monuments)
     cottage: 1.55,
+    paddy_field: 2.05,
+    ranch: 2.15,
+    hill_mine: 1.95,
+    steam_factory: 2.25,
     manor_house: 2.0,
     well: 1.35,
     garden: 1.85,
@@ -110,6 +114,9 @@
     wood:      0x7c5130,
     wheat:     0xe8c14a,
     food:      0xe8c14a,
+    livestock: 0xf4eee2,
+    ore:       0x6d757d,
+    coal:      0x272a30,
     bread:     0xd98f3f,
     stone:     0x9aa3ab,
     gold:      0xf5c842,
@@ -941,8 +948,9 @@
     var packB = global.V5_BUILDING_BUILDERS_B || {};
     var packC = global.V6_BUILDING_BUILDERS_C || {};
     var packD = global.V6_BUILDING_BUILDERS_D || {};
+    var packRural = global.V6_RURAL_INDUSTRY_BUILDERS || {};
     var packLM = global.V6_LANDMARK_BUILDERS || {};
-    var builder = packA[cleanType] || packB[cleanType] || packC[cleanType] || packD[cleanType] || packLM[cleanType];
+    var builder = packA[cleanType] || packB[cleanType] || packC[cleanType] || packD[cleanType] || packRural[cleanType] || packLM[cleanType];
     var model = typeof builder === 'function'
       ? builder(THREE, helpers, e, lvl, anim)
       : buildFallbackBuilding(THREE, helpers, e);

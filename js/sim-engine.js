@@ -69,13 +69,25 @@
       { id: 'wood', icon: '🪵', name: '목재', unlockEra: 1, core: true },
       { id: 'stone', icon: '🪨', name: '석재', unlockEra: 1, core: true },
       { id: 'food', icon: '🌾', name: '식량', unlockEra: 1 },
+      { id: 'livestock', icon: '🐮', name: '축산', unlockEra: 1 },
       { id: 'cloth', icon: '🧵', name: '직물', unlockEra: 1 },
+      { id: 'ore', icon: '⛏️', name: '철광석', unlockEra: 1 },
       { id: 'craft', icon: '🏺', name: '공예', unlockEra: 2 },
       { id: 'wine', icon: '🍷', name: '와인', unlockEra: 2 },
       { id: 'knowledge', icon: '📜', name: '지식', unlockEra: 2 },
+      { id: 'coal', icon: '⛽', name: '석탄', unlockEra: 3 },
       { id: 'steel', icon: '⚙️', name: '강철', unlockEra: 3 },
       { id: 'steam', icon: '🚂', name: '증기', unlockEra: 3 },
       { id: 'culture', icon: '🎭', name: '문화', unlockEra: 3 }
+    ],
+
+    RESOURCE_VALUES: { gold: 1, wood: 5, stone: 6, food: 5, livestock: 7, cloth: 8, ore: 9, craft: 18, wine: 16, knowledge: 20, coal: 16, steel: 26, steam: 28, culture: 30 },
+
+    PRODUCTION_CHAINS: [
+      { id: 'wool_to_cloth', era: 1, buildingIds: ['weaver', 'textile_mill'], input: { livestock: 4 }, output: { cloth: 6, gold: 18 }, label: '🐮 축산 → 🧵 직물 가공' },
+      { id: 'farm_to_wine', era: 2, buildingIds: ['winery', 'tavern', 'bakery'], input: { food: 6, livestock: 2 }, output: { wine: 5, gold: 28 }, label: '🌾 식량·🐮 축산 → 🍷 와인·요리' },
+      { id: 'ore_to_craft', era: 2, buildingIds: ['blacksmith', 'glassworks', 'clockmaker', 'art_atelier'], input: { ore: 4, wood: 4 }, output: { craft: 5, gold: 34 }, label: '⛏️ 철광석·🪵 목재 → 🏺 공예 제작' },
+      { id: 'coal_ore_to_steel', era: 3, buildingIds: ['steam_factory', 'blacksmith', 'shipyard'], input: { ore: 5, coal: 5 }, output: { steel: 6, steam: 4, gold: 55 }, label: '⛏️ 철광석·⛽ 석탄 → ⚙️ 강철·🚂 증기' }
     ],
 
     ERAS: {
@@ -313,7 +325,9 @@
         xp: 26,
         maxLevel: 3,
         upgradeCostMult: 2.0,
-        incomeGold: 5
+        incomeGold: 5,
+        produces: { key: 'livestock', ratePerMin: 8 },
+        alsoProduces: { key: 'food', ratePerMin: 6 }
       },
       blacksmith: {
         id: 'blacksmith',
@@ -327,7 +341,7 @@
           2: '길드 장인들이 장식 철물과 정교한 도구를 제작하는 공방',
           3: '증기 망치로 철제 부품을 다듬는 벽돌 철공소'
         },
-        cost: { gold: 260, wood: 90, stone: 100, food: 25 },
+        cost: { gold: 260, wood: 90, stone: 100, food: 25, ore: 12 },
         pop: 2,
         xp: 30,
         maxLevel: 3,
@@ -346,7 +360,7 @@
           2: '염색한 실과 비단 무늬를 다루는 길드 방직공방',
           3: '넓은 창 아래 직물과 옷감을 설계하는 방직 작업실'
         },
-        cost: { gold: 230, wood: 85, stone: 55, food: 30 },
+        cost: { gold: 230, wood: 85, stone: 55, food: 30, livestock: 10 },
         pop: 2,
         xp: 26,
         maxLevel: 3,
@@ -637,7 +651,10 @@
         xp: 34,
         maxLevel: 3,
         upgradeCostMult: 2.0,
-        incomeGold: 14
+        incomeGold: 14,
+        produces: { key: 'stone', ratePerMin: 8 },
+        alsoProduces: { key: 'ore', ratePerMin: 5 },
+        eraBonusProduces: { key: 'craft', ratePerMin: 5, minEra: 2 }
       },
       cartographer: {
         id: 'cartographer',
@@ -746,7 +763,7 @@
           2: '아치형 통로마다 도시 이름이 적힌 표지판이 걸려 있습니다. 마부들은 정해진 시각에 맞춰 마차를 출발시킵니다.',
           3: '철골과 유리 지붕 아래 증기기관차가 천천히 멈춰 서고, 승강장에서는 차장이 출발 신호를 보냅니다.'
         },
-        cost: { gold: 2000, wood: 300, stone: 340, craft: 40, steel: 55, steam: 30 },
+        cost: { gold: 2000, wood: 300, stone: 340, craft: 40, steel: 55, steam: 30, coal: 20 },
         pop: 8,
         xp: 58,
         maxLevel: 3,
@@ -860,7 +877,7 @@
           2: '철제 틀에 유리를 끼워 바람이 불어도 불꽃이 꺼지기 어려운 가로등을 만듭니다.',
           3: '커다란 원통형 가스홀더가 가스를 저장하고 배관을 통해 거리의 가스등에 공급합니다.'
         },
-        cost: { gold: 1500, wood: 250, stone: 300, knowledge: 25, steel: 50, steam: 35 },
+        cost: { gold: 1500, wood: 250, stone: 300, knowledge: 25, steel: 50, steam: 35, coal: 25 },
         pop: 5,
         xp: 48,
         maxLevel: 3,
@@ -879,7 +896,7 @@
           2: '작업장에 여러 대의 베틀을 놓고 염색한 실로 무늬 있는 직물을 짭니다.',
           3: '증기기관이 줄지어 선 방적기와 직기를 돌리고 완성된 천은 두루마리로 출하됩니다.'
         },
-        cost: { gold: 1400, wood: 300, stone: 260, craft: 35, steel: 45 },
+        cost: { gold: 1400, wood: 300, stone: 260, craft: 35, steel: 45, livestock: 20 },
         pop: 6,
         xp: 54,
         maxLevel: 3,
@@ -993,7 +1010,7 @@
           2: '강변 경사대에서 범선의 돛대와 선체를 손질하고 물이 불면 배를 띄웁니다.',
           3: '강변 도크의 크레인이 철제 부품을 들어 올리고 작업자들이 증기선의 선체를 수리합니다.'
         },
-        cost: { gold: 1900, wood: 360, stone: 250, craft: 30, steel: 55, steam: 40 },
+        cost: { gold: 1900, wood: 360, stone: 250, craft: 30, steel: 55, steam: 40, ore: 25, coal: 15 },
         pop: 6,
         xp: 54,
         maxLevel: 3,
@@ -1019,6 +1036,90 @@
         maxLevel: 3,
         upgradeCostMult: 2.0,
         incomeGold: 26
+      },
+      paddy_field: {
+        id: 'paddy_field',
+        unlockEra: 1,
+        category: 'craft',
+        emoji: '🌾',
+        radius: 2.05,
+        eraNames: { 1: '계단식 논밭', 2: '관개 농경지', 3: '근대 대농장' },
+        eraDescs: {
+          1: '언덕 비탈을 따라 흙두둑을 쌓고 물을 댄 계단식 논에서 주민들이 모를 심습니다.',
+          2: '돌 관개벽과 나무 수문이 생겨 물길이 풍성해지고 곡식이 알알이 익어 갑니다.',
+          3: '넓은 관개 농지에 황금빛 곡식이 물결치고 수확철이면 온 마을이 들판에 모입니다.'
+        },
+        cost: { gold: 180, wood: 70, stone: 45 },
+        pop: 3,
+        xp: 30,
+        maxLevel: 3,
+        upgradeCostMult: 2.0,
+        incomeGold: 10,
+        produces: { key: 'food', ratePerMin: 12 }
+      },
+      ranch: {
+        id: 'ranch',
+        unlockEra: 1,
+        category: 'craft',
+        emoji: '🐄',
+        radius: 2.15,
+        eraNames: { 1: '초원 대목장', 2: '귀족 방목장', 3: '근대 축산 목장' },
+        eraDescs: {
+          1: '나무 울타리 안에서 젖소와 양이 풀을 뜯고 붉은 헛간에는 건초가 가득 쌓입니다.',
+          2: '넓어진 방목장에서 가축이 늘고 양털과 우유가 마을 시장으로 실려 갑니다.',
+          3: '체계적으로 관리되는 근대 목장에서 우유와 양모가 꾸준히 생산됩니다.'
+        },
+        cost: { gold: 240, wood: 90, stone: 55, food: 30 },
+        pop: 4,
+        xp: 36,
+        maxLevel: 3,
+        upgradeCostMult: 2.0,
+        incomeGold: 13,
+        produces: { key: 'livestock', ratePerMin: 12 },
+        alsoProduces: { key: 'food', ratePerMin: 8 }
+      },
+      hill_mine: {
+        id: 'hill_mine',
+        unlockEra: 1,
+        category: 'mill',
+        emoji: '⛏️',
+        radius: 1.95,
+        eraNames: { 1: '언덕 채석광산', 2: '철광 갱도', 3: '증기 탄광·철광산' },
+        eraDescs: {
+          1: '바위 언덕을 파 들어간 갱도에서 광부들이 돌을 캐 수레에 실어 냅니다.',
+          2: '목재로 보강한 철광 갱도에서 광차가 레일을 따라 광석을 실어 나릅니다.',
+          3: '증기 권양기가 광석을 끌어올리고 벽돌 기관실 굴뚝에서 연기가 피어오릅니다.'
+        },
+        cost: { gold: 280, wood: 110, stone: 60, food: 35 },
+        pop: 4,
+        xp: 40,
+        maxLevel: 3,
+        upgradeCostMult: 2.0,
+        incomeGold: 15,
+        produces: { key: 'ore', ratePerMin: 9 },
+        alsoProduces: { key: 'stone', ratePerMin: 7 },
+        eraBonusProduces: { key: 'coal', ratePerMin: 8, minEra: 3 }
+      },
+      steam_factory: {
+        id: 'steam_factory',
+        unlockEra: 3,
+        category: 'mill',
+        emoji: '🏭',
+        radius: 2.25,
+        eraNames: { 1: '대장 공방', 2: '길드 제조소', 3: '19세기 증기 공장' },
+        eraDescs: {
+          1: '대장장이들이 모여 쇠를 두드리는 커다란 공방입니다.',
+          2: '길드 장인들이 분업으로 물건을 만드는 제조소입니다.',
+          3: '톱니지붕 채광창과 쌍둥이 굴뚝이 솟은 붉은 벽돌 증기 공장에서 기계가 쉴 새 없이 돌아갑니다.'
+        },
+        cost: { gold: 1450, wood: 240, stone: 280, craft: 35, steel: 30, ore: 30, coal: 20 },
+        pop: 7,
+        xp: 75,
+        maxLevel: 3,
+        upgradeCostMult: 2.0,
+        incomeGold: 36,
+        produces: { key: 'steel', ratePerMin: 12 },
+        alsoProduces: { key: 'steam', ratePerMin: 10 }
       }
     },
 
@@ -1026,69 +1127,68 @@
       {
         id: 'abbey', name: '대성당 수도원', emoji: '⛪', era: 1, radius: 2.3, bonusPop: 14, xp: 65, incomeGold: 22,
         desc: '회랑과 종탑을 갖춘 석조 수도원',
-        conditionText: '프로젝트 [대성당 수도원] 완료', condition: { type: 'project', projectId: 'proj_abbey' }
+        conditionText: '프로젝트 [대성당 수도원] 완수 + 할 일 8회', condition: { type: 'milestone', minEra: 1, projectId: 'proj_abbey', minTasks: 8 }
       },
       {
         id: 'manor', name: '영주의 석조 성채', emoji: '🏰', era: 1, radius: 2.3, bonusPop: 15, xp: 65, incomeGold: 25,
         desc: '언덕 위 성벽과 망루',
-        conditionText: '영지 레벨 2 달성 (달성 완료!)', condition: { type: 'level', target: 2 }
+        conditionText: '영지 Lv.5 + 영토 2단계(강변 영지) + 할 일 15회', condition: { type: 'milestone', minEra: 1, minLevel: 5, minTerritory: 2, minTasks: 15 }
       },
       {
         id: 'stone_aqueduct', name: '고대 석조 수로교', emoji: '🌉', era: 1, radius: 2.4, bonusPop: 12, xp: 55, incomeGold: 18,
         desc: '돌 아치 위로 물이 흐르는 수로교',
-        conditionText: '초기 영지 개척 기념 (해금 완료!)', condition: { type: 'always' }
+        conditionText: '영지 Lv.3 달성 + 할 일/습관/집중 5회 완료', condition: { type: 'milestone', minEra: 1, minLevel: 3, minTasks: 5 }
       },
       {
         id: 'tournament_arena', name: '기사단 마상경기장', emoji: '⚔️', era: 1, radius: 2.4, bonusPop: 14, xp: 60, incomeGold: 20,
         desc: '목조 관람석이 있는 마상경기장',
-        conditionText: '할 일 1개 완료 또는 습관 1개 체크', condition: { type: 'tasks', target: 1 }
+        conditionText: '할 일/습관/집중 10회 완료 + 건물 22채 보유', condition: { type: 'milestone', minEra: 1, minTasks: 10, minBuildings: 22 }
       },
       {
         id: 'clock_tower', name: '대광장 시계탑', emoji: '🕰️', era: 2, radius: 2.1, bonusPop: 16, xp: 75, incomeGold: 28,
         desc: '광장에 시간을 알리는 시계탑',
-        conditionText: '프로젝트 [대광장 시계탑] 완료', condition: { type: 'project', projectId: 'proj_clock' }
+        conditionText: '2시대(르네상스) + 프로젝트 [대광장 시계탑] 완수 + Lv.6', condition: { type: 'milestone', minEra: 2, projectId: 'proj_clock', minLevel: 6 }
       },
       {
         id: 'duomo_cathedral', name: '피렌체 붉은 돔 대성당', emoji: '🕌', era: 2, radius: 2.5, bonusPop: 22, xp: 90, incomeGold: 36,
         desc: '붉은 벽돌 돔과 대리석 외벽',
-        conditionText: '2시대(르네상스) 도달', condition: { type: 'era', target: 2 },
+        conditionText: '2시대 + 영지 Lv.7 + 할 일 22회 + 건물 28채', condition: { type: 'milestone', minEra: 2, minLevel: 7, minTasks: 22, minBuildings: 28 },
         produces: { key: 'culture', ratePerMin: 4 }
       },
       {
         id: 'royal_palace', name: '르네상스 왕궁·정원', emoji: '👑', era: 2, radius: 2.6, bonusPop: 24, xp: 95, incomeGold: 40,
         desc: '화단과 분수를 품은 왕궁',
-        conditionText: '2시대 도달 + 건물 16채 보유', condition: { type: 'era_buildings', era: 2, target: 16 },
+        conditionText: '2시대 + Lv.8 + 건물 34채 + 장기 프로젝트 1개 완수(또는 할 일 35회)', condition: { type: 'milestone', minEra: 2, minLevel: 8, minBuildings: 34, minLongProjectsOrTasks: { longProjects: 1, tasks: 35 } },
         produces: { key: 'craft', ratePerMin: 5 }
       },
       {
         id: 'grand_colosseum', name: '고전 대원형극장', emoji: '🏛️', era: 2, radius: 2.6, bonusPop: 20, xp: 85, incomeGold: 34,
         desc: '석조 아치가 둘러싼 원형극장',
-        conditionText: '2시대 도달 + 할 일/습관 2회 완료', condition: { type: 'era_tasks', era: 2, target: 2 },
+        conditionText: '2시대 + 영토 3단계(언덕 장원) + 할 일 28회', condition: { type: 'milestone', minEra: 2, minTerritory: 3, minTasks: 28 },
         produces: { key: 'wine', ratePerMin: 5 }
       },
       {
         id: 'observatory', name: '왕립 천문·박물관', emoji: '🔭', era: 3, radius: 2.3, bonusPop: 22, xp: 100, incomeGold: 38,
         desc: '관측 돔과 표본 전시실',
-        conditionText: '프로젝트 [왕립 천문·박물관] 완료', condition: { type: 'project', projectId: 'proj_observatory' },
+        conditionText: '3시대(근대 유럽) + 프로젝트 [왕립 천문·박물관] 완수 + Lv.9', condition: { type: 'milestone', minEra: 3, projectId: 'proj_observatory', minLevel: 9 },
         produces: { key: 'knowledge', ratePerMin: 6 }
       },
       {
         id: 'iron_spire', name: '만국박람회 철탑', emoji: '🗼', era: 3, radius: 2.4, bonusPop: 28, xp: 115, incomeGold: 50,
         desc: '철골 격자가 드러난 전망탑',
-        conditionText: '3시대(근대 유럽) 도달', condition: { type: 'era', target: 3 },
+        conditionText: '3시대 + Lv.11 + 건물 42채 + 할 일 55회', condition: { type: 'milestone', minEra: 3, minLevel: 11, minBuildings: 42, minTasks: 55 },
         produces: { key: 'steel', ratePerMin: 6 }
       },
       {
         id: 'crystal_palace', name: '대수정궁 박람회장', emoji: '💎', era: 3, radius: 2.7, bonusPop: 26, xp: 110, incomeGold: 46,
         desc: '유리와 철골로 지은 전시장',
-        conditionText: '3시대 도달 + 영토 2단계 이상', condition: { type: 'era_territory', era: 3, target: 2 },
+        conditionText: '3시대 + 영토 4단계(백작령 도시) + 할 일 45회', condition: { type: 'milestone', minEra: 3, minTerritory: 4, minTasks: 45 },
         produces: { key: 'steam', ratePerMin: 6 }
       },
       {
         id: 'grand_opera', name: '파리 그랑 오페라 궁전', emoji: '🎻', era: 3, radius: 2.6, bonusPop: 30, xp: 125, incomeGold: 55,
         desc: '대계단과 조각이 있는 오페라 극장',
-        conditionText: '프로젝트 [파리 그랑 오페라] 완료 또는 3시대 + 할 일 3회',
-        condition: { type: 'era_tasks', era: 3, target: 3, projectId: 'proj_opera' },
+        conditionText: '3시대 + 영토 5단계 + [그랑 오페라] 프로젝트 + 장기 프로젝트 2개(또는 할 일 70회)', condition: { type: 'milestone', minEra: 3, minTerritory: 5, projectId: 'proj_opera', minLongProjectsOrTasks: { longProjects: 2, tasks: 70 } },
         produces: { key: 'culture', ratePerMin: 8 }
       }
     ],
@@ -1116,7 +1216,10 @@
       { key: 'wood', amount: 50, costGold: 250, unlockEra: 1 },
       { key: 'stone', amount: 50, costGold: 320, unlockEra: 1 },
       { key: 'food', amount: 40, costGold: 220, unlockEra: 1 },
+      { key: 'livestock', amount: 30, costGold: 230, unlockEra: 1 },
       { key: 'cloth', amount: 30, costGold: 260, unlockEra: 1 },
+      { key: 'ore', amount: 30, costGold: 290, unlockEra: 1 },
+      { key: 'coal', amount: 30, costGold: 520, unlockEra: 3 },
       { key: 'craft', amount: 25, costGold: 480, unlockEra: 2 },
       { key: 'wine', amount: 25, costGold: 450, unlockEra: 2 },
       { key: 'knowledge', amount: 25, costGold: 520, unlockEra: 2 },
@@ -1167,13 +1270,15 @@
   ].forEach(function (group) {
     group[2].split(' ').forEach(function (id) {
       var def = GAME_DATA_V6.BUILDINGS[id];
+      if (def.produces && def.alsoProduces) return; // explicit raw-resource production stays untouched
       var output = { key: group[0], ratePerMin: group[1] };
       if (def.produces) def.alsoProduces = output;
       else def.produces = output;
     });
   });
 
-  var STARTER_GIFTS = { craft: 20, wine: 20, knowledge: 25, steel: 25, steam: 20, culture: 25 };
+  var LEGACY_OPTIONAL_RESOURCES = ['livestock', 'ore', 'coal'];
+  var STARTER_GIFTS = { coal: 25, craft: 20, wine: 20, knowledge: 25, steel: 25, steam: 20, culture: 25 };
   var SHIP_CARGO = [null, ['food', 'cloth'], ['wine', 'craft', 'knowledge'], ['steel', 'steam', 'culture']];
   var TODO_BONUSES = [null, ['food', 'cloth'], ['craft', 'knowledge'], ['steel', 'culture']];
   var HABIT_BONUSES = [null, 'food', 'wine', 'culture'];
@@ -1184,7 +1289,7 @@
 
   function workplaceOutput(def, era) {
     var secondary = def.alsoProduces;
-    return secondary && RESOURCE_ERAS[secondary.key] <= era ? secondary : def.produces;
+    return secondary && RESOURCE_ERAS[secondary.key] <= era && era >= (secondary.minEra || 1) ? secondary : def.produces;
   }
 
   var ERA_UNLOCK_TOASTS = {
@@ -1212,7 +1317,9 @@
   var URBAN_ROW_TYPES = new Set(('cottage manor_house bakery tavern blacksmith weaver chapel printing_press ' +
     'apothecary guild_bank art_atelier bell_palazzo clockmaker cartographer glassworks loggia department_store ' +
     'grand_hotel post_office fire_station city_library theater').split(' '));
-  var PASTORAL_TYPES = new Set('farm dairy lumber windmill garden orangery winery olive_press'.split(' '));
+  var PASTORAL_TYPES = new Set('farm dairy lumber windmill garden orangery winery olive_press paddy_field ranch hill_mine steam_factory'.split(' '));
+  var HILL_TYPES = new Set(['hill_mine']);
+  var OUTER_INDUSTRY_TYPES = new Set(['steam_factory']);
 
   var ROAD_DEFAULTS = {
     plaza: ['cobble', 'marble', 'marble'],
@@ -1252,6 +1359,86 @@
     var parsed = new Date(date + 'T00:00:00Z');
     return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
   }
+
+  // ---- Duration & target-date based todo rewards ----
+  GAME_DATA_V6.TODO_DURATION_PRESETS = [
+    { minutes: 15, label: '15분', tag: '짧음', gold: 28, wood: 12, stone: 8, xp: 22, specialty: 0 },
+    { minutes: 30, label: '30분', tag: '가벼움', gold: 55, wood: 24, stone: 16, xp: 42, specialty: 3 },
+    { minutes: 60, label: '1시간', tag: '보통', gold: 110, wood: 48, stone: 34, xp: 85, specialty: 7 },
+    { minutes: 120, label: '2시간', tag: '집중', gold: 215, wood: 92, stone: 66, xp: 165, specialty: 14 },
+    { minutes: 180, label: '3시간+', tag: '대작업', gold: 330, wood: 140, stone: 100, xp: 250, specialty: 22 }
+  ];
+
+  var LEGACY_DIFFICULTY_MINUTES = { easy: 15, medium: 60, hard: 120 };
+  var REWARD_KEYS = ['gold', 'wood', 'stone', 'xp', 'specialty'];
+
+  function difficultyForMinutes(minutes) {
+    return minutes <= 30 ? 'easy' : minutes <= 90 ? 'medium' : 'hard';
+  }
+
+  function todoMinutes(todo) {
+    var m = Number(todo.durationMinutes);
+    if (Number.isFinite(m) && m > 0) return clamp(m, 5, 480);
+    return LEGACY_DIFFICULTY_MINUTES[todo.difficulty] || LEGACY_DIFFICULTY_MINUTES.medium;
+  }
+
+  function daysBetween(fromStr, toStr) {
+    return Math.round((Date.parse(toStr + 'T00:00:00Z') - Date.parse(fromStr + 'T00:00:00Z')) / 86400000);
+  }
+
+  // Piecewise-linear curve through the presets; proportional below 15m, last-segment slope above 180m.
+  function baseRewardForMinutes(minutes) {
+    var presets = GAME_DATA_V6.TODO_DURATION_PRESETS;
+    var out = {};
+    REWARD_KEYS.forEach(function (key) {
+      var value;
+      if (minutes <= presets[0].minutes) {
+        value = presets[0][key] * minutes / presets[0].minutes;
+      } else {
+        var i = 1;
+        while (i < presets.length - 1 && minutes > presets[i].minutes) i++;
+        var a = presets[i - 1];
+        var b = presets[i];
+        value = a[key] + (b[key] - a[key]) * (minutes - a.minutes) / (b.minutes - a.minutes);
+      }
+      out[key] = Math.max(0, Math.round(value));
+    });
+    return out;
+  }
+
+  GAME_DATA_V6.computeTodoReward = function (durationMinutes, dueDate, createdAt) {
+    var minutes = Number(durationMinutes);
+    minutes = Math.round(clamp(Number.isFinite(minutes) && minutes > 0 ? minutes : 60, 5, 480));
+    var base = baseRewardForMinutes(minutes);
+    var today = todayStr();
+    var due = typeof dueDate === 'string' && validCalendarDate(dueDate) ? dueDate : '';
+    var dateMult = 1;
+    var bonusLabel = '';
+    var isOnTime = true;
+    if (due) {
+      var created = typeof createdAt === 'string' ? createdAt.slice(0, 10) : '';
+      if (!validCalendarDate(created)) created = today;
+      var horizonDays = daysBetween(created, due);
+      isOnTime = today <= due;
+      if (isOnTime) {
+        if (horizonDays >= 7) { dateMult = 1.4; bonusLabel = '장기 기한 달성 +40%'; }
+        else if (horizonDays >= 2) { dateMult = 1.25; bonusLabel = '기한 준수 +25%'; }
+        else { dateMult = 1.15; bonusLabel = '당일 마감 +15%'; }
+      }
+    }
+    return {
+      gold: Math.round(base.gold * dateMult),
+      wood: Math.round(base.wood * dateMult),
+      stone: Math.round(base.stone * dateMult),
+      xp: Math.round(base.xp * dateMult),
+      specialty: Math.round(base.specialty * dateMult),
+      durationMinutes: minutes,
+      dueDate: due,
+      dateMult: dateMult,
+      bonusLabel: bonusLabel,
+      isOnTime: isOnTime
+    };
+  };
 
   function validEventTime(time) {
     return time === '' || (typeof time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time));
@@ -1293,6 +1480,10 @@
     this._uidCounter = 1;
     this._simTime = 0;
     this._autoBuildTimer = 0;
+    this._autoExpandTimer = 0;
+    this._merchantTimer = 0;
+    this._chainTimer = 0;
+    this._eraReadyNotifiedFor = 0;
     this._passiveIncomeTimer = 0;
     this._notifyThrottle = 0;
     this.focusActive = false;
@@ -1353,6 +1544,7 @@
     this.lastActiveDate = todayStr();
 
     this.villageName = '초원의 투두 영지';
+    this.onboardingCompleted = false;
     this.era = 1;
     this.territoryStage = 1;
     this.territoryRadius = GAME_DATA_V6.TERRITORY_TIERS[0].radius;
@@ -1362,7 +1554,7 @@
     this.xp = 25;
     this.xpToNext = xpRequiredForLevel(this.level);
     this.resources = {
-      gold: 380, wood: 160, stone: 120, food: 70, cloth: 40,
+      gold: 380, wood: 160, stone: 120, food: 70, livestock: 25, cloth: 40, ore: 15, coal: 0,
       craft: 0, wine: 0, knowledge: 0, steel: 0, steam: 0, culture: 0
     };
     this.streakBonus = 1.0;
@@ -1376,9 +1568,8 @@
     this.roadTiles = [];
 
     this._initStarterWorld();
-    var now = new Date();
-    this.customProjects = this._starterCustomProjects(now);
-    this.events = this._starterEvents(now);
+    this.customProjects = [];
+    this.events = [];
     this._syncVehicles();
     this._syncTradingShips();
     this._refreshLandmarkUnlocks(true);
@@ -1460,14 +1651,19 @@
       return '영지 정보가 올바르지 않습니다.';
     }
     if (!save.resources || !GAME_DATA_V6.RESOURCES.every(r =>
-      Number.isFinite(save.resources[r.id]) && save.resources[r.id] >= 0)) return '자원 정보가 올바르지 않습니다.';
+      (save.resources[r.id] === undefined && LEGACY_OPTIONAL_RESOURCES.indexOf(r.id) >= 0) ||
+      (Number.isFinite(save.resources[r.id]) && save.resources[r.id] >= 0))) return '자원 정보가 올바르지 않습니다.';
     if (!validSaveRows(save.buildings, 'uid', validSavedBuilding) ||
         !validSaveRows(save.roadTiles, 'id', validSavedRoad) || !save.roadTiles.length) {
       return '건물 또는 도로 정보가 올바르지 않습니다.';
     }
     if (!validSaveRows(save.todos, 'id', todo =>
       validSavedTask(todo) && typeof todo.difficulty === 'string' &&
-        Object.hasOwn(GAME_DATA_V6.DIFFICULTY_REWARDS, todo.difficulty)) ||
+        Object.hasOwn(GAME_DATA_V6.DIFFICULTY_REWARDS, todo.difficulty) &&
+        (todo.durationMinutes === undefined || (Number.isFinite(todo.durationMinutes) && todo.durationMinutes > 0)) &&
+        (todo.dueDate === undefined || todo.dueDate === '' || validCalendarDate(todo.dueDate)) &&
+        (todo.createdDate === undefined || todo.createdDate === '' || validCalendarDate(todo.createdDate)) &&
+        (todo.rewardClaimed === undefined || typeof todo.rewardClaimed === 'boolean')) ||
         !validSaveRows(save.habits, 'id', habit => typeof habit.title === 'string' && !!habit.title.trim() &&
           typeof habit.icon === 'string' && Number.isSafeInteger(habit.streak) && habit.streak >= 0 &&
           typeof habit.doneToday === 'boolean') ||
@@ -1497,6 +1693,7 @@
       savedAt: new Date().toISOString(),
       lastActiveDate: this.lastActiveDate,
       villageName: this.villageName,
+      onboardingCompleted: this.onboardingCompleted,
       era: this.era,
       level: this.level,
       xp: this.xp,
@@ -1563,7 +1760,7 @@
     this.level = save.level;
     this.xp = save.xp;
     this.xpToNext = save.xpToNext;
-    this.resources = Object.fromEntries(GAME_DATA_V6.RESOURCES.map(r => [r.id, save.resources[r.id]]));
+    this.resources = Object.fromEntries(GAME_DATA_V6.RESOURCES.map(r => [r.id, save.resources[r.id] === undefined ? 0 : save.resources[r.id]]));
     this.streakBonus = save.streakBonus;
     this.autoBuild = save.autoBuild;
     this.completedTaskCount = save.completedTaskCount;
@@ -1589,23 +1786,20 @@
       if (suffix) this._uidCounter = Math.max(this._uidCounter, Number(suffix[1]));
     }
 
-    var needsProductivityDefaults = save.customProjects === undefined || save.events === undefined;
-    if (needsProductivityDefaults) {
-      var now = new Date();
-      if (save.customProjects === undefined) this.customProjects = this._starterCustomProjects(now);
-      if (save.events === undefined) this.events = this._starterEvents(now);
-    }
+    // Existing saved villages skip onboarding unless the save explicitly says it is unfinished.
+    this.onboardingCompleted = save.onboardingCompleted !== false;
 
     var rolledOver = this._rolloverHabits();
     this._syncVillagerPopulation();
     this._syncTradingShips();
     this._syncVehicles(true);
+    this._sanitizeLandmarkUnlocks();
     this._refreshLandmarkUnlocks(true);
     if (fromStorage) {
       this.lastSavedAt = save.savedAt;
       this._lastSaveAttemptAt = Date.now();
     }
-    this._notify(fromStorage && !rolledOver && !needsProductivityDefaults ? 'skip' : undefined);
+    this._notify(fromStorage && !rolledOver ? 'skip' : undefined);
     return { ok: true };
   };
 
@@ -1972,18 +2166,9 @@
     }
 
     // Starter productivity data
-    this.todos = [
-      { id: 'todo_1', title: '오늘의 핵심 작업 1가지 정리하기', difficulty: 'easy', done: false },
-      { id: 'todo_2', title: '기획서 초안 30분 집중 작성하기', difficulty: 'medium', done: false },
-      { id: 'todo_3', title: '밀린 메시지·이메일 깔끔히 답장하기', difficulty: 'easy', done: false },
-      { id: 'todo_4', title: '주간 목표 점검 및 다음 단계 계획 세우기', difficulty: 'hard', done: false }
-    ];
-
-    this.habits = [
-      { id: 'habit_1', title: '아침 물 한 잔 마시기', icon: '💧', streak: 3, doneToday: false },
-      { id: 'habit_2', title: '20분 가벼운 산책하기', icon: '🌿', streak: 5, doneToday: false },
-      { id: 'habit_3', title: '잠들기 전 10쪽 독서하기', icon: '📖', streak: 2, doneToday: false }
-    ];
+    // Fresh villages start with NO user-facing tasks/habits; the player adds their own.
+    this.todos = [];
+    this.habits = [];
 
     this.projects = [
       {
@@ -2328,7 +2513,9 @@
       var primary = def.produces;
       var secondary = def.alsoProduces;
       if (primary && (b.isLandmark || RESOURCE_ERAS[primary.key] <= this.era)) rates[primary.key] += primary.ratePerMin * levelMult;
-      if (secondary && RESOURCE_ERAS[secondary.key] <= this.era) rates[secondary.key] += secondary.ratePerMin * levelMult;
+      if (secondary && RESOURCE_ERAS[secondary.key] <= this.era && this.era >= (secondary.minEra || 1)) rates[secondary.key] += secondary.ratePerMin * levelMult;
+      var bonus = def.eraBonusProduces;
+      if (bonus && RESOURCE_ERAS[bonus.key] <= this.era && this.era >= (bonus.minEra || 1)) rates[bonus.key] += bonus.ratePerMin * levelMult;
     }
     rates.gold *= eraMult;
     for (var key in rates) rates[key] = Number((rates[key] * this.streakBonus).toFixed(key === 'gold' ? 0 : 2));
@@ -2433,11 +2620,18 @@
     var order = Array.from(new Set(preferred.concat(catalog))).filter(function (id) {
       return (GAME_DATA_V6.BUILDINGS[id].unlockEra || 1) <= era;
     });
+    // Countryside & industry: make sure the village grows paddies, a ranch and a mine early,
+    // and a couple of steam factories once the 19th century arrives.
+    var ruralGoals = era >= 3 ? { paddy_field: 1, ranch: 1, hill_mine: 1, steam_factory: 2 } : { paddy_field: 1, ranch: 1, hill_mine: 1 };
+    var ruralNeed = Object.keys(ruralGoals).filter(function (id) {
+      return (counts[id] || 0) < ruralGoals[id] && GAME_DATA_V6.BUILDINGS[id] && (GAME_DATA_V6.BUILDINGS[id].unlockEra || 1) <= era;
+    });
     return order.map(function (id, rank) {
       var count = counts[id] || 0;
       var newToEra = era > 1 && GAME_DATA_V6.BUILDINGS[id].unlockEra === era && count === 0;
-      return { id: id, rank: rank, count: count, newToEra: newToEra };
+      return { id: id, rank: rank, count: count, newToEra: newToEra, rural: ruralNeed.indexOf(id) >= 0 };
     }).sort(function (a, b) {
+      if (a.rural !== b.rural) return a.rural ? -1 : 1;
       if (a.newToEra !== b.newToEra) return a.newToEra ? -1 : 1;
       if (!a.count || !b.count) return a.count - b.count || a.rank - b.rank;
       var aCount = a.id === 'cottage' ? a.count - 2 : a.count;
@@ -2484,6 +2678,8 @@
         var score = Math.min(neighbors, 2) * 0.8 + Math.random() * 0.3;
         var facing = roadAngle(-dx, -dz);
         if (pastoral) score += r * 0.32 - Math.max(0, URBAN_CORE_RADIUS - r) * 2;
+        if (HILL_TYPES.has(buildingId)) score += clamp(terrainHeightV4(x, z), 0, 4) * 1.4 + r * 0.12;
+        if (OUTER_INDUSTRY_TYPES.has(buildingId)) score += r * 0.2 - Math.max(0, URBAN_CORE_RADIUS + 1.5 - r) * 2;
         else score -= r * 0.115;
         if (row) {
           for (var b of this.buildings) {
@@ -2759,7 +2955,29 @@
       stateDirty = true;
     }
 
-    // 4. Autonomous organic building placement when autoBuild is ON
+    // 3b. Silent organic production chains (raw -> processed goods, no popups)
+    this._chainTimer = (this._chainTimer || 0) + safeDt;
+    if (this._chainTimer >= CHAIN_INTERVAL) {
+      this._chainTimer = this._chainTimer % CHAIN_INTERVAL;
+      if (this._stepProductionChains()) stateDirty = true;
+    }
+
+    // 4a. Autopilot: territory growth, merchant balancing, era-ready notice (all off when autoBuild is OFF)
+    if (this.autoBuild) {
+      this._autoExpandTimer += safeDt;
+      if (this._autoExpandTimer >= 2) {
+        this._autoExpandTimer = 0;
+        if (this._autoExpandTerritory()) stateDirty = true;
+        this._notifyEraReady();
+      }
+      this._merchantTimer += safeDt;
+      if (this._merchantTimer >= 25) {
+        this._merchantTimer = 0;
+        if (this._autoMerchantBalance()) stateDirty = true;
+      }
+    }
+
+    // 4b. Autonomous organic building placement / upgrades when autoBuild is ON
     // (paused while a territory expansion is reserved so resources can accumulate)
     if (this.autoBuild && !this.territoryExpandQueued) {
       this._autoBuildTimer += safeDt * (this.focusActive ? 1.5 : 1.0) * (1 + 0.25 * builderLv);
@@ -2777,6 +2995,180 @@
       this._notifyThrottle = 0;
       this._notify('background');
     }
+  };
+
+  var CHAIN_INTERVAL = 15;
+
+  FoundationSimV6.prototype._countCompletedBuildings = function (ids) {
+    var n = 0;
+    for (var i = 0; i < this.buildings.length; i++) {
+      var b = this.buildings[i];
+      if (b.buildProgress >= 1 && b.level > 0 && !b.isLandmark && ids.indexOf(b.id) >= 0) n += 1;
+    }
+    return n;
+  };
+
+  FoundationSimV6.prototype._stepProductionChains = function () {
+    var self = this;
+    var changed = false;
+    GAME_DATA_V6.PRODUCTION_CHAINS.forEach(function (chain) {
+      if (self.era < chain.era) return;
+      var count = self._countCompletedBuildings(chain.buildingIds);
+      if (count < 1) return;
+      var scale = Math.min(3, count);
+      var input = {};
+      Object.keys(chain.input).forEach(function (k) { input[k] = chain.input[k] * scale; });
+      // gently scale down to the largest affordable multiple so partial stock still circulates
+      while (scale > 1 && !self._canAfford(input)) {
+        scale -= 1;
+        Object.keys(chain.input).forEach(function (k) { input[k] = chain.input[k] * scale; });
+      }
+      if (!self._canAfford(input)) return;
+      self._spend(input);
+      Object.keys(chain.output).forEach(function (k) {
+        self.resources[k] = (self.resources[k] || 0) + chain.output[k] * scale;
+      });
+      changed = true;
+    });
+    return changed;
+  };
+
+  FoundationSimV6.prototype.getActiveChains = function () {
+    var self = this;
+    return GAME_DATA_V6.PRODUCTION_CHAINS.map(function (chain) {
+      var count = self.era >= chain.era ? self._countCompletedBuildings(chain.buildingIds) : 0;
+      return {
+        id: chain.id, era: chain.era, label: chain.label,
+        active: self.era >= chain.era && count > 0 && self._canAfford(chain.input),
+        buildingsCount: count,
+        input: Object.assign({}, chain.input),
+        output: Object.assign({}, chain.output)
+      };
+    });
+  };
+
+  function resourceInfo(key) {
+    return GAME_DATA_V6.RESOURCES.find(function (r) { return r.id === key; });
+  }
+
+  FoundationSimV6.prototype.previewExchange = function (fromKey, toKey, amount) {
+    var values = GAME_DATA_V6.RESOURCE_VALUES;
+    var inputAmount = Math.max(1, Math.floor(Number(amount) || 0));
+    if (fromKey === toKey || !Object.hasOwn(values, fromKey) || !Object.hasOwn(values, toKey)) {
+      return { ok: false, reason: '교환할 수 없는 자원입니다.', inputAmount: inputAmount, outputAmount: 0 };
+    }
+    if (RESOURCE_ERAS[fromKey] > this.era || RESOURCE_ERAS[toKey] > this.era) {
+      return { ok: false, reason: '아직 해금되지 않은 자원입니다.', inputAmount: inputAmount, outputAmount: 0 };
+    }
+    var outputAmount = Math.floor((inputAmount * values[fromKey] * 0.90) / values[toKey]);
+    if (outputAmount < 1) {
+      return { ok: false, reason: '교환 수량을 조금 더 늘려주세요.', inputAmount: inputAmount, outputAmount: 0 };
+    }
+    return { ok: true, fromKey: fromKey, toKey: toKey, inputAmount: inputAmount, outputAmount: outputAmount, feePct: 10 };
+  };
+
+  FoundationSimV6.prototype._applyExchange = function (prev) {
+    this.resources[prev.fromKey] = Math.max(0, (this.resources[prev.fromKey] || 0) - prev.inputAmount);
+    this.resources[prev.toKey] = (this.resources[prev.toKey] || 0) + prev.outputAmount;
+  };
+
+  FoundationSimV6.prototype.exchangeResources = function (fromKey, toKey, amount) {
+    var prev = this.previewExchange(fromKey, toKey, amount);
+    if (!prev.ok) {
+      this._emit({ type: 'toast', text: prev.reason, tone: 'warn' });
+      return prev;
+    }
+    if ((this.resources[fromKey] || 0) < prev.inputAmount) {
+      var reason = '교환할 자원이 부족합니다.';
+      this._emit({ type: 'toast', text: reason, tone: 'warn' });
+      return Object.assign({}, prev, { ok: false, reason: reason });
+    }
+    this._applyExchange(prev);
+    var f = resourceInfo(fromKey), t = resourceInfo(toKey);
+    this._emit({ type: 'toast', tone: 'success',
+      text: '🔄 ' + f.icon + ' ' + f.name + ' ' + prev.inputAmount + ' → ' + t.icon + ' ' + t.name + ' ' + prev.outputAmount + ' 교환 완료!' });
+    this._notify();
+    return Object.assign({ ok: true }, prev);
+  };
+
+  FoundationSimV6.prototype._autoExpandTerritory = function () {
+    if (!this.autoBuild || this.territoryExpandQueued) return false;
+    var tiers = GAME_DATA_V6.TERRITORY_TIERS;
+    if (this.territoryStage >= tiers.length) return false;
+    if (!this._canAfford(tiers[this.territoryStage].cost)) return false;
+    var result = this.expandTerritory(false, true);
+    if (result.ok) {
+      this._emit({ type: 'toast', text: '🗺️ 영지가 자연스럽게 넓어졌습니다: ' + result.territoryName + '!', tone: 'success' });
+    }
+    return result.ok;
+  };
+
+  // Era advancement stays a manual, proud moment: just announce it once when ready.
+  FoundationSimV6.prototype._notifyEraReady = function () {
+    if (this.era >= 3 || this._eraReadyNotifiedFor === this.era) return;
+    if (!this._isEraAdvanceReady()) return;
+    this._eraReadyNotifiedFor = this.era;
+    var next = GAME_DATA_V6.ERAS[this.era + 1];
+    this._emit({ type: 'burst', x: 0, z: 0, color: '#f59e0b' });
+    this._emit({ type: 'toast', tone: 'success',
+      text: '⏳ 시대 진화 준비 완료! [' + next.name + '] 시대로 나아갈 수 있어요. 준비되면 ⏳ 시대 진화 버튼을 눌러 주세요!' });
+  };
+
+  FoundationSimV6.prototype._isEraAdvanceReady = function () {
+    if (this.era >= 3) return false;
+    var current = GAME_DATA_V6.ERAS[this.era];
+    return this.level >= current.minLevel && this._canAfford(current.nextCost);
+  };
+
+  // Quiet merchant: buys 1x of the most-needed unlocked resource with surplus gold (keeps a 600G reserve).
+  FoundationSimV6.prototype._autoMerchantBalance = function () {
+    if (!this.autoBuild) return false;
+    var swapped = this._stepCircularSwap();
+    if (this.resources.gold < 1600) return swapped;
+    var self = this;
+    var best = null;
+    GAME_DATA_V6.TRADE_OFFERS.forEach(function (offer) {
+      if (offer.unlockEra > self.era) return;
+      var need = offer.key === 'wood' || offer.key === 'stone' ? 120 : 25;
+      var have = self.resources[offer.key] || 0;
+      if (have >= need || self.resources.gold - offer.costGold < 600) return;
+      var ratio = have / need;
+      if (!best || ratio < best.ratio) best = { offer: offer, ratio: ratio };
+    });
+    if (!best) return swapped;
+    this.resources.gold -= best.offer.costGold;
+    this.resources[best.offer.key] += best.offer.amount;
+    this._emit({ type: 'log', icon: '⚓', text: '상인들이 부족한 ' + best.offer.key + ' ' + best.offer.amount + '개를 사들였습니다. (-' + best.offer.costGold + 'G)' });
+    return true;
+  };
+
+  FoundationSimV6.prototype._stepAutonomousMerchant = function () { return this._autoMerchantBalance(); };
+
+  // Quietly swap one abundant raw resource for the scarcest unlocked one (no popups).
+  FoundationSimV6.prototype._stepCircularSwap = function () {
+    if (this.autoBuild !== true) return false;
+    var self = this;
+    var surplus = { food: 300, livestock: 180, ore: 160, coal: 160, wood: 450 };
+    var from = null;
+    Object.keys(surplus).forEach(function (k) {
+      if (RESOURCE_ERAS[k] > self.era) return;
+      var over = (self.resources[k] || 0) - surplus[k];
+      if (over > 0 && (!from || over > from.over)) from = { key: k, over: over };
+    });
+    if (!from) return false;
+    var to = null;
+    GAME_DATA_V6.RESOURCES.forEach(function (r) {
+      if (r.id === 'gold' || r.id === from.key || r.unlockEra > self.era) return;
+      var have = self.resources[r.id] || 0;
+      if (have < 35 && (!to || have < to.have)) to = { key: r.id, have: have };
+    });
+    if (!to) return false;
+    var give = Math.max(1, Math.min(from.over, 60));
+    var prev = this.previewExchange(from.key, to.key, give);
+    if (!prev.ok || (this.resources[from.key] || 0) < prev.inputAmount) return false;
+    this._applyExchange(prev);
+    this._emit({ type: 'log', icon: '🔄', text: '상인들이 남는 ' + from.key + ' ' + prev.inputAmount + '개를 ' + to.key + ' ' + prev.outputAmount + '개로 바꿔 순환시켰습니다.' });
+    return true;
   };
 
   FoundationSimV6.prototype.getMovers = function () {
@@ -2840,6 +3232,7 @@
     }
 
     this.era += 1;
+    this._eraReadyNotifiedFor = 0;
     this._grantStarterResources(this.era);
     this._syncTradingShips();
     this._syncVehicles();
@@ -2853,7 +3246,7 @@
     return { ok: true, era: this.era };
   };
 
-  FoundationSimV6.prototype.expandTerritory = function (forceFree) {
+  FoundationSimV6.prototype.expandTerritory = function (forceFree, auto) {
     if (this.territoryStage >= GAME_DATA_V6.TERRITORY_TIERS.length) {
       this._emit({ type: 'toast', text: '이미 최대 영토(' + this.territoryName + ')까지 확장했습니다!', tone: 'info' });
       return {
@@ -2889,7 +3282,7 @@
     this._grantXp(45);
     this._emit({ type: 'burst', x: 0, z: 0, color: '#34d399' });
     this._emit({ type: 'float', x: 0, z: 0, text: '🗺️ ' + nextTier.name + ' 개방!', color: '#10b981' });
-    this._emit({ type: 'toast', text: '🗺️ 영토가 "' + nextTier.name + '"(반경 ' + nextTier.radius + ')로 확장되었습니다!', tone: 'success' });
+    if (!auto) this._emit({ type: 'toast', text: '🗺️ 영토가 "' + nextTier.name + '"(반경 ' + nextTier.radius + ')로 확장되었습니다!', tone: 'success' });
     this._emit({ type: 'log', icon: '🗺️', text: '새로운 영토 "' + nextTier.name + '"이(가) 개방되어 숲이 열렸습니다.' });
     this._notify();
 
@@ -2967,6 +3360,37 @@
       return { ok: false, reason: spaceReason };
     }
 
+    if (this.autoBuild && this._autoExpandTerritory()) return { ok: true, expanded: true };
+
+    var upgradable = this.autoBuild ? this._autoUpgradeCandidates() : [];
+    var preferUpgrade = upgradable.length > 0 && Math.random() < 0.4;
+    var upgraded;
+    if (preferUpgrade) {
+      upgraded = this.upgradeBuilding(upgradable[0].uid, true);
+      if (upgraded.ok) return upgraded;
+    }
+    var built = this._autoConstructOnce(quiet, upgradable.length > 0 && !preferUpgrade);
+    if (built.ok || preferUpgrade || !upgradable.length) return built;
+    upgraded = this.upgradeBuilding(upgradable[0].uid, true);
+    if (upgraded.ok) return upgraded;
+    if (!quiet) this._emit({ type: 'toast', text: '현재 영토에 새 건물을 지을 여유 공간이 부족합니다. 영토를 확장해 보세요!', tone: 'warn' });
+    return built;
+  };
+
+  // Completed, upgradeable, affordable buildings: lowest level first, homes and core shops favored.
+  FoundationSimV6.prototype._autoUpgradeCandidates = function () {
+    var self = this;
+    var favored = ['cottage', 'manor_house', 'market', 'bakery', 'well', 'tavern', 'weaver', 'chapel'];
+    return this.buildings.filter(function (b) {
+      var def = !b.isLandmark && GAME_DATA_V6.BUILDINGS[b.id];
+      return def && b.buildProgress >= 1 && b.level < def.maxLevel && self._canAfford(self.getBuildingUpgradeCost(b));
+    }).map(function (b) {
+      var rank = favored.indexOf(b.id);
+      return { b: b, score: b.level * 20 + (rank < 0 ? 19 : rank) };
+    }).sort(function (x, y) { return x.score - y.score; }).map(function (e) { return e.b; });
+  };
+
+  FoundationSimV6.prototype._autoConstructOnce = function (quiet, silentFail) {
     var buildingId = null;
     var spot = null;
     var hasAffordableType = false;
@@ -2983,7 +3407,7 @@
     }
     if (!spot) {
       var reason = hasAffordableType ? '여유 공간이 부족합니다.' : '자원이 부족합니다.';
-      if (!quiet) {
+      if (!quiet && !silentFail) {
         var hint = hasAffordableType
           ? '현재 영토에 새 건물을 지을 여유 공간이 부족합니다. 영토를 확장해 보세요!'
           : '자율 건설에 필요한 자원이 아직 부족합니다.';
@@ -3129,7 +3553,7 @@
     return upgCost;
   };
 
-  FoundationSimV6.prototype.upgradeBuilding = function (buildingUid) {
+  FoundationSimV6.prototype.upgradeBuilding = function (buildingUid, quiet) {
     var target = null;
     for (var i = 0; i < this.buildings.length; i++) {
       if (this.buildings[i].uid === buildingUid) {
@@ -3147,14 +3571,14 @@
 
     var def = GAME_DATA_V6.BUILDINGS[target.id];
     if (target.level >= def.maxLevel) {
-      this._emit({ type: 'toast', text: '이미 최고 레벨(Lv.' + def.maxLevel + ')입니다.', tone: 'info' });
+      if (!quiet) this._emit({ type: 'toast', text: '이미 최고 레벨(Lv.' + def.maxLevel + ')입니다.', tone: 'info' });
       return { ok: false, reason: '이미 최고 레벨입니다.' };
     }
 
     var upgCost = this.getBuildingUpgradeCost(target);
 
     if (!this._canAfford(upgCost)) {
-      this._emit({ type: 'toast', text: '업그레이드 자원이 부족합니다.', tone: 'warn' });
+      if (!quiet) this._emit({ type: 'toast', text: '업그레이드 자원이 부족합니다.', tone: 'warn' });
       return { ok: false, reason: '업그레이드 자원이 부족합니다.' };
     }
 
@@ -3166,8 +3590,8 @@
     this._grantXp(Math.round(def.xp * 1.2));
 
     var eraName = def.eraNames[this.era];
-    this._emit({ type: 'burst', x: target.x, z: target.z, color: '#fbbf24' });
-    this._emit({ type: 'float', x: target.x, z: target.z, text: '⬆️ ' + eraName + ' Lv.' + target.level, color: '#f59e0b' });
+    this._emit({ type: 'burst', x: target.x, z: target.z, color: quiet ? '#fde68a' : '#fbbf24' });
+    if (!quiet) this._emit({ type: 'float', x: target.x, z: target.z, text: '⬆️ ' + eraName + ' Lv.' + target.level, color: '#f59e0b' });
     this._emit({ type: 'log', icon: '⬆️', text: eraName + '을(를) Lv.' + target.level + '(으)로 증축합니다.' });
     this._notify();
 
@@ -3184,39 +3608,67 @@
     }
     if (!todo) return { ok: false };
 
+    // Rows saved before rewardClaimed existed: a done row was already paid out.
+    if (todo.done) todo.rewardClaimed = true;
     todo.done = !todo.done;
-    if (todo.done) {
+    var earned = null;
+    if (todo.done && !todo.rewardClaimed) {
+      todo.rewardClaimed = true;
+      this._rolloverHabits();
       this.completedTaskCount += 1;
-      var reward = GAME_DATA_V6.DIFFICULTY_REWARDS[todo.difficulty] || GAME_DATA_V6.DIFFICULTY_REWARDS.medium;
-      var gold = Math.round(reward.gold * this.streakBonus);
-      var wood = Math.round(reward.wood * this.streakBonus);
-      var stone = Math.round(reward.stone * this.streakBonus);
+      var reward = this.previewTodoReward(todoMinutes(todo), todo.dueDate || '', todo.createdDate);
+      var bonus = this.streakBonus;
+      var festMult = this._festivalMult();
+      var gold = Math.round(reward.gold * bonus);
+      var wood = Math.round(reward.wood * bonus);
+      var stone = Math.round(reward.stone * bonus);
+      var specialty = Math.round(reward.specialty * bonus * festMult);
+      var xp = Math.round(reward.xp * festMult * (1 + 0.20 * this.upgrades.vitality_guild));
       this.resources.gold += gold;
       this.resources.wood += wood;
       this.resources.stone += stone;
-      var festMult = this._festivalMult();
-      this.resources[randomItem(TODO_BONUSES[this.era])] += Math.round(reward.xp * 0.2 * this.streakBonus * festMult);
-      this._grantXp(reward.xp * festMult * (1 + 0.20 * this.upgrades.vitality_guild));
+      if (specialty > 0) this.resources[randomItem(TODO_BONUSES[this.era])] += specialty;
+      this._grantXp(xp);
 
+      var earnedBonus = reward.dateMult > 1;
+      var summary = '+' + gold + 'G 🪵' + wood + ' 🪨' + stone + ' ✨' + xp + 'XP';
+      earned = { gold: gold, wood: wood, stone: stone, xp: xp, specialty: specialty, dateMult: reward.dateMult, bonusLabel: reward.bonusLabel };
       this._emit({ type: 'burst', x: 0, z: 0, color: '#fbbf24' });
-      this._emit({ type: 'float', x: 0, z: 0, text: '✅ +' + gold + 'G 🪵' + wood + ' 🪨' + stone, color: '#f59e0b' });
-      this._emit({ type: 'log', icon: '✅', text: '할 일 "' + todo.title + '" 완료! (+' + gold + 'G)' });
-      this._emit({ type: 'toast', text: '할 일 완료! 🪙+' + gold + ' 🪵+' + wood + ' 🪨+' + stone, tone: 'success' });
+      this._emit({ type: 'float', x: 0, z: 0, text: '✅ ' + summary, color: '#f59e0b' });
+      this._emit({ type: 'log', icon: '✅', text: '할 일 "' + todo.title + '" 완료! (+' + gold + 'G' +
+        (earnedBonus ? ', ' + reward.bonusLabel : '') + ')' });
+      this._emit({ type: 'toast', text: '할 일 완료! 🪙+' + gold + ' 🪵+' + wood + ' 🪨+' + stone + ' ✨+' + xp + 'XP' +
+        (earnedBonus ? ' · 기한 달성 보너스! (' + reward.bonusLabel + ')' : ''), tone: 'success' });
     }
     this._notify();
-    return { ok: true, todo: todo };
+    return { ok: true, todo: todo, reward: earned };
   };
 
-  FoundationSimV6.prototype.addTodo = function (title, difficulty) {
+  FoundationSimV6.prototype.previewTodoReward = function (durationMinutes, dueDate, createdAt) {
+    return GAME_DATA_V6.computeTodoReward(durationMinutes, dueDate, createdAt);
+  };
+
+  FoundationSimV6.prototype.addTodo = function (title, optionsOrDifficulty) {
     var cleanTitle = String(title || '').trim();
     if (!cleanTitle) return null;
-    var diff = typeof difficulty === 'string' && Object.hasOwn(GAME_DATA_V6.DIFFICULTY_REWARDS, difficulty)
-      ? difficulty : 'medium';
+    var opts = optionsOrDifficulty && typeof optionsOrDifficulty === 'object' ? optionsOrDifficulty : {};
+    var legacy = typeof optionsOrDifficulty === 'string' ? optionsOrDifficulty : opts.difficulty;
+    var minutes = Number(opts.durationMinutes);
+    if (!Number.isFinite(minutes) || minutes <= 0) {
+      minutes = typeof legacy === 'string' && Object.hasOwn(LEGACY_DIFFICULTY_MINUTES, legacy)
+        ? LEGACY_DIFFICULTY_MINUTES[legacy] : LEGACY_DIFFICULTY_MINUTES.medium;
+    }
+    minutes = Math.round(clamp(minutes, 5, 480));
+    var dueDate = cleanProductivityText(opts.dueDate);
     var item = {
       id: this._nextUid('todo'),
       title: cleanTitle,
-      difficulty: diff,
-      done: false
+      durationMinutes: minutes,
+      dueDate: validCalendarDate(dueDate) ? dueDate : '',
+      createdDate: todayStr(),
+      done: false,
+      rewardClaimed: false,
+      difficulty: difficultyForMinutes(minutes)
     };
     this.todos.unshift(item);
     this._notify();
@@ -3394,6 +3846,52 @@
     return { ok: true };
   };
 
+  var HABIT_ICONS = ['💧', '🌿', '📖', '🔥', '🌞', '🏃', '🧘', '✍️'];
+
+  FoundationSimV6.prototype.addHabit = function (title, icon) {
+    var cleanTitle = cleanProductivityText(title);
+    if (!cleanTitle) return null;
+    var habit = {
+      id: this._nextUid('habit'),
+      title: cleanTitle,
+      icon: typeof icon === 'string' && icon.trim() ? icon.trim() : HABIT_ICONS[this.habits.length % HABIT_ICONS.length],
+      streak: 0,
+      doneToday: false
+    };
+    this.habits.push(habit);
+    this._recalcStreakBonus();
+    this._notify();
+    return habit;
+  };
+
+  FoundationSimV6.prototype.deleteHabit = function (id) {
+    var index = this.habits.findIndex(habit => habit.id === id);
+    if (index < 0) return { ok: false };
+    this.habits.splice(index, 1);
+    this._recalcStreakBonus();
+    this._notify();
+    return { ok: true };
+  };
+
+  FoundationSimV6.prototype.deleteTodo = function (id) {
+    var index = this.todos.findIndex(todo => todo.id === id);
+    if (index < 0) return { ok: false };
+    this.todos.splice(index, 1);
+    this._notify();
+    return { ok: true };
+  };
+
+  FoundationSimV6.prototype.completeOnboarding = function (villageName) {
+    if (villageName !== undefined && villageName !== null && String(villageName).trim()) {
+      var cleanName = cleanVillageName(String(villageName));
+      if (!cleanName) return { ok: false, error: '영지 이름은 1자 이상 24자 이하여야 합니다.' };
+      this.villageName = cleanName;
+    }
+    this.onboardingCompleted = true;
+    this._notify();
+    return { ok: true, villageName: this.villageName, onboardingCompleted: true };
+  };
+
   FoundationSimV6.prototype.toggleHabit = function (id) {
     var habit = null;
     for (var i = 0; i < this.habits.length; i++) {
@@ -3502,33 +4000,63 @@
       this.resources.stone += 18;
       this.resources.wood += 18;
       this._grantXp(completed ? 65 : 30);
+      var lm = completed && GAME_DATA_V6.LANDMARKS[project.landmarkId];
+      if (lm && this.era < (lm.condition.minEra || lm.era || 1)) {
+        this._emit({ type: 'toast', tone: 'info',
+          text: '🏛️ 프로젝트 단계는 모두 완료! ' + (lm.condition.minEra || lm.era) + '시대에 도달하면 [' + lm.name + ']이(가) 해금됩니다.' });
+      }
     }
 
     this._notify();
     return { ok: true, project: project };
   };
 
-  FoundationSimV6.prototype._landmarkConditionMet = function (condition) {
-    if (condition.projectId && this.projects.some(function (project) {
-      return project.id === condition.projectId && project.steps.every(function (step) { return step.done; });
-    })) return true;
-    if (condition.era && this.era < condition.era) return false;
-
-    switch (condition.type) {
-      case 'always': return true;
-      case 'level': return this.level >= condition.target;
-      case 'era': return this.era >= condition.target;
-      case 'tasks':
-      case 'era_tasks': return this.completedTaskCount >= condition.target;
-      case 'era_buildings': return this.buildings.length >= condition.target;
-      case 'era_territory': return this.territoryStage >= condition.target;
-      default: return false;
+  FoundationSimV6.prototype._landmarkProgress = function (def) {
+    var c = def.condition || {};
+    var minEra = c.minEra || def.era || 1;
+    var parts = [];
+    var met = this.era >= minEra;
+    var longDone = this.customProjects.filter(function (p) { return p.completed; }).length;
+    if (!met) parts.push('🔒 ' + minEra + '시대 필요');
+    function check(ok, text) { if (!ok) met = false; parts.push(text); }
+    if (c.minLevel) check(this.level >= c.minLevel, 'Lv.' + this.level + '/' + c.minLevel);
+    if (c.minTasks) check(this.completedTaskCount >= c.minTasks, '할 일 ' + this.completedTaskCount + '/' + c.minTasks);
+    if (c.minBuildings) check(this.buildings.length >= c.minBuildings, '건물 ' + this.buildings.length + '/' + c.minBuildings);
+    if (c.minTerritory) check(this.territoryStage >= c.minTerritory, '영토 ' + this.territoryStage + '/' + c.minTerritory + '단계');
+    if (c.projectId) {
+      var project = this.projects.find(function (p) { return p.id === c.projectId; });
+      var steps = project ? project.steps : [];
+      var done = steps.filter(function (st) { return st.done; }).length;
+      check(!!project && done === steps.length, '프로젝트 ' + done + '/' + steps.length);
     }
+    var alt = c.minLongProjectsOrTasks;
+    if (alt) {
+      check(longDone >= alt.longProjects || this.completedTaskCount >= alt.tasks,
+        '장기 프로젝트 ' + longDone + '/' + alt.longProjects + ' 또는 할 일 ' + this.completedTaskCount + '/' + alt.tasks);
+    }
+    return { met: met, text: parts.join(' · ') };
+  };
+
+  // Era is always checked first: a landmark can never unlock before its era.
+  FoundationSimV6.prototype._landmarkConditionMet = function (def) {
+    if (!def || !def.condition) return false;
+    if (this.era < (def.condition.minEra || def.era || 1)) return false;
+    return this._landmarkProgress(def).met;
+  };
+
+  FoundationSimV6.prototype._sanitizeLandmarkUnlocks = function () {
+    var self = this;
+    this._unlockedLandmarks.forEach(function (id) {
+      var def = GAME_DATA_V6.LANDMARKS[id];
+      if (self.buildings.some(function (b) { return b.id === id; })) return;
+      if (!def || !self._landmarkConditionMet(def)) self._unlockedLandmarks.delete(id);
+    });
+    this.autoBuildQueue = this.autoBuildQueue.filter(function (item) { return self._unlockedLandmarks.has(item.id); });
   };
 
   FoundationSimV6.prototype._refreshLandmarkUnlocks = function (silent) {
     for (var def of LANDMARK_LIST) {
-      if (this._unlockedLandmarks.has(def.id) || !this._landmarkConditionMet(def.condition)) continue;
+      if (this._unlockedLandmarks.has(def.id) || !this._landmarkConditionMet(def)) continue;
       this._unlockedLandmarks.add(def.id);
       if (!silent) {
         this._emit({
@@ -3724,6 +4252,9 @@
       activeSeason: this.activeSeason,
       territoryExpandQueued: this.territoryExpandQueued,
       villageName: this.villageName,
+      onboardingCompleted: this.onboardingCompleted,
+      eraAdvanceReady: this._isEraAdvanceReady(),
+      activeChains: this.getActiveChains(),
       lastSavedAt: this.lastSavedAt,
       era: era,
       unlockedBuildingCount: GAME_DATA_V6.BUILDING_LIST.filter(function (def) {
@@ -3752,6 +4283,7 @@
           id: def.id, name: def.name, emoji: def.emoji, era: def.era, desc: def.desc,
           radius: def.radius, bonusPop: def.bonusPop, incomeGold: def.incomeGold,
           conditionText: def.conditionText, unlocked: unlocked,
+          progressText: sim._landmarkProgress(def).text,
           status: building ? 'built' : queueIndex >= 0 ? 'queued' : unlocked ? 'ready' : 'locked',
           queueIndex: queueIndex, buildingUid: building ? building.uid : null,
           project: projects.find(project => project.landmarkId === def.id) || null
@@ -3794,7 +4326,13 @@
         };
       }),
       todos: this.todos.map(function (t) {
-        return { id: t.id, title: t.title, difficulty: t.difficulty, done: t.done };
+        var minutes = todoMinutes(t);
+        return {
+          id: t.id, title: t.title, difficulty: t.difficulty, done: t.done,
+          durationMinutes: minutes, dueDate: t.dueDate || '', createdDate: t.createdDate || '',
+          rewardClaimed: t.rewardClaimed === true,
+          reward: GAME_DATA_V6.computeTodoReward(minutes, t.dueDate || '', t.createdDate)
+        };
       }),
       habits: this.habits.map(function (h) {
         return { id: h.id, title: h.title, icon: h.icon, streak: h.streak, doneToday: h.doneToday };
