@@ -1,0 +1,32 @@
+{
+  "name": "TDV — To Do Village",
+  "short_name": "TDV",
+  "description": "할 일, 일정, 습관, 집중 타이머로 유럽 3D 마을을 키우는 모바일 생산성 게임 (TDV — To Do Village)",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#eae1cc",
+  "theme_color": "#f3ead5",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

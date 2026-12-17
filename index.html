@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#f3ead5" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="TDV" />
+  <title>TDV — To Do Village</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="tv6-app" id="tv6-app">
+    <!-- Toast Notifications -->
+    <div class="tv6-toast-stack" id="tv6-toast-stack" aria-live="polite"></div>
+
+    <!-- Top Foundation-Parchment HUD -->
+    <header class="tv6-hud" id="tv6-hud">
+      <div class="tv6-hud-row tv6-hud-top">
+        <div class="tv6-brand">
+          <span class="tv6-crest" aria-hidden="true">🌿</span>
+          <div class="tv6-title-wrap">
+            <h1 class="tv6-village-name" id="tv6-village-name" role="button" tabindex="0" title="클릭하여 영지 이름 변경">초원의 투두 영지</h1>
+            <span class="tv6-level-pill" id="tv6-level-pill">Lv.1</span>
+            <div class="tv6-xp-wrap" title="영지 경험치">
+              <div class="tv6-xp-track">
+                <div class="tv6-xp-fill" id="tv6-xp-fill"></div>
+              </div>
+              <span class="tv6-xp-text" id="tv6-xp-text">0 / 100 XP</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="tv6-mobile-hud-actions" aria-label="모바일 빠른 메뉴">
+          <button type="button" class="tv6-mobile-bgm-btn" id="tv6-mobile-bgm-toggle" aria-pressed="false" title="배경음악 켜기/끄기">🔇</button>
+          <button type="button" class="tv6-mobile-hud-toggle" id="tv6-mobile-hud-toggle" aria-expanded="false">⚙️ 더보기</button>
+        </div>
+
+        <div class="tv6-hud-right">
+          <div class="tv6-era-controls">
+            <div class="tv6-era-stepper" id="tv6-era-stepper" role="group" aria-label="시대 선택">
+              <button type="button" class="tv6-era-pill is-active" data-era="1" id="tv6-era-btn-1" title="중세 영지 미리보기">🏰 중세 영지</button>
+              <span class="tv6-era-arrow" aria-hidden="true">→</span>
+              <button type="button" class="tv6-era-pill" data-era="2" id="tv6-era-btn-2" title="르네상스 미리보기">🏛️ 르네상스</button>
+              <span class="tv6-era-arrow" aria-hidden="true">→</span>
+              <button type="button" class="tv6-era-pill" data-era="3" id="tv6-era-btn-3" title="근대 유럽 미리보기">🎩 근대 유럽</button>
+            </div>
+            <button type="button" class="tv6-btn-era" id="tv6-btn-advance-era">⏳ 시대 진화</button>
+          </div>
+
+          <div class="tv6-util-controls" aria-label="저장 및 영지 관리">
+            <div class="tv6-bgm-pill" id="tv6-bgm-pill" role="group" aria-label="배경음악 설정">
+              <button type="button" class="tv6-bgm-toggle" id="tv6-bgm-toggle" aria-pressed="false" title="시대별 유럽 배경음악 켜기/끄기">🔇 BGM</button>
+              <input type="range" class="tv6-bgm-vol" id="tv6-bgm-vol" min="0" max="100" value="38" aria-label="배경음악 음량" title="배경음악 음량" />
+            </div>
+            <span class="tv6-save-badge" id="tv6-save-status" title="자동 저장 상태">💾 저장됨</span>
+            <button type="button" class="tv6-util-btn" id="tv6-btn-export" title="영지 저장 데이터 JSON 백업">📤 백업</button>
+            <button type="button" class="tv6-util-btn" id="tv6-btn-import" title="백업 JSON 파일 복원">📥 복원</button>
+            <input type="file" id="tv6-import-file" accept=".json,application/json" hidden />
+            <button type="button" class="tv6-util-btn is-install" id="tv6-btn-install-pwa" hidden title="홈 화면에 앱으로 설치">📲 앱 설치</button>
+            <button type="button" class="tv6-util-btn is-danger" id="tv6-btn-reset-village" title="새 영지 처음부터 시작">🔄 초기화</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="tv6-hud-row tv6-hud-resources-row">
+        <div class="tv6-resources" aria-label="영지 자원">
+          <span class="tv6-res-pill is-core-res" title="골드">🪙 <span class="tv6-res-label">골드</span> <strong id="tv6-res-gold">0</strong></span>
+          <span class="tv6-res-pill is-core-res" title="목재">🪵 <span class="tv6-res-label">목재</span> <strong id="tv6-res-wood">0</strong></span>
+          <span class="tv6-res-pill is-core-res" title="석재">🪨 <span class="tv6-res-label">석재</span> <strong id="tv6-res-stone">0</strong></span>
+          <span class="tv6-res-pill is-extra-res" title="인구">👥 <span class="tv6-res-label">인구</span> <strong id="tv6-res-pop">0</strong></span>
+          <span class="tv6-res-pill is-extra-res" title="분당 수익">📈 <span class="tv6-res-label">수익</span> <strong id="tv6-res-income">+0 G/분</strong></span>
+          <span class="tv6-res-pill is-vibe is-extra-res" title="연속 습관 활기 보너스">🔥 <span class="tv6-res-label">활기</span> <strong id="tv6-res-vibe">100%</strong></span>
+          <span class="tv6-buff-pill is-festival" id="tv6-buff-festival" hidden title="30분 영지 대축제 진행 중 (모든 보상 2배)">🎆 축제 2× (<span id="tv6-buff-festival-time">00:00</span>)</span>
+          <span class="tv6-buff-pill is-focus-contract" id="tv6-buff-focus-contract" hidden title="황금 집중 계약 체결됨 — 다음 집중 타이머 완주 시 보상 2.5배">⏳ 집중 2.5×</span>
+        </div>
+
+        <div class="tv6-territory-wrap">
+          <span class="tv6-territory-badge" id="tv6-territory-current">작은 개간지</span>
+          <button type="button" class="tv6-btn-territory" id="tv6-btn-expand-territory">
+            <span id="tv6-territory-next-label">🗺️ 영토 확장: 강변 영지</span>
+            <span class="tv6-territory-cost" id="tv6-territory-cost">🪙90 🪵55 🪨40</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="tv6-specialty-bar" id="tv6-specialty-bar" aria-label="시대 특산 창고"></div>
+    </header>
+
+    <!-- Main Workspace: 3D Foundation Stage + Productivity Panel -->
+    <div class="tv6-main">
+      <section class="tv6-stage-col" aria-label="3D 영지 무대">
+        <div id="tv6-stage-viewport">
+          <!-- Floating Top-Left: Auto-Build Controls -->
+          <div class="tv6-float-tl">
+            <button type="button" class="tv6-float-btn is-on" id="tv6-btn-autobuild" aria-pressed="true">🤖 자율 발전: 켜짐</button>
+            <button type="button" class="tv6-float-btn is-accent" id="tv6-btn-autobuild-now">✨ 지금 자동 건설</button>
+          </div>
+
+          <!-- Floating Top-Right: Theme + Camera Controls -->
+          <div class="tv6-float-tr">
+            <div class="tv6-theme-group" role="group" aria-label="시간대 테마">
+              <button type="button" class="tv6-theme-btn is-active" data-theme="day" id="tv6-theme-day" aria-pressed="true">☀️ 낮</button>
+              <button type="button" class="tv6-theme-btn" data-theme="sunset" id="tv6-theme-sunset" aria-pressed="false">🌆 노을</button>
+              <button type="button" class="tv6-theme-btn" data-theme="night" id="tv6-theme-night" aria-pressed="false">🌙 밤</button>
+            </div>
+            <button type="button" class="tv6-float-btn" id="tv6-btn-cam-mode" aria-pressed="false" title="좌드래그 카메라 모드 전환 (회전 / 수평·수직 이동)">⟳ 회전</button>
+            <button type="button" class="tv6-float-btn is-icon" id="tv6-btn-reset-cam" title="카메라 초기화">⟲</button>
+            <button type="button" class="tv6-float-btn is-icon" id="tv6-btn-zoom-in" title="확대">＋</button>
+            <button type="button" class="tv6-float-btn is-icon" id="tv6-btn-zoom-out" title="축소">－</button>
+          </div>
+
+          <!-- Contextual Build Mode Banner -->
+          <div class="tv6-build-banner" id="tv6-build-banner" hidden>
+            <span id="tv6-build-banner-text">📍 초원 어디든 클릭해 배치</span>
+            <button type="button" class="tv6-build-cancel" id="tv6-btn-cancel-build">취소</button>
+          </div>
+
+          <!-- Subtle Bottom-Right Camera Hint -->
+          <div class="tv6-stage-hint">
+            <span class="tv6-hint-desktop">드래그: 회전 · 우드래그/✋이동/WASD: 수평·수직 이동 · 휠: 줌</span>
+            <span class="tv6-hint-mobile">1손가락: 회전 · 2손가락: 줌/이동 · 탭: 선택</span>
+          </div>
+
+          <!-- Compact Building Inspector Overlay -->
+          <aside class="tv6-inspector" id="tv6-inspector" hidden aria-label="건물 정보">
+            <div class="tv6-inspector-head">
+              <div class="tv6-inspector-title">
+                <span id="tv6-inspector-emoji">🏠</span>
+                <span id="tv6-inspector-name">반목조 농가</span>
+                <span class="tv6-inspector-lvl" id="tv6-inspector-lvl">Lv.1</span>
+              </div>
+              <button type="button" class="tv6-inspector-close" id="tv6-inspector-close" aria-label="닫기">×</button>
+            </div>
+            <p class="tv6-inspector-desc" id="tv6-inspector-desc"></p>
+            <div class="tv6-inspector-stats" id="tv6-inspector-stats"></div>
+            <button type="button" class="tv6-btn-upgrade" id="tv6-btn-upgrade-building">⬆️ 업그레이드</button>
+          </aside>
+        </div>
+
+        <!-- Compact Era-Unlocked Free-Form Build Dock -->
+        <div class="tv6-build-dock">
+          <div class="tv6-dock-head">
+            <span class="tv6-dock-title">자유 배치 — 초원 어디든 클릭</span>
+            <div class="tv6-dock-meta">
+              <button type="button" class="tv6-road-mode-btn" id="tv6-road-mode-btn" aria-pressed="false" title="원하는 스타일의 도로·광장 타일을 직접 이어 붙이기">🛤️ 도로 놓기</button>
+              <span class="tv6-dock-unlock-badge" id="tv6-dock-unlock-badge">해금 17/47종</span>
+              <span class="tv6-dock-era-tag" id="tv6-dock-era-tag">🏰 중세 목가 영지 양식</span>
+            </div>
+          </div>
+          <div class="tv6-road-style-bar" id="tv6-road-style-bar" role="group" aria-label="도로 스타일 선택" hidden>
+            <button type="button" class="tv6-road-style-btn" data-road-style="dirt" aria-pressed="false">🟫 흙길</button>
+            <button type="button" class="tv6-road-style-btn is-active" data-road-style="cobble" aria-pressed="true">🪨 돌길</button>
+            <button type="button" class="tv6-road-style-btn" data-road-style="brick" aria-pressed="false">🧱 벽돌</button>
+            <button type="button" class="tv6-road-style-btn" data-road-style="marble" aria-pressed="false">⬜ 대리석</button>
+            <button type="button" class="tv6-road-style-btn" data-road-style="boulevard" aria-pressed="false">🛣️ 대로</button>
+          </div>
+          <div class="tv6-build-filters" id="tv6-build-filters" role="group" aria-label="건물 종류"></div>
+          <div class="tv6-dock-grid" id="tv6-build-dock-grid"></div>
+        </div>
+      </section>
+
+      <!-- Right Productivity Panel (6 Tabs) -->
+      <aside class="tv6-panel" aria-label="생산성 패널">
+        <div class="tv6-tabs" role="tablist">
+          <button type="button" class="tv6-tab-btn is-active" role="tab" aria-selected="true" data-tab="todos" id="tv6-tab-todos" aria-controls="tv6-pane-todos" tabindex="0">할 일</button>
+          <button type="button" class="tv6-tab-btn" role="tab" aria-selected="false" data-tab="events" id="tv6-tab-events" aria-controls="tv6-pane-events" tabindex="-1">📅 일정 <span class="tv6-tab-badge is-events" id="tv6-events-badge" hidden>0</span></button>
+          <button type="button" class="tv6-tab-btn" role="tab" aria-selected="false" data-tab="habits" id="tv6-tab-habits" aria-controls="tv6-pane-habits" tabindex="-1">습관</button>
+          <button type="button" class="tv6-tab-btn" role="tab" aria-selected="false" data-tab="focus" id="tv6-tab-focus" aria-controls="tv6-pane-focus" tabindex="-1">집중</button>
+          <button type="button" class="tv6-tab-btn" role="tab" aria-selected="false" data-tab="projects" id="tv6-tab-projects" aria-controls="tv6-pane-projects" tabindex="-1">🏛️ 랜드마크 <span class="tv6-tab-badge" id="tv6-landmark-ready-badge" hidden>0</span></button>
+          <button type="button" class="tv6-tab-btn" role="tab" aria-selected="false" data-tab="shop" id="tv6-tab-shop" aria-controls="tv6-pane-shop" tabindex="-1">💰 상회</button>
+        </div>
+
+        <div class="tv6-tab-body">
+          <!-- Tab 1: Todos (Long-Term Custom Projects + Short-Term Tasks) -->
+          <div class="tv6-tab-pane" id="tv6-pane-todos" role="tabpanel" aria-labelledby="tv6-tab-todos">
+            <!-- Long-Term Custom Projects (Grand Rewards) -->
+            <section class="tv6-cp-box" id="tv6-custom-projects-box" aria-label="장기 프로젝트">
+              <div class="tv6-cp-header">
+                <button type="button" class="tv6-cp-collapse-btn" id="tv6-cp-collapse-btn" aria-expanded="true">
+                  <span class="tv6-cp-caret" id="tv6-cp-caret" aria-hidden="true">▾</span>
+                  <span>📋 장기 프로젝트</span>
+                  <span class="tv6-cp-bonus-pill">🏆 대보상</span>
+                  <span class="tv6-cp-count" id="tv6-cp-count">0</span>
+                </button>
+                <button type="button" class="tv6-cp-new-btn" id="tv6-cp-new-toggle" aria-expanded="false">+ 새 장기 프로젝트</button>
+              </div>
+              <div class="tv6-cp-body" id="tv6-cp-body">
+                <form class="tv6-cp-form" id="tv6-cp-form" hidden>
+                  <input type="text" class="tv6-todo-input" id="tv6-cp-title" placeholder="장기 프로젝트 제목 (예: 책 한 권 끝내기)" maxlength="60" autocomplete="off" required />
+                  <div class="tv6-cp-form-row">
+                    <label class="tv6-cp-due-label" for="tv6-cp-due">목표일(선택)</label>
+                    <input type="date" class="tv6-todo-select" id="tv6-cp-due" aria-label="목표일" />
+                  </div>
+                  <textarea class="tv6-cp-textarea" id="tv6-cp-steps" rows="3" placeholder="단계들을 줄바꿈 또는 쉼표(,)로 입력&#10;예: 계획 세우기, 핵심 작업, 최종 마무리"></textarea>
+                  <div class="tv6-cp-form-actions">
+                    <button type="submit" class="tv6-btn-primary">프로젝트 만들기</button>
+                    <button type="button" class="tv6-btn-secondary" id="tv6-cp-cancel">취소</button>
+                  </div>
+                </form>
+                <div class="tv6-cp-list" id="tv6-custom-projects-list"></div>
+              </div>
+            </section>
+
+            <!-- Short-Term Tasks (Modest Rewards) -->
+            <div class="tv6-section-label">
+              <span>⚡ 단기 할 일</span>
+              <span class="tv6-section-sub">가벼움 · 보통 · 묵직함</span>
+            </div>
+            <form class="tv6-todo-form" id="tv6-todo-form">
+              <input type="text" class="tv6-todo-input" id="tv6-todo-input" placeholder="새 단기 할 일을 적고 영지를 키워보세요..." maxlength="60" autocomplete="off" />
+              <div class="tv6-todo-form-row">
+                <select class="tv6-todo-select" id="tv6-todo-difficulty" aria-label="난이도">
+                  <option value="easy">🌱 가벼움 (소소한 보상)</option>
+                  <option value="medium" selected>🌾 보통 (균형 보상)</option>
+                  <option value="hard">🔥 묵직함 (든든한 보상)</option>
+                </select>
+                <button type="submit" class="tv6-btn-primary">추가</button>
+              </div>
+            </form>
+            <div class="tv6-list" id="tv6-todo-list"></div>
+          </div>
+
+          <!-- Tab 2: One-Off Events & Schedule Reminders -->
+          <div class="tv6-tab-pane" id="tv6-pane-events" role="tabpanel" aria-labelledby="tv6-tab-events" hidden>
+            <form class="tv6-event-form" id="tv6-event-form">
+              <input type="text" class="tv6-todo-input" id="tv6-event-title" placeholder="일정·약속·기념일 제목을 입력하세요..." maxlength="60" autocomplete="off" required />
+              <div class="tv6-event-row">
+                <input type="date" class="tv6-todo-select" id="tv6-event-date" aria-label="날짜" required />
+                <input type="time" class="tv6-todo-select tv6-event-time" id="tv6-event-time" aria-label="시간 (선택)" />
+              </div>
+              <div class="tv6-event-row">
+                <select class="tv6-todo-select" id="tv6-event-category" aria-label="카테고리">
+                  <option value="event">🎉 이벤트</option>
+                  <option value="deadline">📌 마감·약속</option>
+                  <option value="life">💊 건강·생활</option>
+                  <option value="anniversary">🎁 기념일</option>
+                </select>
+                <button type="submit" class="tv6-btn-primary">일정 추가</button>
+              </div>
+              <input type="text" class="tv6-todo-input tv6-event-memo" id="tv6-event-memo" placeholder="메모 (선택)" maxlength="80" autocomplete="off" />
+            </form>
+            <div class="tv6-list" id="tv6-events-list"></div>
+          </div>
+
+          <!-- Tab 3: Habits -->
+          <div class="tv6-tab-pane" id="tv6-pane-habits" role="tabpanel" aria-labelledby="tv6-tab-habits" hidden>
+            <div class="tv6-shield-bar" id="tv6-habit-shield-bar">
+              <span class="tv6-shield-info">🛡️ 스트릭 방패 <strong id="tv6-habit-shield-count">0</strong>개</span>
+              <button type="button" class="tv6-shield-shop-btn" id="tv6-btn-goto-shop-shield">상회에서 구매</button>
+            </div>
+            <div class="tv6-list" id="tv6-habit-list"></div>
+          </div>
+
+          <!-- Tab 3: Focus Timer -->
+          <div class="tv6-tab-pane" id="tv6-pane-focus" role="tabpanel" aria-labelledby="tv6-tab-focus" hidden>
+            <div class="tv6-focus-box">
+              <div class="tv6-focus-presets" id="tv6-focus-presets"></div>
+              <div class="tv6-focus-clock" id="tv6-focus-clock">00:10</div>
+              <div class="tv6-focus-status" id="tv6-focus-status">집중을 시작하면 영지 주민들이 활기차게 일합니다</div>
+              <div class="tv6-focus-actions">
+                <button type="button" class="tv6-btn-primary" id="tv6-btn-focus-toggle">집중 시작</button>
+                <button type="button" class="tv6-btn-secondary" id="tv6-btn-focus-reset">초기화</button>
+              </div>
+              <div class="tv6-focus-reward" id="tv6-focus-reward">완료 시 골드·목재·석재와 영지 XP를 획득합니다</div>
+            </div>
+          </div>
+
+          <!-- Tab 5: Monument Landmarks & Projects -->
+          <div class="tv6-tab-pane" id="tv6-pane-projects" role="tabpanel" aria-labelledby="tv6-tab-projects" hidden>
+            <div class="tv6-lm-filters" id="tv6-lm-filters" role="group" aria-label="랜드마크 필터"></div>
+            <div class="tv6-lm-queue" id="tv6-lm-queue" hidden></div>
+            <div class="tv6-list" id="tv6-project-list"></div>
+          </div>
+
+          <!-- Tab 6: Gold Shop (Boosters, River Trade, Permanent Upgrades, 4 Seasons) -->
+          <div class="tv6-tab-pane" id="tv6-pane-shop" role="tabpanel" aria-labelledby="tv6-tab-shop" hidden>
+            <div class="tv6-shop-filters" id="tv6-shop-filters" role="group" aria-label="상회 카테고리">
+              <button type="button" class="tv6-shop-filter-btn is-active" data-shop-filter="all" aria-pressed="true">전체</button>
+              <button type="button" class="tv6-shop-filter-btn" data-shop-filter="boosters" aria-pressed="false">🔥 부스터</button>
+              <button type="button" class="tv6-shop-filter-btn" data-shop-filter="trade" aria-pressed="false">⚖️ 무역</button>
+              <button type="button" class="tv6-shop-filter-btn" data-shop-filter="upgrades" aria-pressed="false">👑 업그레이드</button>
+              <button type="button" class="tv6-shop-filter-btn" data-shop-filter="seasons" aria-pressed="false">🌸 계절</button>
+            </div>
+            <div class="tv6-shop-content" id="tv6-shop-content"></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Native Android App Bottom Navigation Bar (Visible <= 820px) -->
+    <nav class="tv6-mobile-nav" id="tv6-mobile-nav" aria-label="모바일 하단 메뉴">
+      <button type="button" class="tv6-mnav-btn is-active" data-mobile-nav="todos" aria-pressed="true">
+        <span class="tv6-mnav-icon" aria-hidden="true">✅</span>
+        <span class="tv6-mnav-label">할일</span>
+      </button>
+      <button type="button" class="tv6-mnav-btn" data-mobile-nav="events" aria-pressed="false">
+        <span class="tv6-mnav-icon" aria-hidden="true">📅</span>
+        <span class="tv6-mnav-label">일정</span>
+        <span class="tv6-mnav-badge is-events" id="tv6-mnav-events-badge" hidden>0</span>
+      </button>
+      <button type="button" class="tv6-mnav-btn" data-mobile-nav="habits" aria-pressed="false">
+        <span class="tv6-mnav-icon" aria-hidden="true">🔥</span>
+        <span class="tv6-mnav-label">습관</span>
+      </button>
+      <button type="button" class="tv6-mnav-btn" data-mobile-nav="focus" aria-pressed="false">
+        <span class="tv6-mnav-icon" aria-hidden="true">⏱️</span>
+        <span class="tv6-mnav-label">집중</span>
+      </button>
+      <button type="button" class="tv6-mnav-btn is-build" data-mobile-nav="build" aria-pressed="false">
+        <span class="tv6-mnav-icon" aria-hidden="true">🏗️</span>
+        <span class="tv6-mnav-label">건설</span>
+      </button>
+      <button type="button" class="tv6-mnav-btn" data-mobile-nav="projects" aria-pressed="false">
+        <span class="tv6-mnav-icon" aria-hidden="true">🏛️</span>
+        <span class="tv6-mnav-label">랜드마크</span>
+        <span class="tv6-mnav-badge" id="tv6-mnav-landmark-badge" hidden>0</span>
+      </button>
+      <button type="button" class="tv6-mnav-btn" data-mobile-nav="shop" aria-pressed="false">
+        <span class="tv6-mnav-icon" aria-hidden="true">💰</span>
+        <span class="tv6-mnav-label">상회</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Three.js r146 (Offline Local Bundle) & Standalone Todo Village Scripts (Exact Load Order) -->
+  <script src="js/vendor/three.min.js"></script>
+  <script src="js/sim-engine.js"></script>
+  <script src="js/buildings-pack-a.js"></script>
+  <script src="js/buildings-pack-b.js"></script>
+  <script src="js/buildings-pack-c.js"></script>
+  <script src="js/buildings-pack-d.js"></script>
+  <script src="js/buildings-pack-landmarks.js"></script>
+  <script src="js/foundation-renderer.js"></script>
+  <script src="js/audio-bgm.js"></script>
+  <script src="js/ui-app.js"></script>
+</body>
+</html>
