@@ -423,6 +423,7 @@
   function AssetCache(THREE) {
     this.THREE = THREE;
     this.geometries = {};
+    this._cachedGeoSet = typeof Set === 'function' ? new Set() : null;
     this.materials = {};
     this.textures = {};
     this.currentEra = 1;
@@ -591,23 +592,86 @@
     return this.materials[key];
   };
 
+  AssetCache.prototype.getBatchMaterial = function (origMat) {
+    if (!origMat || !origMat.isMeshStandardMaterial) return null;
+    if (origMat === this.windowGlowMat || origMat === this.lanternGlowMat) return null;
+    if (origMat.vertexColors) return null;
+
+    var rough = origMat.roughness !== undefined ? origMat.roughness : 0.84;
+    var metal = origMat.metalness !== undefined ? origMat.metalness : 0.04;
+    var rQ = Math.round(rough * 4) / 4;
+    var mQ = Math.round(metal * 4) / 4;
+    var flat = origMat.flatShading ? 1 : 0;
+    var transp = origMat.transparent ? 1 : 0;
+    var op = origMat.opacity !== undefined ? Math.round(origMat.opacity * 20) / 20 : 1;
+    var side = origMat.side !== undefined ? origMat.side : this.THREE.FrontSide;
+    var dw = origMat.depthWrite === false ? 0 : 1;
+    var mapId = origMat.map ? origMat.map.uuid : '';
+    var bumpId = origMat.bumpMap ? origMat.bumpMap.uuid : '';
+    var bumpS = origMat.bumpMap ? Math.round((origMat.bumpScale || 0) * 1000) / 1000 : 0;
+    var hasEm = !!(origMat.emissive && origMat.emissive.getHex() !== 0 && (origMat.emissiveIntensity || 0) > 0);
+    var emHex = hasEm ? origMat.emissive.getHex() : -1;
+    var emI = hasEm ? Math.round((origMat.emissiveIntensity || 0) * 20) / 20 : 0;
+
+    var key = 'vc_' + rQ + '_' + mQ + '_' + flat + '_' + transp + '_' + op + '_' + side + '_' + dw + '_' + mapId + '_' + bumpId + '_' + bumpS + '_' + emHex + '_' + emI;
+    if (!this.materials[key]) {
+      var params = {
+        color: 0xffffff,
+        vertexColors: true,
+        roughness: rQ,
+        metalness: mQ,
+        flatShading: !!flat,
+        transparent: !!transp,
+        opacity: op,
+        side: side,
+        depthWrite: !!dw
+      };
+      if (origMat.map) params.map = origMat.map;
+      if (origMat.bumpMap) {
+        params.bumpMap = origMat.bumpMap;
+        params.bumpScale = origMat.bumpScale || 0.035;
+      }
+      if (hasEm) {
+        params.emissive = emHex;
+        params.emissiveIntensity = emI;
+      }
+      this.materials[key] = new this.THREE.MeshStandardMaterial(params);
+    }
+    return this.materials[key];
+  };
+
+  AssetCache.prototype._storeGeo = function (key, geo) {
+    this.geometries[key] = geo;
+    if (this._cachedGeoSet) this._cachedGeoSet.add(geo);
+    return geo;
+  };
+
+  AssetCache.prototype.ownsGeometry = function (geo) {
+    if (!geo) return false;
+    if (this._cachedGeoSet) return this._cachedGeoSet.has(geo);
+    for (var k in this.geometries) {
+      if (this.geometries[k] === geo) return true;
+    }
+    return false;
+  };
+
   AssetCache.prototype.box = function (w, h, d) {
     var key = 'box_' + w + '_' + h + '_' + d;
-    if (!this.geometries[key]) this.geometries[key] = new this.THREE.BoxGeometry(w, h, d);
+    if (!this.geometries[key]) this._storeGeo(key, new this.THREE.BoxGeometry(w, h, d));
     return this.geometries[key];
   };
 
   AssetCache.prototype.cyl = function (rt, rb, h, seg) {
     seg = seg || 8;
     var key = 'cyl_' + rt + '_' + rb + '_' + h + '_' + seg;
-    if (!this.geometries[key]) this.geometries[key] = new this.THREE.CylinderGeometry(rt, rb, h, seg);
+    if (!this.geometries[key]) this._storeGeo(key, new this.THREE.CylinderGeometry(rt, rb, h, seg));
     return this.geometries[key];
   };
 
   AssetCache.prototype.cone = function (r, h, seg) {
     seg = seg || 6;
     var key = 'cone_' + r + '_' + h + '_' + seg;
-    if (!this.geometries[key]) this.geometries[key] = new this.THREE.ConeGeometry(r, h, seg);
+    if (!this.geometries[key]) this._storeGeo(key, new this.THREE.ConeGeometry(r, h, seg));
     return this.geometries[key];
   };
 
@@ -615,28 +679,28 @@
     ws = ws || 8;
     hs = hs || 6;
     var key = 'sph_' + r + '_' + ws + '_' + hs;
-    if (!this.geometries[key]) this.geometries[key] = new this.THREE.SphereGeometry(r, ws, hs);
+    if (!this.geometries[key]) this._storeGeo(key, new this.THREE.SphereGeometry(r, ws, hs));
     return this.geometries[key];
   };
 
   AssetCache.prototype.ico = function (r, detail) {
     detail = detail || 0;
     var key = 'ico_' + r + '_' + detail;
-    if (!this.geometries[key]) this.geometries[key] = new this.THREE.IcosahedronGeometry(r, detail);
+    if (!this.geometries[key]) this._storeGeo(key, new this.THREE.IcosahedronGeometry(r, detail));
     return this.geometries[key];
   };
 
   AssetCache.prototype.dodeca = function (r, detail) {
     detail = detail || 0;
     var key = 'dod_' + r + '_' + detail;
-    if (!this.geometries[key]) this.geometries[key] = new this.THREE.DodecahedronGeometry(r, detail);
+    if (!this.geometries[key]) this._storeGeo(key, new this.THREE.DodecahedronGeometry(r, detail));
     return this.geometries[key];
   };
 
   AssetCache.prototype.ring = function (innerR, outerR, seg) {
     seg = seg || 20;
     var key = 'ring_' + innerR + '_' + outerR + '_' + seg;
-    if (!this.geometries[key]) this.geometries[key] = new this.THREE.RingGeometry(innerR, outerR, seg);
+    if (!this.geometries[key]) this._storeGeo(key, new this.THREE.RingGeometry(innerR, outerR, seg));
     return this.geometries[key];
   };
 
@@ -654,7 +718,7 @@
       geo.translate(0, 0, -depth * 0.5);
       geo.computeVertexNormals();
       applyBoxRoofUVs(THREE, geo, width, height, depth, true);
-      this.geometries[key] = geo;
+      this._storeGeo(key, geo);
     }
     return this.geometries[key];
   };
@@ -670,7 +734,7 @@
       geo.translate(0, h * 0.5, 0);
       geo.computeVertexNormals();
       applyBoxRoofUVs(THREE, geo, w, h, d, false);
-      this.geometries[key] = geo;
+      this._storeGeo(key, geo);
     }
     return this.geometries[key];
   };
@@ -689,6 +753,7 @@
     this.windowGlowMat.dispose();
     this.lanternGlowMat.dispose();
     this.geometries = {};
+    if (this._cachedGeoSet) this._cachedGeoSet.clear();
     this.materials = {};
     this.textures = {};
   };
@@ -1162,12 +1227,589 @@
       banners.push(pen1);
     }
 
+    var sBatchGeos = [];
+    var sSkip = typeof Set === 'function' ? new Set() : null;
+    for (var pi = 0; pi < paddlewheels.length; pi++) {
+      var pwObj = paddlewheels[pi];
+      if (sSkip) sSkip.add(pwObj);
+      if (pwObj && pwObj.isGroup) compactRigidGroupMeshes(THREE, cache, pwObj, null, false, sBatchGeos);
+    }
+    for (var bi = 0; bi < banners.length; bi++) {
+      if (sSkip && banners[bi]) sSkip.add(banners[bi]);
+    }
+    compactRigidGroupMeshes(THREE, cache, g, sSkip, false, sBatchGeos);
+
+    g.userData._batchGeos = sBatchGeos;
     g.userData.shipAnim = {
       paddlewheels: paddlewheels,
       banners: banners,
       smokePoints: smokePoints
     };
     return g;
+  }
+
+  // =========================================================================
+  // Per-Material Static Geometry Batching & Animated Subtree Collector
+  // =========================================================================
+  var MAX_BATCH_VERTS = 60000;
+
+  function buildMergedBatches(THREE, items, options) {
+    var resultMeshes = [];
+    var resultGeos = [];
+    if (!items || items.length === 0) {
+      return { meshes: resultMeshes, geometries: resultGeos };
+    }
+
+    var defaultReceive = (options && options.receiveShadow !== undefined) ? !!options.receiveShadow : true;
+    var maxVerts = (options && options.maxVerts > 0) ? Math.min(options.maxVerts, 65535) : MAX_BATCH_VERTS;
+    var cache = (options && options.cache) ? options.cache : null;
+
+    // Group valid items by resolved material.uuid + castShadow flag
+    var buckets = Object.create(null);
+    var bucketKeys = [];
+
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (!it || !it.geometry || !it.material || Array.isArray(it.material)) continue;
+      var geo = it.geometry;
+      var posAttr = geo.attributes && geo.attributes.position;
+      if (!posAttr || posAttr.count < 3) continue;
+      var matWorld = it.matrixWorld;
+      if (!matWorld || !matWorld.elements) continue;
+
+      var det = matWorld.determinant();
+      if (!isFinite(det) || Math.abs(det) < 1e-10) continue;
+
+      var gVertCount = posAttr.count;
+      var gIdxCount = geo.index ? (Math.floor(geo.index.count / 3) * 3) : (Math.floor(gVertCount / 3) * 3);
+      if (gIdxCount < 3) continue;
+
+      if (!geo.attributes.normal && typeof geo.computeVertexNormals === 'function') {
+        geo.computeVertexNormals();
+      }
+
+      var origMat = it.material;
+      var vcMat = (cache && typeof cache.getBatchMaterial === 'function') ? cache.getBatchMaterial(origMat) : null;
+      var useVertexColor = !!vcMat;
+      var finalMat = useVertexColor ? vcMat : origMat;
+      var cr = 1, cg = 1, cb = 1;
+      if (useVertexColor && origMat.color) {
+        cr = isFinite(origMat.color.r) ? origMat.color.r : 1;
+        cg = isFinite(origMat.color.g) ? origMat.color.g : 1;
+        cb = isFinite(origMat.color.b) ? origMat.color.b : 1;
+      }
+
+      var castShadow = !!it.castShadow;
+      var bKey = finalMat.uuid + '|' + (castShadow ? 1 : 0);
+      var bucket = buckets[bKey];
+      if (!bucket) {
+        bucket = { material: finalMat, castShadow: castShadow, useVertexColor: useVertexColor, items: [] };
+        buckets[bKey] = bucket;
+        bucketKeys.push(bKey);
+      }
+      bucket.items.push({
+        geo: geo,
+        matrixWorld: matWorld,
+        flipWinding: det < 0,
+        vertCount: gVertCount,
+        idxCount: gIdxCount,
+        cr: cr,
+        cg: cg,
+        cb: cb
+      });
+    }
+
+    var normalMat = new THREE.Matrix3();
+
+    function flushChunk(chunkItems, totalVerts, totalIdx, material, castShadow, useVertexColor) {
+      var outPos = new Float32Array(totalVerts * 3);
+      var outNorm = new Float32Array(totalVerts * 3);
+      var outUv = new Float32Array(totalVerts * 2);
+      var outCol = useVertexColor ? new Float32Array(totalVerts * 3) : null;
+      var outIdx = totalVerts <= 65535 ? new Uint16Array(totalIdx) : new Uint32Array(totalIdx);
+
+      var vCursor = 0;
+      var iCursor = 0;
+
+      for (var ci = 0; ci < chunkItems.length; ci++) {
+        var entry = chunkItems[ci];
+        var geo = entry.geo;
+        var posAttr = geo.attributes.position;
+        var normAttr = geo.attributes.normal;
+        var uvAttr = geo.attributes.uv;
+        var gVerts = entry.vertCount;
+        var flip = entry.flipWinding;
+        var ecr = entry.cr, ecg = entry.cg, ecb = entry.cb;
+
+        var m = entry.matrixWorld.elements;
+        var m0 = m[0], m1 = m[1], m2 = m[2];
+        var m4 = m[4], m5 = m[5], m6 = m[6];
+        var m8 = m[8], m9 = m[9], m10 = m[10];
+        var m12 = m[12], m13 = m[13], m14 = m[14];
+
+        normalMat.getNormalMatrix(entry.matrixWorld);
+        var nm = normalMat.elements;
+        var n0 = nm[0], n1 = nm[1], n2 = nm[2];
+        var n3 = nm[3], n4 = nm[4], n5 = nm[5];
+        var n6 = nm[6], n7 = nm[7], n8 = nm[8];
+
+        var baseVert = vCursor;
+        var fastPos = (!posAttr.isInterleavedBufferAttribute && posAttr.array) ? posAttr.array : null;
+        var fastNorm = (normAttr && !normAttr.isInterleavedBufferAttribute && normAttr.array) ? normAttr.array : null;
+        var fastUv = (uvAttr && !uvAttr.isInterleavedBufferAttribute && uvAttr.array) ? uvAttr.array : null;
+
+        for (var v = 0; v < gVerts; v++) {
+          var v3 = v * 3;
+          var px, py, pz;
+          if (fastPos) {
+            px = fastPos[v3];
+            py = fastPos[v3 + 1];
+            pz = fastPos[v3 + 2];
+          } else {
+            px = posAttr.getX(v);
+            py = posAttr.getY(v);
+            pz = posAttr.getZ(v);
+          }
+
+          var o3 = (baseVert + v) * 3;
+          outPos[o3]     = m0 * px + m4 * py + m8 * pz + m12;
+          outPos[o3 + 1] = m1 * px + m5 * py + m9 * pz + m13;
+          outPos[o3 + 2] = m2 * px + m6 * py + m10 * pz + m14;
+
+          var nx, ny, nz;
+          if (fastNorm) {
+            nx = fastNorm[v3];
+            ny = fastNorm[v3 + 1];
+            nz = fastNorm[v3 + 2];
+          } else if (normAttr) {
+            nx = normAttr.getX(v);
+            ny = normAttr.getY(v);
+            nz = normAttr.getZ(v);
+          } else {
+            nx = 0; ny = 1; nz = 0;
+          }
+
+          var tnx = n0 * nx + n3 * ny + n6 * nz;
+          var tny = n1 * nx + n4 * ny + n7 * nz;
+          var tnz = n2 * nx + n5 * ny + n8 * nz;
+          var nLen = Math.sqrt(tnx * tnx + tny * tny + tnz * tnz);
+          if (nLen > 1e-8) {
+            var invL = 1 / nLen;
+            outNorm[o3]     = tnx * invL;
+            outNorm[o3 + 1] = tny * invL;
+            outNorm[o3 + 2] = tnz * invL;
+          } else {
+            outNorm[o3]     = 0;
+            outNorm[o3 + 1] = 1;
+            outNorm[o3 + 2] = 0;
+          }
+
+          if (outCol) {
+            outCol[o3]     = ecr;
+            outCol[o3 + 1] = ecg;
+            outCol[o3 + 2] = ecb;
+          }
+
+          if (fastUv) {
+            var v2 = v * 2;
+            var o2 = (baseVert + v) * 2;
+            outUv[o2]     = fastUv[v2];
+            outUv[o2 + 1] = fastUv[v2 + 1];
+          } else if (uvAttr) {
+            var o2b = (baseVert + v) * 2;
+            outUv[o2b]     = uvAttr.getX(v);
+            outUv[o2b + 1] = uvAttr.getY(v);
+          }
+        }
+
+        var idxAttr = geo.index;
+        var triCount = entry.idxCount / 3;
+        if (idxAttr) {
+          var fastIdx = (!idxAttr.isInterleavedBufferAttribute && idxAttr.array) ? idxAttr.array : null;
+          if (flip) {
+            for (var ti = 0; ti < triCount; ti++) {
+              var k3 = ti * 3;
+              var ia = fastIdx ? fastIdx[k3] : idxAttr.getX(k3);
+              var ib = fastIdx ? fastIdx[k3 + 1] : idxAttr.getX(k3 + 1);
+              var ic = fastIdx ? fastIdx[k3 + 2] : idxAttr.getX(k3 + 2);
+              outIdx[iCursor++] = baseVert + ia;
+              outIdx[iCursor++] = baseVert + ic;
+              outIdx[iCursor++] = baseVert + ib;
+            }
+          } else {
+            for (var tj = 0; tj < triCount; tj++) {
+              var l3 = tj * 3;
+              var ja = fastIdx ? fastIdx[l3] : idxAttr.getX(l3);
+              var jb = fastIdx ? fastIdx[l3 + 1] : idxAttr.getX(l3 + 1);
+              var jc = fastIdx ? fastIdx[l3 + 2] : idxAttr.getX(l3 + 2);
+              outIdx[iCursor++] = baseVert + ja;
+              outIdx[iCursor++] = baseVert + jb;
+              outIdx[iCursor++] = baseVert + jc;
+            }
+          }
+        } else {
+          if (flip) {
+            for (var ni = 0; ni < triCount; ni++) {
+              var na = baseVert + ni * 3;
+              outIdx[iCursor++] = na;
+              outIdx[iCursor++] = na + 2;
+              outIdx[iCursor++] = na + 1;
+            }
+          } else {
+            for (var nj = 0; nj < triCount; nj++) {
+              var nb = baseVert + nj * 3;
+              outIdx[iCursor++] = nb;
+              outIdx[iCursor++] = nb + 1;
+              outIdx[iCursor++] = nb + 2;
+            }
+          }
+        }
+
+        vCursor += gVerts;
+      }
+
+      var mergedGeo = new THREE.BufferGeometry();
+      mergedGeo.setAttribute('position', new THREE.BufferAttribute(outPos, 3));
+      mergedGeo.setAttribute('normal', new THREE.BufferAttribute(outNorm, 3));
+      mergedGeo.setAttribute('uv', new THREE.BufferAttribute(outUv, 2));
+      if (outCol) {
+        mergedGeo.setAttribute('color', new THREE.BufferAttribute(outCol, 3));
+      }
+      mergedGeo.setIndex(new THREE.BufferAttribute(outIdx, 1));
+      mergedGeo.computeBoundingSphere();
+
+      var mesh = new THREE.Mesh(mergedGeo, material);
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = defaultReceive;
+      mesh.matrixAutoUpdate = false;
+      mesh.updateMatrix();
+
+      resultMeshes.push(mesh);
+      resultGeos.push(mergedGeo);
+    }
+
+    for (var bi = 0; bi < bucketKeys.length; bi++) {
+      var b = buckets[bucketKeys[bi]];
+      var bItems = b.items;
+      var chunkItems = [];
+      var chunkVerts = 0;
+      var chunkIdx = 0;
+
+      for (var ii = 0; ii < bItems.length; ii++) {
+        var itm = bItems[ii];
+        if (chunkItems.length > 0 && chunkVerts + itm.vertCount > maxVerts) {
+          flushChunk(chunkItems, chunkVerts, chunkIdx, b.material, b.castShadow, b.useVertexColor);
+          chunkItems = [];
+          chunkVerts = 0;
+          chunkIdx = 0;
+        }
+        chunkItems.push(itm);
+        chunkVerts += itm.vertCount;
+        chunkIdx += itm.idxCount;
+      }
+      if (chunkItems.length > 0) {
+        flushChunk(chunkItems, chunkVerts, chunkIdx, b.material, b.castShadow, b.useVertexColor);
+      }
+    }
+
+    return { meshes: resultMeshes, geometries: resultGeos };
+  }
+
+  function disposeBatch(group, geoList) {
+    if (group) {
+      while (group.children.length > 0) {
+        group.remove(group.children[0]);
+      }
+    }
+    if (geoList) {
+      for (var i = 0; i < geoList.length; i++) {
+        if (geoList[i] && typeof geoList[i].dispose === 'function') {
+          geoList[i].dispose();
+        }
+      }
+      geoList.length = 0;
+    }
+  }
+
+  function collectAnimatedObjects(group, anim) {
+    var animSet = new Set();
+    function markSubtree(obj) {
+      if (!obj || typeof obj.traverse !== 'function') return;
+      obj.traverse(function (node) {
+        animSet.add(node);
+      });
+    }
+    function markList(list, keys) {
+      if (!list || !list.length) return;
+      for (var i = 0; i < list.length; i++) {
+        var item = list[i];
+        if (!item) continue;
+        if (item.isObject3D) {
+          markSubtree(item);
+        } else if (keys) {
+          for (var k = 0; k < keys.length; k++) {
+            var sub = item[keys[k]];
+            if (sub && sub.isObject3D) markSubtree(sub);
+          }
+        }
+      }
+    }
+
+    if (anim) {
+      markList(anim.spinners, ['mesh', 'obj']);
+      markList(anim.waterwheels, ['mesh', 'obj']);
+      markList(anim.glowEmbers, ['mesh', 'obj']);
+      markList(anim.banners, ['mesh', 'obj']);
+      markList(anim.clockHands, ['minute', 'hour', 'mesh', 'obj']);
+      markList(anim.sparkles, ['mesh', 'obj']);
+    }
+
+    if (group && typeof group.traverse === 'function') {
+      group.traverse(function (obj) {
+        if (Object.prototype.hasOwnProperty.call(obj, 'updateMatrixWorld')) {
+          markSubtree(obj);
+        }
+      });
+    }
+
+    return animSet;
+  }
+
+  function hasAnimatedDescendant(node, animSet) {
+    if (!node || !node.children || node.children.length === 0) return false;
+    var ch = node.children;
+    for (var i = 0; i < ch.length; i++) {
+      if (animSet.has(ch[i]) || hasAnimatedDescendant(ch[i], animSet)) return true;
+    }
+    return false;
+  }
+
+  function extractStaticMeshes(root, animSet, outParts, outRemove, cloneMatrix) {
+    function walk(node, ancestorVisible) {
+      if (!node) return;
+      if (animSet && animSet.has(node)) return;
+      var vis = ancestorVisible && node.visible !== false;
+
+      if (node.isMesh) {
+        if (node.children && node.children.length > 0 && animSet && hasAnimatedDescendant(node, animSet)) {
+          // Keep static parent mesh intact if it has an animated child attached directly to it
+          return;
+        }
+        if (!vis) {
+          outRemove.push(node);
+          return;
+        }
+        if (!Array.isArray(node.material) && node.geometry && node.material) {
+          outParts.push({
+            geometry: node.geometry,
+            material: node.material,
+            matrixWorld: cloneMatrix ? node.matrixWorld.clone() : node.matrixWorld,
+            castShadow: !!node.castShadow,
+            receiveShadow: node.receiveShadow !== false
+          });
+          outRemove.push(node);
+          // Also inspect any non-animated children attached directly to this static mesh
+          if (node.children && node.children.length > 0) {
+            for (var c = 0; c < node.children.length; c++) {
+              walk(node.children[c], vis);
+            }
+          }
+          return;
+        }
+        // Multi-material mesh stays standalone inside group
+        return;
+      }
+
+      var ch = node.children;
+      for (var i = 0; i < ch.length; i++) {
+        walk(ch[i], vis);
+      }
+    }
+    walk(root, true);
+  }
+
+  function pruneEmptyGroups(node, animSet, isRoot) {
+    if (!node) return false;
+    for (var i = node.children.length - 1; i >= 0; i--) {
+      var child = node.children[i];
+      if (pruneEmptyGroups(child, animSet, false)) {
+        node.remove(child);
+      }
+    }
+    if (isRoot) return false;
+    if (animSet && animSet.has(node)) return false;
+    if (node.isMesh || node.isLine || node.isPoints || node.isSprite) return false;
+    return node.children.length === 0;
+  }
+
+  function hasRenderableMesh(root) {
+    var found = false;
+    function walk(node) {
+      if (found || !node || node.visible === false) return;
+      if (node.isMesh || node.isLine || node.isPoints || node.isSprite) {
+        found = true;
+        return;
+      }
+      var ch = node.children;
+      for (var i = 0; i < ch.length; i++) walk(ch[i]);
+    }
+    walk(root);
+    return found;
+  }
+
+  function collectMeshItemsFromGroup(root, outItems) {
+    if (!root) return;
+    root.updateMatrixWorld(true);
+    function walk(node) {
+      if (!node || node.visible === false) return;
+      if (node.isMesh && node.geometry && node.material && !Array.isArray(node.material)) {
+        outItems.push({
+          geometry: node.geometry,
+          material: node.material,
+          matrixWorld: node.matrixWorld,
+          castShadow: !!node.castShadow,
+          receiveShadow: node.receiveShadow !== false
+        });
+      }
+      var ch = node.children;
+      for (var i = 0; i < ch.length; i++) walk(ch[i]);
+    }
+    walk(root);
+  }
+
+  function compactRigidGroupMeshes(THREE, cache, targetGrp, skipSet, directOnly, outGeos) {
+    if (!targetGrp || !targetGrp.isGroup) return;
+    targetGrp.updateMatrixWorld(true);
+    var det = targetGrp.matrixWorld.determinant();
+    if (!isFinite(det) || Math.abs(det) < 1e-10) return;
+
+    var invRoot = new THREE.Matrix4().copy(targetGrp.matrixWorld).invert();
+    var items = [];
+    var toRemove = [];
+
+    function walk(node, isDirect) {
+      if (!node || node.visible === false) return;
+      if (skipSet && skipSet.has(node)) return;
+      if (node.isMesh && node.geometry && node.material && !Array.isArray(node.material)) {
+        if (node.children && node.children.length > 0) return;
+        var relMat = new THREE.Matrix4().multiplyMatrices(invRoot, node.matrixWorld);
+        items.push({
+          geometry: node.geometry,
+          material: node.material,
+          matrixWorld: relMat,
+          castShadow: !!node.castShadow,
+          receiveShadow: node.receiveShadow !== false
+        });
+        toRemove.push(node);
+        return;
+      }
+      if (directOnly && !isDirect) return;
+      for (var c = 0; c < node.children.length; c++) {
+        var ch = node.children[c];
+        if (directOnly && !ch.isMesh) continue;
+        walk(ch, false);
+      }
+    }
+
+    for (var i = 0; i < targetGrp.children.length; i++) {
+      var child = targetGrp.children[i];
+      if (skipSet && skipSet.has(child)) continue;
+      if (directOnly && !child.isMesh) continue;
+      walk(child, true);
+    }
+
+    if (items.length < 2) return;
+    var batch = buildMergedBatches(THREE, items, { cache: cache });
+    if (batch.meshes.length >= items.length) {
+      disposeBatch(null, batch.geometries);
+      return;
+    }
+
+    var disposed = typeof Set === 'function' ? new Set() : null;
+    for (var r = 0; r < toRemove.length; r++) {
+      var rm = toRemove[r];
+      if (rm.parent) rm.parent.remove(rm);
+      if (rm.geometry && !cache.ownsGeometry(rm.geometry) && typeof rm.geometry.dispose === 'function') {
+        if (!disposed || !disposed.has(rm.geometry)) {
+          if (disposed) disposed.add(rm.geometry);
+          rm.geometry.dispose();
+        }
+      }
+    }
+
+    if (!directOnly) {
+      pruneEmptyGroups(targetGrp, skipSet, true);
+    }
+
+    for (var m = 0; m < batch.meshes.length; m++) {
+      targetGrp.add(batch.meshes[m]);
+    }
+    for (var g = 0; g < batch.geometries.length; g++) {
+      outGeos.push(batch.geometries[g]);
+    }
+  }
+
+  function compactAnimatedParts(THREE, cache, anim, outGeos) {
+    if (!anim) return;
+    var skipRoots = new Set();
+    function addRefs(list, keys) {
+      if (!list || !list.length) return;
+      for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        if (!it) continue;
+        if (it.isObject3D) skipRoots.add(it);
+        else if (keys) {
+          for (var k = 0; k < keys.length; k++) {
+            if (it[keys[k]] && it[keys[k]].isObject3D) skipRoots.add(it[keys[k]]);
+          }
+        }
+      }
+    }
+    addRefs(anim.spinners, ['mesh', 'obj']);
+    addRefs(anim.waterwheels, ['mesh', 'obj']);
+    addRefs(anim.glowEmbers, ['mesh', 'obj']);
+    addRefs(anim.banners, ['mesh', 'obj']);
+    addRefs(anim.clockHands, ['minute', 'hour', 'mesh', 'obj']);
+    addRefs(anim.sparkles, ['mesh', 'obj']);
+
+    function hasCustomUpd(node) {
+      if (Object.prototype.hasOwnProperty.call(node, 'updateMatrixWorld')) return true;
+      for (var i = 0; i < node.children.length; i++) {
+        if (hasCustomUpd(node.children[i])) return true;
+      }
+      return false;
+    }
+
+    function compactTarget(obj) {
+      if (!obj || !obj.isGroup) return;
+      // Exclude self from skipRoots while compacting children, keep other animated refs untouched
+      var hadSelf = skipRoots.has(obj);
+      if (hadSelf) skipRoots.delete(obj);
+      if (!hasCustomUpd(obj)) {
+        compactRigidGroupMeshes(THREE, cache, obj, skipRoots, false, outGeos);
+      } else {
+        // E.g. Ferris Wheel with custom cabin counter-rotation: compact direct wheel meshes & each cabin Group independently
+        compactRigidGroupMeshes(THREE, cache, obj, skipRoots, true, outGeos);
+        for (var ci = 0; ci < obj.children.length; ci++) {
+          var sub = obj.children[ci];
+          if (sub.isGroup && !skipRoots.has(sub) && !hasCustomUpd(sub)) {
+            compactRigidGroupMeshes(THREE, cache, sub, skipRoots, false, outGeos);
+          }
+        }
+      }
+      if (hadSelf) skipRoots.add(obj);
+    }
+
+    var lists = [anim.spinners, anim.waterwheels];
+    for (var li = 0; li < lists.length; li++) {
+      var arr = lists[li];
+      if (!arr) continue;
+      for (var ai = 0; ai < arr.length; ai++) {
+        var item = arr[ai];
+        var obj = item && (item.isObject3D ? item : (item.mesh || item.obj));
+        if (obj && obj.isGroup) compactTarget(obj);
+      }
+    }
   }
 
   // =========================================================================
@@ -1195,11 +1837,11 @@
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     var isMobile = !!((global.matchMedia && global.matchMedia('(pointer: coarse)').matches) || global.innerWidth <= 768);
     this.isMobile = isMobile;
-    this._maxPixelRatio = isMobile ? 1.5 : 2;
+    this._maxPixelRatio = isMobile ? 1.25 : 2;
     this.renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, this._maxPixelRatio));
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     if (this.isMobile) {
       this.renderer.shadowMap.autoUpdate = false;
       this.renderer.shadowMap.needsUpdate = true;
@@ -1306,18 +1948,29 @@
     this._lastFrameTime = performance.now();
 
     // 6. Build World
+    this._cityStaticBatchGroup = new THREE.Group();
+    this._cityStaticBatchGroup.matrixAutoUpdate = false;
+    this._cityStaticBatchGroup.updateMatrix();
+    this.scene.add(this._cityStaticBatchGroup);
+    this._cityBatchGeos = [];
+    this._cityBatchDirty = false;
+    this._animatedBuildings = [];
+    this._ghostBatchGeos = [];
+
     this._setupLights();
     this._setupTerrainAndPathCanvas();
     this._setupRiverAndBridge();
     this._setupTerritoryRing();
     this._setupForestAndProps();
     this._setupPlacementGhostAndSelection();
+    // Off-scene source groups folded into this._cityStaticBatchGroup
     this.streetlampGroup = new THREE.Group();
-    this.scene.add(this.streetlampGroup);
     this.urbanInfillGroup = new THREE.Group();
-    this.scene.add(this.urbanInfillGroup);
     this._seasonParticleGroup = new THREE.Group();
     this.scene.add(this._seasonParticleGroup);
+    if (this._cityBatchDirty) {
+      this._rebuildCityStaticBatch();
+    }
 
     // 7. Interaction & Resize
     this.raycaster = new THREE.Raycaster();
@@ -1337,6 +1990,8 @@
   };
   FoundationRendererV6.AssetCache = AssetCache;
   FoundationRendererV6.buildBuildingModel = buildBuildingModel;
+  FoundationRendererV6.buildMergedBatches = buildMergedBatches;
+  FoundationRendererV6.collectAnimatedObjects = collectAnimatedObjects;
 
   // -------------------------------------------------------------------------
   // Lighting & Themes
@@ -1477,6 +2132,8 @@
 
     this.terrainMesh = new THREE.Mesh(geo, this.terrainMat);
     this.terrainMesh.receiveShadow = true;
+    this.terrainMesh.matrixAutoUpdate = false;
+    this.terrainMesh.updateMatrix();
     this.scene.add(this.terrainMesh);
 
     this._loadTerrainSurfaceImages();
@@ -1858,6 +2515,7 @@
     while (this.streetlampGroup.children.length > 0) {
       this.streetlampGroup.remove(this.streetlampGroup.children[0]);
     }
+    this._cityBatchDirty = true;
     if (this.currentEra !== 3 || !this.roadTiles || this.roadTiles.length === 0) return;
 
     var placed = [];
@@ -1937,16 +2595,17 @@
 
     this.waterMesh = new THREE.Mesh(geo, this.waterMat);
     this.waterMesh.receiveShadow = true;
+    this.waterMesh.matrixAutoUpdate = false;
+    this.waterMesh.updateMatrix();
     this.scene.add(this.waterMesh);
 
+    // Off-scene source groups folded into this._cityStaticBatchGroup
     this.bridgeGroup = new THREE.Group();
     var bx = getRiverCenter(0);
     var riverAngle = Math.atan2(getRiverCenter(1) - getRiverCenter(-1), 2);
     this.bridgeGroup.position.set(bx, 0.02, 0);
     this.bridgeGroup.rotation.y = -riverAngle;
-    this.scene.add(this.bridgeGroup);
     this.embankmentGroup = new THREE.Group();
-    this.scene.add(this.embankmentGroup);
     this._rebuildBridge(1);
     this._rebuildRiverEmbankments(1);
   };
@@ -1955,6 +2614,7 @@
     var THREE = this.THREE, c = this.cache, g = this.embankmentGroup;
     if (!g) return;
     while (g.children.length > 0) g.remove(g.children[0]);
+    this._cityBatchDirty = true;
     if (era < 2) return;
     var list = Array.isArray(buildings) ? buildings : (this.lastStateBuildings || []);
     var ports = [];
@@ -2038,6 +2698,7 @@
   FoundationRendererV6.prototype._rebuildBridge = function (era) {
     var THREE = this.THREE, c = this.cache, bg = this.bridgeGroup;
     while (bg.children.length > 0) bg.remove(bg.children[0]);
+    this._cityBatchDirty = true;
     var addB = function (geo, mat, x, y, z, ry, rz, sh) { bg.add(makeMesh(THREE, geo, mat, x, y, z, 0, ry || 0, rz || 0, sh)); };
 
     if (era < 2) {
@@ -2102,6 +2763,7 @@
     var THREE = this.THREE, c = this.cache, grp = this.urbanInfillGroup;
     if (!grp) return;
     while (grp.children.length > 0) grp.remove(grp.children[0]);
+    this._cityBatchDirty = true;
     if (this.currentEra < 2 || !buildings || buildings.length < 2) return;
 
     var urban = [], roads = this.roadTiles || [], pairs = [];
@@ -2212,8 +2874,23 @@
     var cache = this.cache;
     var rand = mulberry32(42074);
 
+    // Off-scene container reference (individual trees are kept off-scene and baked into _forestBatchGroup)
     this.forestGroup = new THREE.Group();
-    this.scene.add(this.forestGroup);
+    this._forestBatchGroup = new THREE.Group();
+    this._forestBatchGroup.matrixAutoUpdate = false;
+    this._forestBatchGroup.updateMatrix();
+    this.scene.add(this._forestBatchGroup);
+    this._forestBatchGeos = [];
+
+    this._regrowTreeGroup = new THREE.Group();
+    this.scene.add(this._regrowTreeGroup);
+    this._regrowingTrees = [];
+
+    this._propsBatchGroup = new THREE.Group();
+    this._propsBatchGroup.matrixAutoUpdate = false;
+    this._propsBatchGroup.updateMatrix();
+    this.scene.add(this._propsBatchGroup);
+    this._propsBatchGeos = [];
 
     var trunkMat = cache.mat(0x69472c);
     var pineGreens = [0x3b7843, 0x46874a, 0x2f6639, 0x4f9148];
@@ -2275,7 +2952,6 @@
         foliageMeshes.push(cy1);
       }
 
-      this.forestGroup.add(tg);
       this.trees.push({
         group: tg,
         foliageMeshes: foliageMeshes,
@@ -2287,6 +2963,7 @@
         z: z,
         r: r,
         cleared: false,
+        inRegrowScene: false,
         thinSeed: rand(),
         swayPhase: rand() * Math.PI * 2
       });
@@ -2296,13 +2973,14 @@
     var bushMat = cache.mat(0x4b8f42, { flatShading: true });
     var berryMat = cache.mat(0xd44646);
 
+    var propsTempGroup = new THREE.Group();
     for (var b = 0; b < 80; b++) {
       var rx = (rand() - 0.5) * 96;
       var rz = (rand() - 0.5) * 96;
       if (Math.sqrt(rx * rx + rz * rz) < 6.5 || Math.abs(rx - getRiverCenter(rz)) < 3.8) continue;
       var rock = makeMesh(THREE, cache.dodeca(0.32 + rand() * 0.36, 0), rockMat, rx, getTerrainHeight(rx, rz) + 0.05, rz, rand(), rand(), rand());
       rock.scale.set(1.15, 0.62, 0.95);
-      this.forestGroup.add(rock);
+      propsTempGroup.add(rock);
     }
 
     for (var f = 0; f < 64; f++) {
@@ -2311,18 +2989,48 @@
       if (Math.sqrt(bx * bx + bz * bz) < 5.5 || Math.abs(bx - getRiverCenter(bz)) < 4.1) continue;
       var bg = new THREE.Group();
       bg.position.set(bx, getTerrainHeight(bx, bz) + 0.12, bz);
-      bg.add(makeMesh(THREE, cache.ico(0.28 + rand() * 0.15, 0), bushMat, 0, 0, 0));
+      bg.add(makeMesh(THREE, cache.ico(0.28 + rand() * 0.15, 0), bushMat, 0, 0, 0, 0, 0, 0, false));
       if (rand() > 0.4) {
         bg.add(makeMesh(THREE, cache.sphere(0.06, 5, 4), berryMat, 0.16, 0.14, 0.14, 0, 0, 0, false));
         bg.add(makeMesh(THREE, cache.sphere(0.06, 5, 4), berryMat, -0.14, 0.12, 0.15, 0, 0, 0, false));
       }
-      this.forestGroup.add(bg);
+      propsTempGroup.add(bg);
     }
+
+    var propItems = [];
+    collectMeshItemsFromGroup(propsTempGroup, propItems);
+    var propsBatch = buildMergedBatches(THREE, propItems, { cache: cache });
+    for (var pmIdx = 0; pmIdx < propsBatch.meshes.length; pmIdx++) {
+      this._propsBatchGroup.add(propsBatch.meshes[pmIdx]);
+    }
+    this._propsBatchGeos = propsBatch.geometries;
+
+    this._rebuildForestBatch();
+  };
+
+  FoundationRendererV6.prototype._rebuildForestBatch = function () {
+    disposeBatch(this._forestBatchGroup, this._forestBatchGeos);
+    var items = [];
+    for (var i = 0; i < this.trees.length; i++) {
+      var tree = this.trees[i];
+      if (!tree || tree.cleared || tree.regrowProg < 1) continue;
+      tree.group.visible = true;
+      tree.group.scale.setScalar(tree.baseScale || 1);
+      tree.group.rotation.z = 0;
+      collectMeshItemsFromGroup(tree.group, items);
+    }
+    var batch = buildMergedBatches(this.THREE, items, { cache: this.cache });
+    for (var m = 0; m < batch.meshes.length; m++) {
+      this._forestBatchGroup.add(batch.meshes[m]);
+    }
+    this._forestBatchGeos = batch.geometries;
+    this._shadowDirty = true;
   };
 
   FoundationRendererV6.prototype._syncForestClearing = function (buildings, animate) {
     var rad = this.territoryRadius, roads = this.roadTiles, plazaTrees = 0;
     var changedAny = false;
+    var forestDirty = false;
     for (var i = 0; i < this.trees.length; i++) {
       var tree = this.trees[i];
       var shouldClear = tree.r < rad - 1.1 && tree.thinSeed < 0.58;
@@ -2346,10 +3054,18 @@
       }
       if (!blockHit && !onRoad && nearPlaza && minBD2 > 4.84 && plazaTrees < 5) { shouldClear = false; plazaTrees++; }
       if (shouldClear && !tree.cleared) {
+        var wasInBatch = tree.regrowProg >= 1;
         tree.cleared = true;
         tree.regrowProg = 0;
         tree.group.visible = false;
+        if (tree.inRegrowScene) {
+          this._regrowTreeGroup.remove(tree.group);
+          tree.inRegrowScene = false;
+          var rIdx = this._regrowingTrees.indexOf(tree);
+          if (rIdx !== -1) this._regrowingTrees.splice(rIdx, 1);
+        }
         if (animate) this.spawnBurst(tree.x, tree.z, '#6bc44e');
+        if (wasInBatch) forestDirty = true;
         changedAny = true;
       } else if (!shouldClear && tree.cleared) {
         tree.cleared = false;
@@ -2358,14 +3074,30 @@
         if (animate) {
           tree.regrowProg = 0.08;
           tree.group.scale.setScalar(baseSc * 0.08);
+          if (!tree.inRegrowScene) {
+            this._regrowTreeGroup.add(tree.group);
+            tree.inRegrowScene = true;
+            this._regrowingTrees.push(tree);
+          }
         } else {
           tree.regrowProg = 1;
           tree.group.scale.setScalar(baseSc);
+          if (tree.inRegrowScene) {
+            this._regrowTreeGroup.remove(tree.group);
+            tree.inRegrowScene = false;
+            var rIdx2 = this._regrowingTrees.indexOf(tree);
+            if (rIdx2 !== -1) this._regrowingTrees.splice(rIdx2, 1);
+          }
+          forestDirty = true;
         }
         changedAny = true;
       }
     }
-    if (changedAny) this._shadowDirty = true;
+    if (forestDirty) {
+      this._rebuildForestBatch();
+    } else if (changedAny) {
+      this._shadowDirty = true;
+    }
   };
 
   // -------------------------------------------------------------------------
@@ -2408,9 +3140,7 @@
 
   FoundationRendererV6.prototype._rebuildGhostModel = function (buildingId, isLandmark) {
     var THREE = this.THREE;
-    while (this.ghostModelContainer.children.length > 0) {
-      this.ghostModelContainer.remove(this.ghostModelContainer.children[0]);
-    }
+    disposeBatch(this.ghostModelContainer, this._ghostBatchGeos);
     if (this._ghostPreviewMat) {
       this._ghostPreviewMat.dispose();
       this._ghostPreviewMat = null;
@@ -2489,15 +3219,33 @@
       opacity: 0.56,
       roughness: 0.5
     });
+    preview.updateMatrixWorld(true);
+    var ghostItems = [];
+    var uncachedGhostGeos = [];
+    var selfCache = this.cache;
     preview.traverse(function (child) {
-      if (child.isMesh) {
-        child.material = ghostMat;
-        child.castShadow = false;
-        child.receiveShadow = false;
+      if (child.isMesh && child.visible !== false && child.geometry) {
+        ghostItems.push({
+          geometry: child.geometry,
+          material: ghostMat,
+          matrixWorld: child.matrixWorld,
+          castShadow: false,
+          receiveShadow: false
+        });
+        if (!selfCache.ownsGeometry(child.geometry)) {
+          uncachedGhostGeos.push(child.geometry);
+        }
       }
     });
+    var ghostBatch = buildMergedBatches(THREE, ghostItems, { receiveShadow: false });
+    for (var gi = 0; gi < uncachedGhostGeos.length; gi++) {
+      if (typeof uncachedGhostGeos[gi].dispose === 'function') uncachedGhostGeos[gi].dispose();
+    }
+    for (var gm = 0; gm < ghostBatch.meshes.length; gm++) {
+      this.ghostModelContainer.add(ghostBatch.meshes[gm]);
+    }
+    this._ghostBatchGeos = ghostBatch.geometries;
     this._ghostPreviewMat = ghostMat;
-    this.ghostModelContainer.add(preview);
   };
 
   FoundationRendererV6.prototype._isPlacementValid = function (x, z, buildingId) {
@@ -2682,6 +3430,9 @@
     }
 
     this._syncBuildings(buildings);
+    if (this._cityBatchDirty) {
+      this._rebuildCityStaticBatch();
+    }
     if (eraChanged || roadChanged || buildingsChanged || radiusChanged || !this._hasInitialState) {
       this._syncForestClearing(buildings, this._hasInitialState);
       if (radiusChanged) this._shadowDirty = true;
@@ -2702,6 +3453,77 @@
 
   FoundationRendererV6.prototype.syncState = FoundationRendererV6.prototype.setState;
 
+  FoundationRendererV6.prototype._disposeUncachedGeos = function (entry) {
+    if (!entry) return;
+    var cache = this.cache;
+    var seen = typeof Set === 'function' ? new Set() : null;
+    function maybeDispose(geo) {
+      if (!geo || cache.ownsGeometry(geo)) return;
+      if (seen) {
+        if (seen.has(geo)) return;
+        seen.add(geo);
+      }
+      if (typeof geo.dispose === 'function') geo.dispose();
+    }
+    if (entry.localBatchGeos && entry.localBatchGeos.length > 0) {
+      for (var li = 0; li < entry.localBatchGeos.length; li++) {
+        maybeDispose(entry.localBatchGeos[li]);
+      }
+      entry.localBatchGeos.length = 0;
+    }
+    if (entry.staticParts) {
+      for (var i = 0; i < entry.staticParts.length; i++) {
+        maybeDispose(entry.staticParts[i].geometry);
+      }
+      entry.staticParts = null;
+    }
+    if (entry.group && typeof entry.group.traverse === 'function') {
+      entry.group.traverse(function (node) {
+        if (node.isMesh && node.geometry) {
+          maybeDispose(node.geometry);
+        }
+      });
+    }
+  };
+
+  FoundationRendererV6.prototype._removeBuildingEntry = function (entry) {
+    if (!entry) return;
+    if (entry.inScene && entry.group) {
+      this.scene.remove(entry.group);
+      entry.inScene = false;
+    }
+    this._disposeUncachedGeos(entry);
+    if (entry.isBatched) {
+      this._cityBatchDirty = true;
+    }
+  };
+
+  FoundationRendererV6.prototype._rebuildCityStaticBatch = function () {
+    disposeBatch(this._cityStaticBatchGroup, this._cityBatchGeos);
+    var allItems = [];
+    for (var uid in this.buildingEntries) {
+      var entry = this.buildingEntries[uid];
+      if (entry && entry.isBatched && entry.staticParts && entry.staticParts.length > 0) {
+        var sp = entry.staticParts;
+        for (var i = 0; i < sp.length; i++) {
+          allItems.push(sp[i]);
+        }
+      }
+    }
+    collectMeshItemsFromGroup(this.urbanInfillGroup, allItems);
+    collectMeshItemsFromGroup(this.streetlampGroup, allItems);
+    collectMeshItemsFromGroup(this.embankmentGroup, allItems);
+    collectMeshItemsFromGroup(this.bridgeGroup, allItems);
+
+    var batch = buildMergedBatches(this.THREE, allItems, { cache: this.cache });
+    for (var m = 0; m < batch.meshes.length; m++) {
+      this._cityStaticBatchGroup.add(batch.meshes[m]);
+    }
+    this._cityBatchGeos = batch.geometries;
+    this._cityBatchDirty = false;
+    this._shadowDirty = true;
+  };
+
   FoundationRendererV6.prototype._syncBuildings = function (buildings) {
     var THREE = this.THREE;
     var seen = {};
@@ -2715,45 +3537,170 @@
       var qProg = prog >= 0.995 ? 2 : (prog >= 0.40 ? 1 : 0);
       var key = type + '|' + this.currentEra + '|' + level + '|' + qProg;
       var targetScaleY = prog >= 0.995 ? 1.0 : clamp(0.38 + prog * 0.62, 0.38, 1.0);
+      var rotY = b.rotY !== undefined ? b.rotY : (b.rotation || 0);
+      var by = getTerrainHeight(b.x, b.z);
       seen[uid] = true;
 
       var entry = this.buildingEntries[uid];
-      if (!entry || entry.key !== key) {
-        if (entry) this.scene.remove(entry.group);
-        var stageProg = qProg === 2 ? 1.0 : (qProg === 1 ? 0.92 : 0.65);
-        var group = buildBuildingModel(THREE, this.cache, this.helpers, type, this.currentEra, level, stageProg);
-        var by = getTerrainHeight(b.x, b.z);
-        group.position.set(b.x, by - 0.02, b.z);
-        group.rotation.y = b.rotY !== undefined ? b.rotY : (b.rotation || 0);
-        group.scale.y = targetScaleY;
+      var movedWhileBatched = !!(entry && entry.isBatched && (
+        Math.abs(entry.posX - b.x) > 1e-4 ||
+        Math.abs(entry.posZ - b.z) > 1e-4 ||
+        Math.abs(entry.rotY - rotY) > 1e-4
+      ));
 
+      if (!entry || entry.key !== key || movedWhileBatched) {
+        if (entry) {
+          this._removeBuildingEntry(entry);
+        }
+
+        // Off-scene raycast hitMesh (0 wasted transparent draw calls!)
         var hitRad = b.radius || lookupBuildingRadius(type);
         var hitMesh = new THREE.Mesh(
           this.cache.cyl(hitRad * 0.9, hitRad * 0.95, 3.0, 8),
           this.cache.mat(0xffffff, { transparent: true, opacity: 0.0 })
         );
-        hitMesh.position.y = 1.5;
+        hitMesh.position.set(b.x, by - 0.02 + 1.5, b.z);
         hitMesh.castShadow = false;
         hitMesh.receiveShadow = false;
         hitMesh.material.depthWrite = false;
         hitMesh.userData.buildingUid = b.uid !== undefined ? b.uid : b.id;
-        group.add(hitMesh);
+        hitMesh.updateMatrixWorld(true);
 
-        this.scene.add(group);
-        this.buildingEntries[uid] = { group: group, key: key, data: b, hitMesh: hitMesh };
-        this._shadowDirty = true;
+        if (qProg === 2) {
+          // COMPLETED BUILDING: extract static meshes into world-level city batch
+          var group = buildBuildingModel(THREE, this.cache, this.helpers, type, this.currentEra, level, 1.0);
+          group.position.set(b.x, by - 0.02, b.z);
+          group.rotation.y = rotY;
+          group.scale.y = 1.0;
+          group.updateMatrixWorld(true);
+
+          var animSet = collectAnimatedObjects(group, group.userData.anim);
+          var staticParts = [];
+          var toRemove = [];
+          extractStaticMeshes(group, animSet, staticParts, toRemove, true);
+          for (var ri = 0; ri < toRemove.length; ri++) {
+            var rmNode = toRemove[ri];
+            if (rmNode.parent) rmNode.parent.remove(rmNode);
+            // If invisible mesh was removed without entering staticParts, dispose uncached geo if any
+            if (rmNode.visible === false && rmNode.geometry && !this.cache.ownsGeometry(rmNode.geometry) && typeof rmNode.geometry.dispose === 'function') {
+              rmNode.geometry.dispose();
+            }
+          }
+          pruneEmptyGroups(group, animSet, true);
+
+          var animBatchGeos = [];
+          compactAnimatedParts(THREE, this.cache, group.userData.anim, animBatchGeos);
+
+          var hasVisibleAnimMesh = hasRenderableMesh(group);
+          if (hasVisibleAnimMesh) {
+            this.scene.add(group);
+          }
+
+          this.buildingEntries[uid] = {
+            group: group,
+            key: key,
+            data: b,
+            hitMesh: hitMesh,
+            staticParts: staticParts,
+            isBatched: true,
+            inScene: hasVisibleAnimMesh,
+            localBatchGeos: animBatchGeos,
+            posX: b.x,
+            posZ: b.z,
+            rotY: rotY
+          };
+          this._cityBatchDirty = true;
+          this._shadowDirty = true;
+        } else {
+          // UNDER CONSTRUCTION: merge static meshes into compact per-building batch inside group
+          var stageProg = qProg === 1 ? 0.92 : 0.65;
+          var cGroup = buildBuildingModel(THREE, this.cache, this.helpers, type, this.currentEra, level, stageProg);
+          cGroup.updateMatrixWorld(true);
+
+          var cAnimSet = collectAnimatedObjects(cGroup, cGroup.userData.anim);
+          var localParts = [];
+          var cToRemove = [];
+          extractStaticMeshes(cGroup, cAnimSet, localParts, cToRemove, false);
+          var localBatch = buildMergedBatches(THREE, localParts, { cache: this.cache });
+          var disposedLocalSet = typeof Set === 'function' ? new Set() : null;
+          for (var cri = 0; cri < cToRemove.length; cri++) {
+            var crm = cToRemove[cri];
+            if (crm.parent) crm.parent.remove(crm);
+            if (crm.geometry && !this.cache.ownsGeometry(crm.geometry) && typeof crm.geometry.dispose === 'function') {
+              if (!disposedLocalSet || !disposedLocalSet.has(crm.geometry)) {
+                if (disposedLocalSet) disposedLocalSet.add(crm.geometry);
+                crm.geometry.dispose();
+              }
+            }
+          }
+          pruneEmptyGroups(cGroup, cAnimSet, true);
+          for (var lm = 0; lm < localBatch.meshes.length; lm++) {
+            cGroup.add(localBatch.meshes[lm]);
+          }
+
+          cGroup.position.set(b.x, by - 0.02, b.z);
+          cGroup.rotation.y = rotY;
+          cGroup.scale.y = targetScaleY;
+          cGroup.updateMatrixWorld(true);
+          this.scene.add(cGroup);
+
+          this.buildingEntries[uid] = {
+            group: cGroup,
+            key: key,
+            data: b,
+            hitMesh: hitMesh,
+            staticParts: null,
+            isBatched: false,
+            inScene: true,
+            localBatchGeos: localBatch.geometries,
+            posX: b.x,
+            posZ: b.z,
+            rotY: rotY
+          };
+          this._shadowDirty = true;
+        }
       } else {
         entry.data = b;
-        entry.group.position.set(b.x, getTerrainHeight(b.x, b.z) - 0.02, b.z);
-        entry.group.scale.y = targetScaleY;
+        if (!entry.isBatched) {
+          entry.group.position.set(b.x, by - 0.02, b.z);
+          entry.group.rotation.y = rotY;
+          entry.group.scale.y = targetScaleY;
+          entry.posX = b.x;
+          entry.posZ = b.z;
+          entry.rotY = rotY;
+          if (entry.hitMesh) {
+            entry.hitMesh.position.set(b.x, by - 0.02 + 1.5, b.z);
+            entry.hitMesh.updateMatrixWorld(true);
+          }
+        }
       }
     }
 
     for (var existingUid in this.buildingEntries) {
       if (!seen[existingUid]) {
-        this.scene.remove(this.buildingEntries[existingUid].group);
+        this._removeBuildingEntry(this.buildingEntries[existingUid]);
         delete this.buildingEntries[existingUid];
         this._shadowDirty = true;
+      }
+    }
+
+    // Rebuild compact list of animated/smoking buildings for O(animBuildings) _animate loop
+    this._animatedBuildings.length = 0;
+    for (var aUid in this.buildingEntries) {
+      var aEntry = this.buildingEntries[aUid];
+      var aAnim = aEntry.group && aEntry.group.userData && aEntry.group.userData.anim;
+      if (!aAnim) continue;
+      if (
+        (aAnim.spinners && aAnim.spinners.length > 0) ||
+        (aAnim.waterwheels && aAnim.waterwheels.length > 0) ||
+        (aAnim.glowEmbers && aAnim.glowEmbers.length > 0) ||
+        (aAnim.banners && aAnim.banners.length > 0) ||
+        (aAnim.clockHands && aAnim.clockHands.length > 0) ||
+        (aAnim.sparkles && aAnim.sparkles.length > 0) ||
+        (aAnim.chimneys && aAnim.chimneys.length > 0) ||
+        (aAnim.smokePoints && aAnim.smokePoints.length > 0)
+      ) {
+        this._animatedBuildings.push(aEntry);
       }
     }
   };
@@ -2774,7 +3721,10 @@
 
       var entry = this.shipEntries[sid];
       if (!entry || entry.era !== this.currentEra) {
-        if (entry) this.scene.remove(entry.group);
+        if (entry) {
+          this.scene.remove(entry.group);
+          if (entry.group.userData._batchGeos) disposeBatch(null, entry.group.userData._batchGeos);
+        }
         var sg = buildShipModel(this.THREE, this.cache, this.currentEra);
         sg.position.set(s.x, -0.02, s.z);
         sg.rotation.y = desiredRotY;
@@ -2807,7 +3757,9 @@
 
     for (var oldSid in this.shipEntries) {
       if (!seen[oldSid]) {
-        this.scene.remove(this.shipEntries[oldSid].group);
+        var oldShip = this.shipEntries[oldSid];
+        this.scene.remove(oldShip.group);
+        if (oldShip.group && oldShip.group.userData._batchGeos) disposeBatch(null, oldShip.group.userData._batchGeos);
         delete this.shipEntries[oldSid];
       }
     }
@@ -2919,41 +3871,41 @@
     var rightLeg = new THREE.Group();
     rightLeg.position.set(0.075, 0.27, 0);
     var trouserMat = cache.mat(e === 3 ? 0x2d323b : (e === 2 ? 0x523b2b : 0x5c4a38));
-    leftLeg.add(makeMesh(THREE, cache.cyl(0.045, 0.04, 0.22, 6), trouserMat, 0, -0.11, 0));
-    leftLeg.add(makeMesh(THREE, cache.box(0.08, 0.06, 0.11), bootMat, 0, -0.23, 0.02));
-    rightLeg.add(makeMesh(THREE, cache.cyl(0.045, 0.04, 0.22, 6), trouserMat, 0, -0.11, 0));
-    rightLeg.add(makeMesh(THREE, cache.box(0.08, 0.06, 0.11), bootMat, 0, -0.23, 0.02));
+    leftLeg.add(makeMesh(THREE, cache.cyl(0.045, 0.04, 0.22, 6), trouserMat, 0, -0.11, 0, 0, 0, 0, false));
+    leftLeg.add(makeMesh(THREE, cache.box(0.08, 0.06, 0.11), bootMat, 0, -0.23, 0.02, 0, 0, 0, false));
+    rightLeg.add(makeMesh(THREE, cache.cyl(0.045, 0.04, 0.22, 6), trouserMat, 0, -0.11, 0, 0, 0, 0, false));
+    rightLeg.add(makeMesh(THREE, cache.box(0.08, 0.06, 0.11), bootMat, 0, -0.23, 0.02, 0, 0, 0, false));
     g.add(leftLeg, rightLeg);
 
-    // Torso / Tunic / Belle Époque Dress / Tailcoat
+    // Torso / Tunic / Belle Époque Dress / Tailcoat (only torso casts shadow for ~85% fewer villager shadow draws)
     if (isDress) {
       g.add(makeMesh(THREE, cache.cyl(0.115, 0.245, 0.36, 9), bodyMat, 0, 0.24, 0));
-      g.add(makeMesh(THREE, cache.cyl(0.105, 0.125, 0.24, 8), bodyMat, 0, 0.49, 0));
-      g.add(makeMesh(THREE, cache.cyl(0.128, 0.132, 0.055, 8), hLv >= 2 ? goldMat : trimMat, 0, 0.40, 0));
+      g.add(makeMesh(THREE, cache.cyl(0.105, 0.125, 0.24, 8), bodyMat, 0, 0.49, 0, 0, 0, 0, false));
+      g.add(makeMesh(THREE, cache.cyl(0.128, 0.132, 0.055, 8), hLv >= 2 ? goldMat : trimMat, 0, 0.40, 0, 0, 0, 0, false));
       if (e === 3) {
-        g.add(makeMesh(THREE, cache.sphere(0.11, 7, 5), bodyMat, 0, 0.30, -0.12));
-        g.add(makeMesh(THREE, cache.cyl(0.235, 0.252, 0.04, 9), cache.mat(0xf7f2ea), 0, 0.08, 0));
+        g.add(makeMesh(THREE, cache.sphere(0.11, 7, 5), bodyMat, 0, 0.30, -0.12, 0, 0, 0, false));
+        g.add(makeMesh(THREE, cache.cyl(0.235, 0.252, 0.04, 9), cache.mat(0xf7f2ea), 0, 0.08, 0, 0, 0, 0, false));
         if (hLv >= 3) {
           // Pastel ribbon sash bow at waist
-          g.add(makeMesh(THREE, cache.box(0.16, 0.055, 0.06), cache.mat(0xf5e8f0), 0, 0.39, -0.13));
+          g.add(makeMesh(THREE, cache.box(0.16, 0.055, 0.06), cache.mat(0xf5e8f0), 0, 0.39, -0.13, 0, 0, 0, false));
         }
       }
     } else {
       g.add(makeMesh(THREE, cache.cyl(0.115, 0.155, 0.36, 8), bodyMat, 0, 0.43, 0));
       if (cfg.vest) {
-        g.add(makeMesh(THREE, cache.box(0.13, 0.24, 0.05), cache.mat(cfg.vest), 0, 0.45, 0.11));
-        g.add(makeMesh(THREE, cache.box(0.07, 0.07, 0.04), cache.mat(0xfaf8f2), 0, 0.56, 0.115));
+        g.add(makeMesh(THREE, cache.box(0.13, 0.24, 0.05), cache.mat(cfg.vest), 0, 0.45, 0.11, 0, 0, 0, false));
+        g.add(makeMesh(THREE, cache.box(0.07, 0.07, 0.04), cache.mat(0xfaf8f2), 0, 0.56, 0.115, 0, 0, 0, false));
       }
-      g.add(makeMesh(THREE, cache.cyl(0.148, 0.152, 0.05, 8), trimMat, 0, 0.33, 0));
-      g.add(makeMesh(THREE, cache.box(0.06, 0.05, 0.04), hLv >= 2 ? goldMat : cache.mat(0xe0b646), 0, 0.33, 0.145));
+      g.add(makeMesh(THREE, cache.cyl(0.148, 0.152, 0.05, 8), trimMat, 0, 0.33, 0, 0, 0, 0, false));
+      g.add(makeMesh(THREE, cache.box(0.06, 0.05, 0.04), hLv >= 2 ? goldMat : cache.mat(0xe0b646), 0, 0.33, 0.145, 0, 0, 0, false));
       if (cfg.coatTail || (e === 3 && hLv >= 3)) {
-        g.add(makeMesh(THREE, cache.box(0.20, 0.22, 0.06), bodyMat, 0, 0.22, -0.11, 0.14, 0, 0));
+        g.add(makeMesh(THREE, cache.box(0.20, 0.22, 0.06), bodyMat, 0, 0.22, -0.11, 0.14, 0, 0, false));
       }
     }
 
     // Apron (bakers, blacksmiths, craftspeople)
     if (cfg.apron) {
-      g.add(makeMesh(THREE, cache.box(0.18, 0.29, 0.04), cache.mat(cfg.apron), 0, 0.31, 0.135));
+      g.add(makeMesh(THREE, cache.box(0.18, 0.29, 0.04), cache.mat(cfg.apron), 0, 0.31, 0.135, 0, 0, 0, false));
     }
 
     // Home Level >= 2: Draped neck scarf / silk cravat + golden clasp
@@ -2967,19 +3919,19 @@
     // Cloak / Cape (role cape OR Home Level 3 Era 1/2 noble velvet shoulder cape + gold trim sash)
     if (hLv >= 3 && e <= 2) {
       var velvetMat = cache.mat(VILLAGER_VELVET_CAPES[s % VILLAGER_VELVET_CAPES.length], { roughness: 0.72 });
-      g.add(makeMesh(THREE, cache.cyl(0.13, 0.23, 0.42, 8), velvetMat, 0, 0.39, -0.075, 0.13, 0, 0));
+      g.add(makeMesh(THREE, cache.cyl(0.13, 0.23, 0.42, 8), velvetMat, 0, 0.39, -0.075, 0.13, 0, 0, false));
       g.add(makeMesh(THREE, cache.sphere(0.032, 5, 4), goldMat, -0.11, 0.57, 0.04, 0, 0, 0, false));
       g.add(makeMesh(THREE, cache.sphere(0.032, 5, 4), goldMat, 0.11, 0.57, 0.04, 0, 0, 0, false));
       g.add(makeMesh(THREE, cache.box(0.24, 0.042, 0.042), goldMat, 0, 0.45, 0.12, 0, 0, 0.68, false));
     } else if (cfg.cape) {
-      g.add(makeMesh(THREE, cache.cyl(0.12, 0.21, 0.38, 7), cache.mat(cfg.cape), 0, 0.40, -0.07, 0.12, 0, 0));
+      g.add(makeMesh(THREE, cache.cyl(0.12, 0.21, 0.38, 7), cache.mat(cfg.cape), 0, 0.40, -0.07, 0.12, 0, 0, false));
     }
 
     // Renaissance white pleated neck ruff OR 19th-century crisp white collar
     if (cfg.ruff) {
-      g.add(makeMesh(THREE, cache.cyl(0.155, 0.145, 0.045, 10), cache.mat(0xfaf7f0), 0, 0.60, 0));
+      g.add(makeMesh(THREE, cache.cyl(0.155, 0.145, 0.045, 10), cache.mat(0xfaf7f0), 0, 0.60, 0, 0, 0, 0, false));
     } else if (e === 3 && !isDress) {
-      g.add(makeMesh(THREE, cache.cyl(0.115, 0.12, 0.04, 8), cache.mat(0xfaf8f2), 0, 0.60, 0));
+      g.add(makeMesh(THREE, cache.cyl(0.115, 0.12, 0.04, 8), cache.mat(0xfaf8f2), 0, 0.60, 0, 0, 0, 0, false));
     }
 
     // Articulated Arms (pivoted at shoulder y = 0.55)
@@ -2988,21 +3940,21 @@
     var rightArm = new THREE.Group();
     rightArm.position.set(0.155, 0.55, 0);
     if (e === 2 || (e === 3 && isDress)) {
-      leftArm.add(makeMesh(THREE, cache.sphere(0.075, 6, 5), sleeveMat, 0, -0.02, 0));
-      rightArm.add(makeMesh(THREE, cache.sphere(0.075, 6, 5), sleeveMat, 0, -0.02, 0));
+      leftArm.add(makeMesh(THREE, cache.sphere(0.075, 6, 5), sleeveMat, 0, -0.02, 0, 0, 0, 0, false));
+      rightArm.add(makeMesh(THREE, cache.sphere(0.075, 6, 5), sleeveMat, 0, -0.02, 0, 0, 0, 0, false));
     }
-    leftArm.add(makeMesh(THREE, cache.cyl(0.042, 0.036, 0.24, 6), sleeveMat, 0, -0.13, 0));
-    leftArm.add(makeMesh(THREE, cache.sphere(0.042, 6, 5), skinMat, 0, -0.26, 0));
-    rightArm.add(makeMesh(THREE, cache.cyl(0.042, 0.036, 0.24, 6), sleeveMat, 0, -0.13, 0));
-    rightArm.add(makeMesh(THREE, cache.sphere(0.042, 6, 5), skinMat, 0, -0.26, 0));
+    leftArm.add(makeMesh(THREE, cache.cyl(0.042, 0.036, 0.24, 6), sleeveMat, 0, -0.13, 0, 0, 0, 0, false));
+    leftArm.add(makeMesh(THREE, cache.sphere(0.042, 6, 5), skinMat, 0, -0.26, 0, 0, 0, 0, false));
+    rightArm.add(makeMesh(THREE, cache.cyl(0.042, 0.036, 0.24, 6), sleeveMat, 0, -0.13, 0, 0, 0, 0, false));
+    rightArm.add(makeMesh(THREE, cache.sphere(0.042, 6, 5), skinMat, 0, -0.26, 0, 0, 0, 0, false));
 
     // Era 3 accessories: Ladies get lace parasol (Lv.3 or villager cfg); Gentlemen Lv.3 get wood-and-gold walking cane
     var hasParasol = !!(e === 3 && isDress && (cfg.parasol || hLv >= 3));
     if (hasParasol) {
       var pCol = cfg.parasol || VILLAGER_PASTEL_DRESS[(s + 2) % VILLAGER_PASTEL_DRESS.length];
       var pMat = cache.mat(pCol);
-      rightArm.add(makeMesh(THREE, cache.cyl(0.012, 0.012, 0.58, 5), cache.mat(0x5a3e28), 0.02, 0.05, 0.08, 0.25, 0, -0.15));
-      rightArm.add(makeMesh(THREE, cache.cone(0.28, 0.12, 9), pMat, 0.06, 0.34, 0.16, 0.25, 0, -0.15));
+      rightArm.add(makeMesh(THREE, cache.cyl(0.012, 0.012, 0.58, 5), cache.mat(0x5a3e28), 0.02, 0.05, 0.08, 0.25, 0, -0.15, false));
+      rightArm.add(makeMesh(THREE, cache.cone(0.28, 0.12, 9), pMat, 0.06, 0.34, 0.16, 0.25, 0, -0.15, false));
       if (hLv >= 3) {
         rightArm.add(makeMesh(THREE, cache.cyl(0.275, 0.29, 0.025, 9), cache.mat(0xfaf6ee), 0.05, 0.29, 0.15, 0.25, 0, -0.15, false));
       }
@@ -3014,8 +3966,8 @@
     g.add(leftArm, rightArm);
 
     // Head + Varied Hair Style (short back hair, low bun, or twin braids/long hair)
-    g.add(makeMesh(THREE, cache.sphere(0.135, 9, 7), skinMat, 0, 0.72, 0));
-    g.add(makeMesh(THREE, cache.sphere(0.125, 7, 5), hairMat, 0, 0.73, -0.04));
+    g.add(makeMesh(THREE, cache.sphere(0.135, 9, 7), skinMat, 0, 0.72, 0, 0, 0, 0, false));
+    g.add(makeMesh(THREE, cache.sphere(0.125, 7, 5), hairMat, 0, 0.73, -0.04, 0, 0, 0, false));
     var hairStyle = (s * 13) % 3;
     if (hairStyle === 1) {
       // Low bun
@@ -3029,41 +3981,41 @@
     // Era-, Role-, and Prosperity-Specific Headgear
     var hs = (e === 3 && !isDress && hLv >= 3) ? 'tophat' : (cfg.hatStyle || 'cap');
     if (hs === 'straw') {
-      g.add(makeMesh(THREE, cache.cyl(0.26, 0.28, 0.032, 10), hatMat, 0, 0.81, 0));
-      g.add(makeMesh(THREE, cache.cyl(0.115, 0.14, 0.11, 8), hatMat, 0, 0.87, 0));
-      g.add(makeMesh(THREE, cache.cyl(0.142, 0.145, 0.025, 8), trimMat, 0, 0.83, 0));
+      g.add(makeMesh(THREE, cache.cyl(0.26, 0.28, 0.032, 10), hatMat, 0, 0.81, 0, 0, 0, 0, false));
+      g.add(makeMesh(THREE, cache.cyl(0.115, 0.14, 0.11, 8), hatMat, 0, 0.87, 0, 0, 0, 0, false));
+      g.add(makeMesh(THREE, cache.cyl(0.142, 0.145, 0.025, 8), trimMat, 0, 0.83, 0, 0, 0, 0, false));
     } else if (hs === 'tophat') {
-      g.add(makeMesh(THREE, cache.cyl(0.20, 0.20, 0.028, 10), hatMat, 0, 0.82, 0));
-      g.add(makeMesh(THREE, cache.cyl(0.135, 0.122, 0.25, 10), hatMat, 0, 0.945, 0));
-      g.add(makeMesh(THREE, cache.cyl(0.128, 0.128, 0.035, 10), hLv >= 3 ? goldMat : trimMat, 0, 0.85, 0));
+      g.add(makeMesh(THREE, cache.cyl(0.20, 0.20, 0.028, 10), hatMat, 0, 0.82, 0, 0, 0, 0, false));
+      g.add(makeMesh(THREE, cache.cyl(0.135, 0.122, 0.25, 10), hatMat, 0, 0.945, 0, 0, 0, 0, false));
+      g.add(makeMesh(THREE, cache.cyl(0.128, 0.128, 0.035, 10), hLv >= 3 ? goldMat : trimMat, 0, 0.85, 0, 0, 0, 0, false));
     } else if (hs === 'bowler') {
-      g.add(makeMesh(THREE, cache.cyl(0.19, 0.20, 0.028, 10), hatMat, 0, 0.82, 0));
-      g.add(makeMesh(THREE, cache.sphere(0.135, 8, 6), hatMat, 0, 0.86, 0));
+      g.add(makeMesh(THREE, cache.cyl(0.19, 0.20, 0.028, 10), hatMat, 0, 0.82, 0, 0, 0, 0, false));
+      g.add(makeMesh(THREE, cache.sphere(0.135, 8, 6), hatMat, 0, 0.86, 0, 0, 0, 0, false));
     } else if (hs === 'flatcap') {
-      g.add(makeMesh(THREE, cache.cyl(0.155, 0.14, 0.06, 8), hatMat, 0, 0.83, -0.01));
-      g.add(makeMesh(THREE, cache.box(0.14, 0.02, 0.11), hatMat, 0, 0.81, 0.11, 0.12, 0, 0));
+      g.add(makeMesh(THREE, cache.cyl(0.155, 0.14, 0.06, 8), hatMat, 0, 0.83, -0.01, 0, 0, 0, false));
+      g.add(makeMesh(THREE, cache.box(0.14, 0.02, 0.11), hatMat, 0, 0.81, 0.11, 0.12, 0, 0, false));
     } else if (hs === 'sunhat') {
-      g.add(makeMesh(THREE, cache.cyl(0.25, 0.27, 0.03, 10), hatMat, 0, 0.82, -0.01, -0.1, 0, 0));
-      g.add(makeMesh(THREE, cache.cyl(0.11, 0.135, 0.08, 8), hatMat, 0, 0.86, -0.01));
-      g.add(makeMesh(THREE, cache.cyl(0.138, 0.14, 0.028, 8), trimMat, 0, 0.84, -0.01));
+      g.add(makeMesh(THREE, cache.cyl(0.25, 0.27, 0.03, 10), hatMat, 0, 0.82, -0.01, -0.1, 0, 0, false));
+      g.add(makeMesh(THREE, cache.cyl(0.11, 0.135, 0.08, 8), hatMat, 0, 0.86, -0.01, 0, 0, 0, false));
+      g.add(makeMesh(THREE, cache.cyl(0.138, 0.14, 0.028, 8), trimMat, 0, 0.84, -0.01, 0, 0, 0, false));
     } else if (hs === 'beret') {
-      g.add(makeMesh(THREE, cache.cyl(0.185, 0.135, 0.085, 9), hatMat, 0.02, 0.84, 0, 0, 0, -0.16));
+      g.add(makeMesh(THREE, cache.cyl(0.185, 0.135, 0.085, 9), hatMat, 0.02, 0.84, 0, 0, 0, -0.16, false));
       if (cfg.feather) {
-        g.add(makeMesh(THREE, cache.cone(0.03, 0.22, 5), cache.mat(cfg.feather), 0.15, 0.92, -0.03, -0.25, 0, -0.45));
+        g.add(makeMesh(THREE, cache.cone(0.03, 0.22, 5), cache.mat(cfg.feather), 0.15, 0.92, -0.03, -0.25, 0, -0.45, false));
       }
     } else if (hs === 'toque') {
-      g.add(makeMesh(THREE, cache.cyl(0.135, 0.13, 0.09, 8), hatMat, 0, 0.84, 0));
-      g.add(makeMesh(THREE, cache.sphere(0.145, 8, 6), hatMat, 0, 0.93, 0));
+      g.add(makeMesh(THREE, cache.cyl(0.135, 0.13, 0.09, 8), hatMat, 0, 0.84, 0, 0, 0, 0, false));
+      g.add(makeMesh(THREE, cache.sphere(0.145, 8, 6), hatMat, 0, 0.93, 0, 0, 0, 0, false));
     } else if (hs === 'coif') {
-      g.add(makeMesh(THREE, cache.sphere(0.148, 8, 6), hatMat, 0, 0.76, -0.03));
-      g.add(makeMesh(THREE, cache.cyl(0.15, 0.16, 0.05, 8), hatMat, 0, 0.82, 0.02, 0.2, 0, 0));
+      g.add(makeMesh(THREE, cache.sphere(0.148, 8, 6), hatMat, 0, 0.76, -0.03, 0, 0, 0, false));
+      g.add(makeMesh(THREE, cache.cyl(0.15, 0.16, 0.05, 8), hatMat, 0, 0.82, 0.02, 0.2, 0, 0, false));
     } else if (hs === 'chaperon') {
-      g.add(makeMesh(THREE, cache.cyl(0.16, 0.14, 0.09, 8), hatMat, 0, 0.84, 0));
-      g.add(makeMesh(THREE, cache.box(0.08, 0.22, 0.05), hatMat, 0.13, 0.72, -0.03, 0, 0, -0.25));
+      g.add(makeMesh(THREE, cache.cyl(0.16, 0.14, 0.09, 8), hatMat, 0, 0.84, 0, 0, 0, 0, false));
+      g.add(makeMesh(THREE, cache.box(0.08, 0.22, 0.05), hatMat, 0.13, 0.72, -0.03, 0, 0, -0.25, false));
     } else if (hs === 'hood') {
-      g.add(makeMesh(THREE, cache.cone(0.165, 0.22, 7), hatMat, 0, 0.87, -0.03, -0.22, 0, 0));
+      g.add(makeMesh(THREE, cache.cone(0.165, 0.22, 7), hatMat, 0, 0.87, -0.03, -0.22, 0, 0, false));
     } else {
-      g.add(makeMesh(THREE, cache.sphere(0.145, 8, 5), hatMat, 0, 0.79, -0.01));
+      g.add(makeMesh(THREE, cache.sphere(0.145, 8, 5), hatMat, 0, 0.79, -0.01, 0, 0, 0, false));
     }
 
     // Home Level >= 2: Decorative hat ribbon / flower accent
@@ -3079,10 +4031,20 @@
       g.add(makeMesh(THREE, cache.cone(0.032, 0.24, 5), plumeMat, 0.14, 0.94, -0.02, -0.22, 0, -0.42, false));
     }
 
-    var carryMesh = makeMesh(THREE, cache.dodeca(0.105, 0), cache.mat(0xd99b3b), 0, 0.42, 0.23);
+    var carryMesh = makeMesh(THREE, cache.dodeca(0.105, 0), cache.mat(0xd99b3b), 0, 0.42, 0.23, 0, 0, 0, false);
     carryMesh.visible = false;
     g.add(carryMesh);
 
+    // Compact rigid meshes per villager part (~25 draw calls -> ~6 draw calls, 1 shadow caster)
+    var vBatchGeos = [];
+    compactRigidGroupMeshes(THREE, cache, leftLeg, null, false, vBatchGeos);
+    compactRigidGroupMeshes(THREE, cache, rightLeg, null, false, vBatchGeos);
+    compactRigidGroupMeshes(THREE, cache, leftArm, null, false, vBatchGeos);
+    compactRigidGroupMeshes(THREE, cache, rightArm, null, false, vBatchGeos);
+    var vSkip = new Set([leftLeg, rightLeg, leftArm, rightArm, carryMesh]);
+    compactRigidGroupMeshes(THREE, cache, g, vSkip, true, vBatchGeos);
+
+    g.userData._batchGeos = vBatchGeos;
     g.userData.carryMesh = carryMesh;
     g.userData.limbs = { leftLeg: leftLeg, rightLeg: rightLeg, leftArm: leftArm, rightArm: rightArm };
     g.userData.hasParasol = hasParasol;
@@ -3106,7 +4068,10 @@
         var prevFacing = entry ? entry.facing : (v.rotY || v.angle || 0);
         var prevPhase = entry ? entry.walkPhase : (Math.random() * Math.PI * 2);
         var prevBlend = entry ? (entry.moveBlend || 0) : 0;
-        if (entry) this.scene.remove(entry.group);
+        if (entry) {
+          this.scene.remove(entry.group);
+          if (entry.group.userData._batchGeos) disposeBatch(null, entry.group.userData._batchGeos);
+        }
         var vg = this._createVillagerMesh(role, this.currentEra, seed, homeLv);
         vg.position.set(prevX, getTerrainHeight(prevX, prevZ), prevZ);
         vg.rotation.y = prevFacing;
@@ -3146,7 +4111,9 @@
 
     for (var oldId in this.villagerEntries) {
       if (!seen[oldId]) {
-        this.scene.remove(this.villagerEntries[oldId].group);
+        var oldV = this.villagerEntries[oldId];
+        this.scene.remove(oldV.group);
+        if (oldV.group.userData._batchGeos) disposeBatch(null, oldV.group.userData._batchGeos);
         delete this.villagerEntries[oldId];
       }
     }
@@ -3303,6 +4270,21 @@
       exhaustPoint = { x: 0.14, y: 0.16, z: -0.68 };
     }
 
+    var vehBatchGeos = [];
+    var vehSkip = typeof Set === 'function' ? new Set() : null;
+    for (var wi = 0; wi < wheels.length; wi++) {
+      var wObj = wheels[wi];
+      if (vehSkip && wObj) vehSkip.add(wObj);
+      if (wObj && wObj.isGroup) compactRigidGroupMeshes(THREE, cache, wObj, null, false, vehBatchGeos);
+    }
+    for (var li = 0; li < legs.length; li++) {
+      var lObj = legs[li];
+      if (vehSkip && lObj) vehSkip.add(lObj);
+      if (lObj && lObj.isGroup) compactRigidGroupMeshes(THREE, cache, lObj, null, false, vehBatchGeos);
+    }
+    compactRigidGroupMeshes(THREE, cache, g, vehSkip, false, vehBatchGeos);
+
+    g.userData._batchGeos = vehBatchGeos;
     g.userData.vehAnim = { legs: legs, wheels: wheels, exhaustPoint: exhaustPoint };
     return g;
   };
@@ -3321,7 +4303,10 @@
         var prevX = entry ? entry.curX : v.x;
         var prevZ = entry ? entry.curZ : v.z;
         var prevRot = entry ? entry.rotY : (v.rotY || 0);
-        if (entry) this.scene.remove(entry.group);
+        if (entry) {
+          this.scene.remove(entry.group);
+          if (entry.group.userData._batchGeos) disposeBatch(null, entry.group.userData._batchGeos);
+        }
         var vg = this._createVehicleMesh(kind, this.currentEra, colorIdx);
         vg.position.set(prevX, getTerrainHeight(prevX, prevZ), prevZ);
         vg.rotation.y = prevRot;
@@ -3354,7 +4339,9 @@
 
     for (var oldVid in this.vehicleEntries) {
       if (!seen[oldVid]) {
-        this.scene.remove(this.vehicleEntries[oldVid].group);
+        var oldVeh = this.vehicleEntries[oldVid];
+        this.scene.remove(oldVeh.group);
+        if (oldVeh.group && oldVeh.group.userData._batchGeos) disposeBatch(null, oldVeh.group.userData._batchGeos);
         delete this.vehicleEntries[oldVid];
       }
     }
@@ -3544,6 +4531,7 @@
       }
     }
 
+    this._rebuildForestBatch();
     this._recompositePathTexture();
     this._initSeasonParticles(season);
     this._shadowDirty = true;
@@ -4132,8 +5120,8 @@
     if (emitSmoke) this.smokeTimer = 0;
     var tNow = this.elapsedTime;
 
-    for (var uid in this.buildingEntries) {
-      var entry = this.buildingEntries[uid];
+    for (var ai = 0; ai < this._animatedBuildings.length; ai++) {
+      var entry = this._animatedBuildings[ai];
       var anim = entry.group.userData.anim;
       if (!anim) continue;
 
@@ -4291,16 +5279,30 @@
       wake.mat.opacity = (1 - wpProg) * 0.4;
     }
 
-    // Gentle tree wind sway & post-demolition regrowth
-    for (var ti = 0; ti < this.trees.length; ti++) {
-      var tr = this.trees[ti];
-      if (!tr.cleared) {
-        tr.group.rotation.z = Math.sin(tNow * 1.45 + tr.swayPhase) * 0.024;
-        if (tr.regrowProg !== undefined && tr.regrowProg < 1) {
-          tr.regrowProg = Math.min(1, tr.regrowProg + dt * 0.9);
-          var regEase = 1 - Math.pow(1 - tr.regrowProg, 3);
-          tr.group.scale.setScalar((tr.baseScale || 1) * (0.08 + 0.92 * regEase));
+    // Post-demolition tree regrowth (only actively regrowing trees, baked back into forest batch on completion)
+    if (this._regrowingTrees && this._regrowingTrees.length > 0) {
+      var finishedRegrow = false;
+      for (var ti = this._regrowingTrees.length - 1; ti >= 0; ti--) {
+        var tr = this._regrowingTrees[ti];
+        if (!tr || tr.cleared) {
+          this._regrowingTrees.splice(ti, 1);
+          continue;
         }
+        tr.regrowProg = Math.min(1, (tr.regrowProg || 0) + dt * 0.9);
+        var regEase = 1 - Math.pow(1 - tr.regrowProg, 3);
+        tr.group.scale.setScalar((tr.baseScale || 1) * (0.08 + 0.92 * regEase));
+        if (tr.regrowProg >= 1) {
+          tr.group.scale.setScalar(tr.baseScale || 1);
+          if (tr.inRegrowScene && this._regrowTreeGroup) {
+            this._regrowTreeGroup.remove(tr.group);
+            tr.inRegrowScene = false;
+          }
+          this._regrowingTrees.splice(ti, 1);
+          finishedRegrow = true;
+        }
+      }
+      if (finishedRegrow) {
+        this._rebuildForestBatch();
       }
     }
 
@@ -4443,7 +5445,7 @@
     }
 
     if (this.isMobile) {
-      if (this._shadowDirty || (this._frameCounter % 3 === 0)) {
+      if (this._shadowDirty || (this._frameCounter % 6 === 0)) {
         this.renderer.shadowMap.needsUpdate = true;
         this._shadowDirty = false;
       }
@@ -4533,6 +5535,20 @@
     this._syncOverlaySize(w, h);
   };
 
+  FoundationRendererV6.prototype.getPerfStats = function () {
+    var info = this.renderer && this.renderer.info ? this.renderer.info : null;
+    return {
+      calls: info && info.render ? info.render.calls : 0,
+      triangles: info && info.render ? info.render.triangles : 0,
+      geometries: info && info.memory ? info.memory.geometries : 0,
+      cityBatchMeshes: this._cityStaticBatchGroup ? this._cityStaticBatchGroup.children.length : 0,
+      forestBatchMeshes: this._forestBatchGroup ? this._forestBatchGroup.children.length : 0,
+      propsBatchMeshes: this._propsBatchGroup ? this._propsBatchGroup.children.length : 0,
+      animBuildings: this._animatedBuildings ? this._animatedBuildings.length : 0,
+      totalBuildings: Object.keys(this.buildingEntries).length
+    };
+  };
+
   FoundationRendererV6.prototype.destroy = function () {
     if (this.destroyed) return;
     this.destroyed = true;
@@ -4566,6 +5582,39 @@
     if (this._seasonParticleGroup) {
       this._clearSeasonParticles();
     }
+
+    // Dispose all static batches & per-building merged / uncached geometries
+    disposeBatch(this._cityStaticBatchGroup, this._cityBatchGeos);
+    disposeBatch(this._forestBatchGroup, this._forestBatchGeos);
+    disposeBatch(this._propsBatchGroup, this._propsBatchGeos);
+    disposeBatch(this.ghostModelContainer, this._ghostBatchGeos);
+    for (var bUid in this.buildingEntries) {
+      this._removeBuildingEntry(this.buildingEntries[bUid]);
+    }
+    this.buildingEntries = {};
+    for (var vUid in this.villagerEntries) {
+      var vEnt = this.villagerEntries[vUid];
+      if (vEnt && vEnt.group && vEnt.group.userData._batchGeos) {
+        disposeBatch(null, vEnt.group.userData._batchGeos);
+      }
+    }
+    this.villagerEntries = {};
+    for (var sUid in this.shipEntries) {
+      var sEnt = this.shipEntries[sUid];
+      if (sEnt && sEnt.group && sEnt.group.userData._batchGeos) {
+        disposeBatch(null, sEnt.group.userData._batchGeos);
+      }
+    }
+    this.shipEntries = {};
+    for (var vhUid in this.vehicleEntries) {
+      var vhEnt = this.vehicleEntries[vhUid];
+      if (vhEnt && vhEnt.group && vhEnt.group.userData._batchGeos) {
+        disposeBatch(null, vhEnt.group.userData._batchGeos);
+      }
+    }
+    this.vehicleEntries = {};
+    this._animatedBuildings = [];
+    this._regrowingTrees = [];
 
     if (this.terrainMesh) { this.terrainMesh.geometry.dispose(); this.terrainMat.dispose(); }
     if (this.terrainTexture) this.terrainTexture.dispose();
