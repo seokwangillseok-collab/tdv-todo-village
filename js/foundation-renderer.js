@@ -1200,6 +1200,15 @@
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    if (this.isMobile) {
+      this.renderer.shadowMap.autoUpdate = false;
+      this.renderer.shadowMap.needsUpdate = true;
+    } else {
+      this.renderer.shadowMap.autoUpdate = true;
+    }
+    this._frameCounter = 0;
+    this._shadowDirty = true;
+    this._overlayWasDrawn = false;
     if (THREE.sRGBEncoding !== undefined) {
       this.renderer.outputEncoding = THREE.sRGBEncoding;
     }
@@ -1273,8 +1282,10 @@
     this._hasInitialState = false;
     this.buildMode = null;
     this._roadStyleMode = null;
+    this._roadEraseMode = false;
     this.selectedBuildingUid = null;
     this.lastStateBuildings = [];
+    this._bldgPathSig = '';
     this._portCount = -1;
     this.roadTiles = [];
     this._roadSig = '';
@@ -2270,6 +2281,8 @@
         foliageMeshes: foliageMeshes,
         treeType: treeType,
         colorSeed: colorSeed,
+        baseScale: scale,
+        regrowProg: 1,
         x: x,
         z: z,
         r: r,
@@ -2307,8 +2320,9 @@
     }
   };
 
-  FoundationRendererV6.prototype._syncForestClearing = function (buildings, emitBursts) {
+  FoundationRendererV6.prototype._syncForestClearing = function (buildings, animate) {
     var rad = this.territoryRadius, roads = this.roadTiles, plazaTrees = 0;
+    var changedAny = false;
     for (var i = 0; i < this.trees.length; i++) {
       var tree = this.trees[i];
       var shouldClear = tree.r < rad - 1.1 && tree.thinSeed < 0.58;
@@ -2332,12 +2346,26 @@
       }
       if (!blockHit && !onRoad && nearPlaza && minBD2 > 4.84 && plazaTrees < 5) { shouldClear = false; plazaTrees++; }
       if (shouldClear && !tree.cleared) {
-        tree.cleared = true; tree.group.visible = false;
-        if (emitBursts) this.spawnBurst(tree.x, tree.z, '#6bc44e');
+        tree.cleared = true;
+        tree.regrowProg = 0;
+        tree.group.visible = false;
+        if (animate) this.spawnBurst(tree.x, tree.z, '#6bc44e');
+        changedAny = true;
       } else if (!shouldClear && tree.cleared) {
-        tree.cleared = false; tree.group.visible = true;
+        tree.cleared = false;
+        tree.group.visible = true;
+        var baseSc = tree.baseScale || 1;
+        if (animate) {
+          tree.regrowProg = 0.08;
+          tree.group.scale.setScalar(baseSc * 0.08);
+        } else {
+          tree.regrowProg = 1;
+          tree.group.scale.setScalar(baseSc);
+        }
+        changedAny = true;
       }
     }
+    if (changedAny) this._shadowDirty = true;
   };
 
   // -------------------------------------------------------------------------
@@ -2388,6 +2416,34 @@
       this._ghostPreviewMat = null;
     }
 
+    if (this._roadEraseMode) {
+      this.ghostRing.geometry.dispose();
+      this.ghostRing.geometry = new THREE.RingGeometry(1.15, 1.48, 32);
+      this.ghostRingMat.color.setHex(0xd9483b);
+      this.ghostRingMat.opacity = 0.62;
+
+      var eraserMat = new THREE.MeshBasicMaterial({
+        color: 0xd9483b,
+        transparent: true,
+        opacity: 0.45,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      var eg = new THREE.Group();
+      var disc = makeMesh(THREE, this.cache.cyl(1.15, 1.15, 0.05, 28), eraserMat, 0, 0.08, 0, 0, 0, 0, false);
+      disc.receiveShadow = false;
+      eg.add(disc);
+      var crossA = makeMesh(THREE, this.cache.box(1.1, 0.035, 0.14), this.ghostRingMat, 0, 0.115, 0, 0, Math.PI / 4, 0, false);
+      crossA.receiveShadow = false;
+      eg.add(crossA);
+      var crossB = makeMesh(THREE, this.cache.box(1.1, 0.035, 0.14), this.ghostRingMat, 0, 0.115, 0, 0, -Math.PI / 4, 0, false);
+      crossB.receiveShadow = false;
+      eg.add(crossB);
+      this._ghostPreviewMat = eraserMat;
+      this.ghostModelContainer.add(eg);
+      return;
+    }
+
     if (this._roadStyleMode) {
       var cfg = ROAD_STYLES[this._roadStyleMode] || ROAD_STYLES.cobble;
       var rw = cfg.w;
@@ -2396,6 +2452,7 @@
       var rRad = rw * 0.5;
       this.ghostRing.geometry.dispose();
       this.ghostRing.geometry = new THREE.RingGeometry(rRad * 0.92, rRad * 1.16, 28);
+      this.ghostRingMat.opacity = 0.62;
 
       var roadGhostMat = new THREE.MeshStandardMaterial({
         color: cfg.color,
@@ -2420,6 +2477,7 @@
     var rad = lookupBuildingRadius(cleanId);
     this.ghostRing.geometry.dispose();
     this.ghostRing.geometry = new THREE.RingGeometry(rad * 0.85, rad * 1.06, 32);
+    this.ghostRingMat.opacity = 0.62;
 
     var ghostLevel = (isLandmark || (buildingId && String(buildingId).indexOf('landmark:') === 0) || isLandmarkId(cleanId)) ? 3 : 1;
     var preview = buildBuildingModel(THREE, this.cache, this.helpers, cleanId, this.currentEra, ghostLevel, 1);
@@ -2443,6 +2501,16 @@
   };
 
   FoundationRendererV6.prototype._isPlacementValid = function (x, z, buildingId) {
+    if (this._roadEraseMode) {
+      if (isWaterAt(x, z)) return false;
+      for (var ei = 0; ei < this.roadTiles.length; ei++) {
+        var ert = this.roadTiles[ei];
+        if (!ert || ert.bridge || isWaterAt(ert.x, ert.z)) continue;
+        var eHitR = Math.max(1.55, (ert.width || 1.65) * 0.85);
+        if (Math.hypot(x - ert.x, z - ert.z) <= eHitR) return true;
+      }
+      return false;
+    }
     if (this._roadStyleMode) {
       if (Math.hypot(x, z) > this.territoryRadius - 0.3) return false;
       if (isWaterAt(x, z)) return false;
@@ -2528,16 +2596,37 @@
     }
 
     var buildings = Array.isArray(state.buildings) ? state.buildings : this.lastStateBuildings;
-    var bLen = buildings.length, doneCnt = 0, portCount = 0;
+    var bLen = buildings.length, doneCnt = 0, levelSum = 0, portCount = 0, bHash = 2166136261;
     for (var bi = 0; bi < bLen; bi++) {
       var bItem = buildings[bi];
       if (!bItem) continue;
       if (bItem.buildProgress === undefined || bItem.buildProgress >= 0.99) doneCnt++;
-      var bType = bItem.type || bItem.id;
+      var bLvl = bItem.level !== undefined ? bItem.level : 1;
+      levelSum += bLvl;
+      var bType = bItem.type || bItem.buildingId || bItem.id || '';
       if (isRiversideBuilding(bType)) portCount++;
+      var bUidVal = bItem.uid !== undefined ? bItem.uid : (bItem.id !== undefined ? bItem.id : bi);
+      if (typeof bUidVal === 'number') {
+        bHash = Math.imul(bHash ^ bUidVal, 16777619);
+      } else {
+        var bUidStr = String(bUidVal);
+        for (var ci = 0; ci < bUidStr.length; ci++) {
+          bHash = Math.imul(bHash ^ bUidStr.charCodeAt(ci), 16777619);
+        }
+      }
+      for (var ti = 0; ti < bType.length; ti++) {
+        bHash = Math.imul(bHash ^ bType.charCodeAt(ti), 16777619);
+      }
+      bHash = Math.imul(bHash ^ bLvl, 16777619);
+      bHash = Math.imul(bHash ^ (Math.round((bItem.x || 0) * 10) + 10000), 16777619);
+      bHash = Math.imul(bHash ^ (Math.round((bItem.z || 0) * 10) + 10000), 16777619);
     }
+    var firstB = bLen > 0 ? buildings[0] : null;
     var lastB = bLen > 0 ? buildings[bLen - 1] : null;
-    var bSig = bLen + ':' + doneCnt + ':' + (lastB ? (lastB.uid || lastB.id || '') : '');
+    var firstUid = firstB ? (firstB.uid !== undefined ? firstB.uid : (firstB.id || '')) : '';
+    var lastUid = lastB ? (lastB.uid !== undefined ? lastB.uid : (lastB.id || '')) : '';
+    var bVer = state.buildingVersion !== undefined ? ('v' + state.buildingVersion + ':') : '';
+    var bSig = bVer + bLen + ':' + doneCnt + ':' + levelSum + ':' + firstUid + ':' + lastUid + ':' + (bHash >>> 0);
     var buildingsChanged = bSig !== this._bldgPathSig;
     if (buildingsChanged) this._bldgPathSig = bSig;
     this.lastStateBuildings = buildings;
@@ -2549,25 +2638,54 @@
     }
 
     var roadChanged = false;
-    if (Array.isArray(state.roadTiles)) {
-      var rtLen = state.roadTiles.length;
-      var lastRt = rtLen > 0 ? state.roadTiles[rtLen - 1] : null;
-      var rSig = rtLen + ':' + (lastRt ? (lastRt.id + ':' + lastRt.style) : '') + ':' + this.currentEra;
+    if (Array.isArray(state.roadTiles) || state.roadVersion !== undefined) {
+      var roadList = Array.isArray(state.roadTiles) ? state.roadTiles : this.roadTiles;
+      var rtLen = roadList.length;
+      var firstRt = rtLen > 0 ? roadList[0] : null;
+      var lastRt = rtLen > 0 ? roadList[rtLen - 1] : null;
+      var firstId = firstRt ? (firstRt.id !== undefined ? firstRt.id : '') : '';
+      var lastId = lastRt ? (lastRt.id !== undefined ? lastRt.id : '') : '';
+      var lastStyle = lastRt ? (lastRt.style || '') : '';
+      var rHash = 2166136261;
+      for (var ri = 0; ri < rtLen; ri++) {
+        var rtItem = roadList[ri];
+        if (!rtItem) continue;
+        var rid = rtItem.id;
+        if (typeof rid === 'number') {
+          rHash = Math.imul(rHash ^ rid, 16777619);
+        } else if (rid !== undefined && rid !== null) {
+          var ridS = String(rid);
+          for (var rci = 0; rci < ridS.length; rci++) {
+            rHash = Math.imul(rHash ^ ridS.charCodeAt(rci), 16777619);
+          }
+        }
+        var rSt = rtItem.style || '';
+        for (var rsi = 0; rsi < rSt.length; rsi++) {
+          rHash = Math.imul(rHash ^ rSt.charCodeAt(rsi), 16777619);
+        }
+      }
+      var rVer = state.roadVersion !== undefined ? ('v' + state.roadVersion + ':') : '';
+      var rSig = rVer + rtLen + ':' + firstId + ':' + lastId + ':' + lastStyle + ':' + (rHash >>> 0) + ':' + this.currentEra;
       if (rSig !== this._roadSig) {
         this._roadSig = rSig;
-        this.roadTiles = state.roadTiles;
+        if (Array.isArray(state.roadTiles)) this.roadTiles = state.roadTiles;
         roadChanged = true;
       }
     }
 
+    var radiusChanged = this.territoryRadius !== prevRadius;
     if (eraChanged || roadChanged || buildingsChanged) {
       this._recompositePathTexture();
       if (eraChanged || roadChanged) this._syncStreetlamps();
       this._syncUrbanBlockInfill(buildings);
+      this._shadowDirty = true;
     }
 
     this._syncBuildings(buildings);
-    this._syncForestClearing(buildings, this._hasInitialState);
+    if (eraChanged || roadChanged || buildingsChanged || radiusChanged || !this._hasInitialState) {
+      this._syncForestClearing(buildings, this._hasInitialState);
+      if (radiusChanged) this._shadowDirty = true;
+    }
     this._hasInitialState = true;
 
     if (Array.isArray(state.villagers)) {
@@ -2582,6 +2700,8 @@
     this._updateSelectionHalo();
   };
 
+  FoundationRendererV6.prototype.syncState = FoundationRendererV6.prototype.setState;
+
   FoundationRendererV6.prototype._syncBuildings = function (buildings) {
     var THREE = this.THREE;
     var seen = {};
@@ -2592,17 +2712,20 @@
       var type = b.type || b.buildingId || b.id || 'cottage';
       var level = b.level !== undefined ? b.level : 1;
       var prog = b.buildProgress !== undefined ? b.buildProgress : 1;
-      var qProg = prog >= 0.995 ? 10 : Math.floor(clamp(prog, 0, 0.99) * 10);
+      var qProg = prog >= 0.995 ? 2 : (prog >= 0.40 ? 1 : 0);
       var key = type + '|' + this.currentEra + '|' + level + '|' + qProg;
+      var targetScaleY = prog >= 0.995 ? 1.0 : clamp(0.38 + prog * 0.62, 0.38, 1.0);
       seen[uid] = true;
 
       var entry = this.buildingEntries[uid];
       if (!entry || entry.key !== key) {
         if (entry) this.scene.remove(entry.group);
-        var group = buildBuildingModel(THREE, this.cache, this.helpers, type, this.currentEra, level, prog);
+        var stageProg = qProg === 2 ? 1.0 : (qProg === 1 ? 0.92 : 0.65);
+        var group = buildBuildingModel(THREE, this.cache, this.helpers, type, this.currentEra, level, stageProg);
         var by = getTerrainHeight(b.x, b.z);
         group.position.set(b.x, by - 0.02, b.z);
         group.rotation.y = b.rotY !== undefined ? b.rotY : (b.rotation || 0);
+        group.scale.y = targetScaleY;
 
         var hitRad = b.radius || lookupBuildingRadius(type);
         var hitMesh = new THREE.Mesh(
@@ -2618,9 +2741,11 @@
 
         this.scene.add(group);
         this.buildingEntries[uid] = { group: group, key: key, data: b, hitMesh: hitMesh };
+        this._shadowDirty = true;
       } else {
         entry.data = b;
         entry.group.position.set(b.x, getTerrainHeight(b.x, b.z) - 0.02, b.z);
+        entry.group.scale.y = targetScaleY;
       }
     }
 
@@ -2628,6 +2753,7 @@
       if (!seen[existingUid]) {
         this.scene.remove(this.buildingEntries[existingUid].group);
         delete this.buildingEntries[existingUid];
+        this._shadowDirty = true;
       }
     }
   };
@@ -3246,8 +3372,19 @@
   // -------------------------------------------------------------------------
   FoundationRendererV6.prototype.setBuildMode = function (buildingId) {
     var raw = buildingId ? String(buildingId) : '';
-    if (raw.indexOf('road_tile:') === 0) {
-      var st = raw.slice(10);
+    var roadPrefix = raw.indexOf('road_tile:') === 0 ? 10 : (raw.indexOf('road:') === 0 ? 5 : 0);
+    if (roadPrefix > 0) {
+      var st = raw.slice(roadPrefix);
+      if (st === 'erase') {
+        this._roadEraseMode = true;
+        this._roadStyleMode = null;
+        this._buildModeIsLandmark = false;
+        this.buildMode = raw;
+        this._rebuildGhostModel(raw, false);
+        this.canvas.style.cursor = 'crosshair';
+        return;
+      }
+      this._roadEraseMode = false;
       this._roadStyleMode = ROAD_STYLES[st] ? st : 'cobble';
       this._buildModeIsLandmark = false;
       this.buildMode = raw;
@@ -3255,6 +3392,7 @@
       this.canvas.style.cursor = 'crosshair';
       return;
     }
+    this._roadEraseMode = false;
     this._roadStyleMode = null;
     this._buildModeIsLandmark = raw.indexOf('landmark:') === 0;
     this.buildMode = normalizeBuildId(buildingId);
@@ -3263,6 +3401,7 @@
       this.canvas.style.cursor = 'crosshair';
     } else {
       this.ghostGroup.visible = false;
+      this.ghostRingMat.opacity = 0.62;
       this.canvas.style.cursor = this.cameraMode === 'pan' ? 'move' : 'grab';
     }
   };
@@ -3298,7 +3437,10 @@
   };
 
   FoundationRendererV6.prototype.setTheme = function (themeName) {
-    if (THEMES[themeName]) this.currentTheme = themeName;
+    if (THEMES[themeName]) {
+      this.currentTheme = themeName;
+      this._shadowDirty = true;
+    }
   };
 
   FoundationRendererV6.prototype.adjustZoom = function (delta) {
@@ -3404,6 +3546,7 @@
 
     this._recompositePathTexture();
     this._initSeasonParticles(season);
+    this._shadowDirty = true;
   };
 
   FoundationRendererV6.prototype._clearSeasonParticles = function () {
@@ -3800,6 +3943,51 @@
       var pt = hits[0].point;
       this.ghostGroup.visible = true;
 
+      if (this._roadEraseMode) {
+        this.ghostGroup.position.set(pt.x, pt.y, pt.z);
+        this.ghostModelContainer.rotation.y = 0;
+        var overWater = isWaterAt(pt.x, pt.z);
+        var nearRemovable = false;
+        var nearBridge = false;
+        for (var ei = 0; ei < this.roadTiles.length; ei++) {
+          var ert = this.roadTiles[ei];
+          if (!ert) continue;
+          var eHitR = Math.max(1.55, (ert.width || 1.65) * 0.85);
+          var ed = Math.hypot(pt.x - ert.x, pt.z - ert.z);
+          if (ed <= eHitR) {
+            if (ert.bridge || isWaterAt(ert.x, ert.z)) {
+              nearBridge = true;
+            } else {
+              nearRemovable = true;
+              break;
+            }
+          }
+        }
+        if (overWater || (nearBridge && !nearRemovable)) {
+          this.ghostRingMat.color.setHex(0xd9483b);
+          this.ghostRingMat.opacity = 0.22;
+          if (this._ghostPreviewMat) {
+            this._ghostPreviewMat.color.setHex(0xd9483b);
+            this._ghostPreviewMat.opacity = 0.16;
+          }
+        } else if (nearRemovable) {
+          this.ghostRingMat.color.setHex(0x4ade80);
+          this.ghostRingMat.opacity = 0.78;
+          if (this._ghostPreviewMat) {
+            this._ghostPreviewMat.color.setHex(0xf59e0b);
+            this._ghostPreviewMat.opacity = 0.52;
+          }
+        } else {
+          this.ghostRingMat.color.setHex(0xd9483b);
+          this.ghostRingMat.opacity = 0.62;
+          if (this._ghostPreviewMat) {
+            this._ghostPreviewMat.color.setHex(0xd9483b);
+            this._ghostPreviewMat.opacity = 0.45;
+          }
+        }
+        return;
+      }
+
       if (this._roadStyleMode) {
         this.ghostGroup.position.set(pt.x, pt.y, pt.z);
         var bestDist = 3.5;
@@ -3826,9 +4014,12 @@
 
       var valid = this._isPlacementValid(pt.x, pt.z, this.buildMode);
       this.ghostRingMat.color.setHex(valid ? 0x4ade80 : 0xf87171);
+      this.ghostRingMat.opacity = 0.62;
       if (this._ghostPreviewMat) {
         this._ghostPreviewMat.color.setHex(valid ? 0x86efac : 0xfca5a5);
-        this._ghostPreviewMat.emissive.setHex(valid ? 0x16a34a : 0xdc2626);
+        if (this._ghostPreviewMat.emissive) {
+          this._ghostPreviewMat.emissive.setHex(valid ? 0x16a34a : 0xdc2626);
+        }
       }
     } else {
       this.ghostGroup.visible = false;
@@ -3890,7 +4081,8 @@
     if (this.destroyed) return;
     this._rafId = global.requestAnimationFrame(this._animateBound);
 
-    var dt = Math.min((now - this._lastFrameTime) / 1000, 0.08);
+    this._frameCounter++;
+    var dt = Math.min(Math.max((now - this._lastFrameTime) / 1000, 0), 0.05);
     this._lastFrameTime = now;
     this.elapsedTime += dt;
 
@@ -3924,13 +4116,15 @@
       this._updateTerritoryRing(this.visualTerritoryRadius);
     }
 
-    // River ripples
-    var wPos = this.waterMesh.geometry.attributes.position;
-    for (var wi = 0; wi < wPos.count; wi++) {
-      var ripple = Math.sin(wPos.getZ(wi) * 0.9 - this.elapsedTime * 2.4 + wPos.getX(wi) * 0.6) * 0.028;
-      wPos.setY(wi, this._waterBaseY[wi] + ripple);
+    // River ripples (throttle to every 2nd frame on mobile to halve GPU vertex uploads)
+    if (!this.isMobile || (this._frameCounter % 2 === 0)) {
+      var wPos = this.waterMesh.geometry.attributes.position;
+      for (var wi = 0; wi < wPos.count; wi++) {
+        var ripple = Math.sin(wPos.getZ(wi) * 0.9 - this.elapsedTime * 2.4 + wPos.getX(wi) * 0.6) * 0.028;
+        wPos.setY(wi, this._waterBaseY[wi] + ripple);
+      }
+      wPos.needsUpdate = true;
     }
-    wPos.needsUpdate = true;
 
     // Building animations (spinners, waterwheels, glowEmbers, banners, chimneys, clockHands, sparkles)
     this.smokeTimer += dt;
@@ -4097,10 +4291,17 @@
       wake.mat.opacity = (1 - wpProg) * 0.4;
     }
 
-    // Gentle tree wind sway
+    // Gentle tree wind sway & post-demolition regrowth
     for (var ti = 0; ti < this.trees.length; ti++) {
       var tr = this.trees[ti];
-      if (!tr.cleared) tr.group.rotation.z = Math.sin(tNow * 1.45 + tr.swayPhase) * 0.024;
+      if (!tr.cleared) {
+        tr.group.rotation.z = Math.sin(tNow * 1.45 + tr.swayPhase) * 0.024;
+        if (tr.regrowProg !== undefined && tr.regrowProg < 1) {
+          tr.regrowProg = Math.min(1, tr.regrowProg + dt * 0.9);
+          var regEase = 1 - Math.pow(1 - tr.regrowProg, 3);
+          tr.group.scale.setScalar((tr.baseScale || 1) * (0.08 + 0.92 * regEase));
+        }
+      }
     }
 
     if (this.selectionHalo.visible) {
@@ -4241,6 +4442,15 @@
       }
     }
 
+    if (this.isMobile) {
+      if (this._shadowDirty || (this._frameCounter % 3 === 0)) {
+        this.renderer.shadowMap.needsUpdate = true;
+        this._shadowDirty = false;
+      }
+    } else if (this._shadowDirty) {
+      this._shadowDirty = false;
+    }
+
     this.renderer.render(this.scene, this.camera);
     this._renderOverlay2D(dt);
   };
@@ -4257,8 +4467,16 @@
 
   FoundationRendererV6.prototype._renderOverlay2D = function (dt) {
     var ctx = this.overlayCtx;
+    if (this.floatingTexts.length === 0) {
+      if (this._overlayWasDrawn) {
+        ctx.clearRect(0, 0, this.overlayWidth, this.overlayHeight);
+        this._overlayWasDrawn = false;
+      }
+      return;
+    }
+
     ctx.clearRect(0, 0, this.overlayWidth, this.overlayHeight);
-    if (this.floatingTexts.length === 0) return;
+    var drewAny = false;
 
     // Serene diorama view: ONLY user-action floating texts (villager speech/trade bubbles disabled)
     ctx.textAlign = 'center';
@@ -4286,7 +4504,10 @@
       ctx.fillStyle = ft.color;
       ctx.fillText(ft.text, fp.x, fp.y);
       ctx.restore();
+      drewAny = true;
     }
+
+    this._overlayWasDrawn = drewAny;
   };
 
   // -------------------------------------------------------------------------
@@ -4299,6 +4520,7 @@
     this.overlayCanvas.width = Math.max(1, Math.floor(w * dpr));
     this.overlayCanvas.height = Math.max(1, Math.floor(h * dpr));
     this.overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this._overlayWasDrawn = false;
   };
 
   FoundationRendererV6.prototype.resize = function () {

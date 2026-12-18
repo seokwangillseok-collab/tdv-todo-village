@@ -970,6 +970,11 @@ body {
   border-color: rgba(218, 228, 240, 0.6);
 }
 
+.tv6-app .tv6-build-banner.is-road.is-eraser {
+  background: linear-gradient(90deg, rgba(154, 52, 34, 0.95) 0%, rgba(185, 68, 44, 0.95) 100%);
+  border-color: rgba(255, 212, 198, 0.62);
+}
+
 .tv6-app .tv6-build-banner[hidden] {
   display: none;
 }
@@ -1138,6 +1143,57 @@ body {
   cursor: default;
 }
 
+.tv6-app .tv6-btn-demolish {
+  width: 100%;
+  margin-top: 6px;
+  border: 1px solid rgba(189, 90, 60, 0.42);
+  background: rgba(189, 90, 60, 0.08);
+  color: #8f3822;
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.tv6-app .tv6-btn-demolish[hidden] {
+  display: none;
+}
+
+.tv6-app .tv6-btn-demolish:hover {
+  background: rgba(189, 90, 60, 0.16);
+  border-color: rgba(189, 90, 60, 0.68);
+  color: #7a2614;
+}
+
+.tv6-app .tv6-btn-demolish.is-confirm {
+  background: linear-gradient(180deg, #cf4639 0%, #b9382c 100%);
+  border-color: #8f2218;
+  color: #fffdf8;
+  font-weight: 800;
+  box-shadow: 0 0 0 2px rgba(185, 56, 44, 0.24), 0 2px 8px rgba(185, 56, 44, 0.35);
+  animation: tv6DemolishPulse 1.35s ease-in-out infinite;
+}
+
+.tv6-app .tv6-btn-demolish.is-confirm:hover {
+  filter: brightness(1.06);
+  color: #ffffff;
+}
+
+@keyframes tv6DemolishPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(185, 56, 44, 0.22), 0 2px 7px rgba(185, 56, 44, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(185, 56, 44, 0.38), 0 3px 12px rgba(185, 56, 44, 0.5);
+  }
+}
+
 /* ==================== Era-Unlocked Free-Form Build Dock ==================== */
 .tv6-app .tv6-build-dock {
   flex-shrink: 0;
@@ -1258,6 +1314,25 @@ body {
   border-color: var(--tv6-slate);
   color: #fffdf7;
   box-shadow: 0 1px 3px rgba(34, 48, 64, 0.25);
+}
+
+.tv6-app .tv6-road-style-btn.is-eraser {
+  background: rgba(189, 90, 60, 0.1);
+  border-color: rgba(189, 90, 60, 0.38);
+  color: #8f3822;
+}
+
+.tv6-app .tv6-road-style-btn.is-eraser:hover {
+  background: rgba(189, 90, 60, 0.18);
+  border-color: rgba(189, 90, 60, 0.62);
+  color: #762815;
+}
+
+.tv6-app .tv6-road-style-btn.is-eraser.is-active {
+  background: linear-gradient(180deg, #cf6243 0%, #b5482b 100%);
+  border-color: #8e321a;
+  color: #fffdf7;
+  box-shadow: 0 1px 4px rgba(142, 50, 26, 0.32);
 }
 
 .tv6-app .tv6-build-filters {
@@ -4778,6 +4853,11 @@ body {
   border-color: rgba(217, 119, 6, 0.42);
 }
 
+.tv6-app .tv6-offline-growth-item.is-redevelop {
+  background: linear-gradient(180deg, #fff9ee 0%, #fae7c8 100%);
+  border-color: rgba(198, 124, 24, 0.42);
+}
+
 .tv6-app .tv6-offline-growth-ico {
   font-size: 15px;
   flex-shrink: 0;
@@ -4808,6 +4888,11 @@ body {
 .tv6-app .tv6-offline-tag.is-green {
   background: rgba(47, 111, 62, 0.15);
   color: #2f6f3e;
+}
+
+.tv6-app .tv6-offline-tag.is-amber {
+  background: rgba(198, 124, 24, 0.18);
+  color: #8f4b09;
 }
 
 .tv6-app .tv6-offline-growth-note {

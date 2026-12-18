@@ -1648,7 +1648,8 @@
     plaza: ['cobble', 'marble', 'marble'],
     avenue: ['cobble', 'cobble', 'boulevard'],
     street: ['cobble', 'brick', 'brick'],
-    alley: ['dirt', 'cobble', 'cobble']
+    alley: ['dirt', 'cobble', 'cobble'],
+    spur: ['dirt', 'cobble', 'cobble']
   };
 
   function roadAngle(dx, dz) { return Math.atan2(dx, dz); }
@@ -1658,7 +1659,7 @@
   }
 
   var SAVE_KEY = 'todo_village_euro_save_v1';
-  var PASSIVE_SAVE_INTERVAL = 4000;
+  var PASSIVE_SAVE_INTERVAL = 15000;
   var EVENT_CATEGORIES = ['event', 'deadline', 'life', 'anniversary'];
   var TODO_REPEAT_TYPES = ['once', 'daily', 'weekly'];
   GAME_DATA_V6.TODO_REPEAT_TYPES = TODO_REPEAT_TYPES;
@@ -1881,6 +1882,14 @@
     this.lastSavedAt = null;
     this._lastSaveAttemptAt = -Infinity;
     this._saveDirty = false;
+    this._idleSavePending = false;
+    this._roadVersion = 1;
+    this._buildingVersion = 1;
+    this._structDirty = false;
+    this._resDirty = false;
+    this._roadGraphVersion = 0;
+    this._roadGraph = null;
+    this._vehicleRoadVersion = 0;
   };
 
   FoundationSimV6.prototype._resetBoostState = function () {
@@ -2121,8 +2130,8 @@
     this._recordActiveToday();
   };
 
-  FoundationSimV6.prototype.exportSave = function () {
-    return JSON.parse(JSON.stringify({
+  FoundationSimV6.prototype._buildSaveObject = function () {
+    return {
       version: 1,
       savedAt: new Date().toISOString(),
       lastActiveDate: this.lastActiveDate,
@@ -2155,7 +2164,11 @@
       unlockedSeasons: this.unlockedSeasons,
       activeSeason: this.activeSeason,
       territoryExpandQueued: this.territoryExpandQueued
-    }));
+    };
+  };
+
+  FoundationSimV6.prototype.exportSave = function () {
+    return JSON.parse(JSON.stringify(this._buildSaveObject()));
   };
 
   FoundationSimV6.prototype._rolloverHabits = function () {
@@ -2224,6 +2237,8 @@
     this.completedTaskCount = save.completedTaskCount;
     this.buildings = save.buildings;
     this.roadTiles = save.roadTiles;
+    this._buildingVersion += 1;
+    this._roadVersion += 1;
     this.todos = save.todos;
     this.habits = save.habits;
     this.projects = save.projects;
@@ -2288,10 +2303,11 @@
 
   FoundationSimV6.prototype.saveToStorage = function () {
     if (!this._persist || !this.storageKey) return false;
+    this._idleSavePending = false;
     this._lastSaveAttemptAt = Date.now();
     try {
       if (typeof localStorage === 'undefined') return false;
-      var save = this.exportSave();
+      var save = this._buildSaveObject();
       localStorage.setItem(this.storageKey, JSON.stringify(save));
       this.lastSavedAt = save.savedAt;
       this._saveDirty = false;
@@ -2384,8 +2400,27 @@
     this._refreshLandmarkUnlocks();
     if (this._persist && saveMode !== 'skip') {
       this._saveDirty = true;
-      if (saveMode !== 'background' || Date.now() - this._lastSaveAttemptAt >= PASSIVE_SAVE_INTERVAL) {
+      if (saveMode !== 'background') {
         this.saveToStorage();
+      } else if (Date.now() - this._lastSaveAttemptAt >= PASSIVE_SAVE_INTERVAL) {
+        if (typeof global.document !== 'undefined') {
+          if (!this._idleSavePending) {
+            this._idleSavePending = true;
+            var self = this;
+            var runIdleSave = function () {
+              if (!self._idleSavePending) return;
+              self._idleSavePending = false;
+              self.saveToStorage();
+            };
+            if (typeof global.requestIdleCallback === 'function') {
+              global.requestIdleCallback(runIdleSave, { timeout: 1000 });
+            } else {
+              setTimeout(runIdleSave, 0);
+            }
+          }
+        } else {
+          this.saveToStorage();
+        }
       }
     }
     if (this._onStateChange) {
@@ -2424,6 +2459,7 @@
       points = [points[0], ...bends, points.at(-1)];
     }
     var offset = 0;
+    var added = false;
     for (var i = 1; i < points.length; i++) {
       var [x, z] = points[i - 1];
       var dx = points[i][0] - x;
@@ -2439,9 +2475,11 @@
         if (this._roadBlocked(tile)) continue;
         tile.id = this._nextUid('road');
         this.roadTiles.push(tile);
+        added = true;
       }
       offset -= length;
     }
+    if (added) this._roadVersion += 1;
   };
 
   FoundationSimV6.prototype._roadBlocked = function (tile) {
@@ -2449,13 +2487,16 @@
   };
 
   FoundationSimV6.prototype._addPocket = function (name, points) {
+    var added = false;
     for (var [x, z, angle] of points) {
       var tile = { x: x, z: z, angle: angle, width: 1.65, length: 1.85, kind: 'plaza',
         style: ROAD_DEFAULTS.plaza[this.era - 1], autoStyled: true, name: name };
       if (this._roadBlocked(tile)) continue;
       tile.id = this._nextUid('road');
       this.roadTiles.push(tile);
+      added = true;
     }
+    if (added) this._roadVersion += 1;
   };
 
   function oldTownRing(a) {
@@ -2538,8 +2579,504 @@
     };
     if (this._roadBlocked(tile)) return { ok: false, reason: '건물을 가리는 위치에는 도로를 놓을 수 없습니다.' };
     this.roadTiles.push(tile);
+    this._roadVersion += 1;
+    this._structDirty = true;
     this._notify();
     return { ok: true, tile: tile };
+  };
+
+  FoundationSimV6.prototype.removeRoadTileAt = function (x, z) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) {
+      return { ok: false, reason: '지울 도로 타일이 근처에 없습니다.' };
+    }
+    var bestIdx = -1;
+    var bestDist = Infinity;
+    for (var i = 0; i < this.roadTiles.length; i++) {
+      var d = Math.hypot(this.roadTiles[i].x - x, this.roadTiles[i].z - z);
+      if (d <= 1.65 && d < bestDist) {
+        bestDist = d;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx < 0) {
+      return { ok: false, reason: '지울 도로 타일이 근처에 없습니다.' };
+    }
+    var tile = this.roadTiles[bestIdx];
+    if (tile.bridge) {
+      return { ok: false, reason: '강을 건너는 다리는 철거할 수 없습니다.' };
+    }
+    if (this.roadTiles.length <= 8) {
+      return { ok: false, reason: '마을 중심의 최소 길은 남겨두어야 합니다.' };
+    }
+    this.roadTiles.splice(bestIdx, 1);
+    this._roadVersion += 1;
+    this._structDirty = true;
+    this._rerouteVillagers(null);
+    this._syncVehicles(true);
+    this._emit({ type: 'burst', x: tile.x, z: tile.z, color: '#c8ba9a' });
+    this._emit({ type: 'log', icon: '🧹', text: '도로 타일을 철거하고 길을 정비했습니다.' });
+    this._notify();
+    return { ok: true, removed: tile };
+  };
+
+  FoundationSimV6.prototype.eraseRoadTileAt = FoundationSimV6.prototype.removeRoadTileAt;
+
+  FoundationSimV6.prototype._pruneOrphanRoads = function (nearX, nearZ) {
+    var hasFocus = Number.isFinite(nearX) && Number.isFinite(nearZ);
+    var totalRemoved = 0;
+    var changed = true;
+
+    while (changed && this.roadTiles.length > 12) {
+      changed = false;
+      var candidates = [];
+      for (var i = 0; i < this.roadTiles.length; i++) {
+        var tile = this.roadTiles[i];
+        if (tile.kind !== 'spur' && tile.kind !== 'alley') continue;
+        if (tile.bridge || tile.name === 'Vieille Ville' || tile.kind === 'plaza' || tile.autoStyled === false) continue;
+
+        // Check if any remaining building still uses this spur
+        var nearBuilding = false;
+        for (var bi = 0; bi < this.buildings.length; bi++) {
+          var b = this.buildings[bi];
+          if (Math.hypot(tile.x - b.x, tile.z - b.z) < frontageRadius(b.id, b.radius) + 2.4) {
+            nearBuilding = true;
+            break;
+          }
+        }
+        if (nearBuilding) continue;
+
+        // Compute immediate road-topology degree (avoids jumping 2 hops along a 0.96-spaced spur)
+        var neighbors = [];
+        for (var j = 0; j < this.roadTiles.length; j++) {
+          if (j === i) continue;
+          var other = this.roadTiles[j];
+          var linkDist = Math.max(tile.length || 1.9, other.length || 1.9) * 0.78;
+          if (Math.hypot(tile.x - other.x, tile.z - other.z) <= linkDist) {
+            neighbors.push(other);
+          }
+        }
+        var isLeaf = neighbors.length <= 1;
+        if (!isLeaf && neighbors.length === 2) {
+          // A spur base touching two adjacent tiles of the same street is still a dead-end nub
+          if (Math.hypot(neighbors[0].x - neighbors[1].x, neighbors[0].z - neighbors[1].z) <= 1.56) {
+            isLeaf = true;
+          }
+        }
+        if (!isLeaf) continue;
+
+        var focusDist = hasFocus ? Math.hypot(tile.x - nearX, tile.z - nearZ) : 0;
+        candidates.push({ idx: i, inFocus: hasFocus && focusDist <= 7.5, focusDist: focusDist });
+      }
+
+      if (!candidates.length) break;
+      if (hasFocus) {
+        candidates.sort(function (a, b) {
+          if (a.inFocus !== b.inFocus) return a.inFocus ? -1 : 1;
+          return a.focusDist - b.focusDist;
+        });
+      }
+      this.roadTiles.splice(candidates[0].idx, 1);
+      totalRemoved += 1;
+      changed = true;
+    }
+
+    if (totalRemoved > 0) {
+      this._roadVersion += 1;
+    }
+    return totalRemoved;
+  };
+
+  function segmentPointDistSq(ax, az, bx, bz, px, pz) {
+    var dx = bx - ax;
+    var dz = bz - az;
+    var l2 = dx * dx + dz * dz;
+    if (l2 <= 1e-8) {
+      var ex = px - ax;
+      var ez = pz - az;
+      return ex * ex + ez * ez;
+    }
+    var t = clamp(((px - ax) * dx + (pz - az) * dz) / l2, 0, 1);
+    var cx = ax + t * dx - px;
+    var cz = az + t * dz - pz;
+    return cx * cx + cz * cz;
+  }
+
+  function heapPush(heap, node) {
+    heap.push(node);
+    var i = heap.length - 1;
+    while (i > 0) {
+      var parent = (i - 1) >> 1;
+      if (heap[parent].f <= heap[i].f) break;
+      var tmp = heap[parent];
+      heap[parent] = heap[i];
+      heap[i] = tmp;
+      i = parent;
+    }
+  }
+
+  function heapPop(heap) {
+    var top = heap[0];
+    var last = heap.pop();
+    if (heap.length > 0) {
+      heap[0] = last;
+      var i = 0;
+      var len = heap.length;
+      while (true) {
+        var left = (i << 1) + 1;
+        var right = left + 1;
+        var smallest = i;
+        if (left < len && heap[left].f < heap[smallest].f) smallest = left;
+        if (right < len && heap[right].f < heap[smallest].f) smallest = right;
+        if (smallest === i) break;
+        var tmp = heap[i];
+        heap[i] = heap[smallest];
+        heap[smallest] = tmp;
+        i = smallest;
+      }
+    }
+    return top;
+  }
+
+  FoundationSimV6.prototype._pointHitsAnyBuilding = function (x, z, pad, excludeUid) {
+    var margin = pad !== undefined ? pad : 0.30;
+    for (var i = 0; i < this.buildings.length; i++) {
+      var b = this.buildings[i];
+      if (excludeUid && b.uid === excludeUid) continue;
+      var clear = b.radius + margin;
+      var dx = x - b.x;
+      var dz = z - b.z;
+      if (dx * dx + dz * dz < clear * clear) return true;
+    }
+    return false;
+  };
+
+  FoundationSimV6.prototype._segmentHitsBuilding = function (ax, az, bx, bz, pad) {
+    var margin = pad !== undefined ? pad : 0.28;
+    var minX = Math.min(ax, bx) - 3.6;
+    var maxX = Math.max(ax, bx) + 3.6;
+    var minZ = Math.min(az, bz) - 3.6;
+    var maxZ = Math.max(az, bz) + 3.6;
+    for (var i = 0; i < this.buildings.length; i++) {
+      var b = this.buildings[i];
+      if (b.x < minX || b.x > maxX || b.z < minZ || b.z > maxZ) continue;
+      var clear = b.radius + margin;
+      if (segmentPointDistSq(ax, az, bx, bz, b.x, b.z) < clear * clear) return true;
+    }
+    return false;
+  };
+
+  FoundationSimV6.prototype._nearestBridgeTile = function (x, z, limit) {
+    var best = null;
+    var bestDist = limit !== undefined ? limit : Infinity;
+    for (var i = 0; i < this.roadTiles.length; i++) {
+      var tile = this.roadTiles[i];
+      if (!tile.bridge) continue;
+      var d = Math.hypot(x - tile.x, z - tile.z);
+      if (d < bestDist) {
+        bestDist = d;
+        best = tile;
+      }
+    }
+    return best;
+  };
+
+  FoundationSimV6.prototype._findSafeRoadSpot = function (x, z) {
+    var best = null;
+    var bestDist = Infinity;
+    var fallback = null;
+    var fallbackDist = Infinity;
+    for (var i = 0; i < this.roadTiles.length; i++) {
+      var tile = this.roadTiles[i];
+      var d = Math.hypot(x - tile.x, z - tile.z);
+      if (!tile.bridge && !isWaterAtV4(tile.x, tile.z) && !this._pointHitsAnyBuilding(tile.x, tile.z, 0.32)) {
+        if (d < bestDist) {
+          bestDist = d;
+          best = tile;
+        }
+      } else if (!this._pointHitsAnyBuilding(tile.x, tile.z, 0.30) && d < fallbackDist) {
+        fallbackDist = d;
+        fallback = tile;
+      }
+    }
+    return best || fallback || this._nearestRoad(x, z);
+  };
+
+  FoundationSimV6.prototype._ensureRoadGraph = function () {
+    if (this._roadGraph && this._roadGraphVersion === this._roadVersion) {
+      return this._roadGraph;
+    }
+    var tiles = this.roadTiles;
+    var n = tiles.length;
+    var adj = new Array(n);
+    for (var i = 0; i < n; i++) adj[i] = [];
+
+    for (var i = 0; i < n; i++) {
+      var ti = tiles[i];
+      var lenI = ti.length || 1.9;
+      for (var j = i + 1; j < n; j++) {
+        var tj = tiles[j];
+        var thresh = Math.max(lenI, tj.length || 1.9) * 1.25 + 0.75;
+        var dx = ti.x - tj.x;
+        var dz = ti.z - tj.z;
+        if (Math.abs(dx) > thresh || Math.abs(dz) > thresh) continue;
+        var d = Math.hypot(dx, dz);
+        if (d > thresh) continue;
+        if (!ti.bridge && !tj.bridge && isWaterAtV4((ti.x + tj.x) * 0.5, (ti.z + tj.z) * 0.5)) continue;
+        if (d > 1.6 && this._segmentHitsBuilding(ti.x, ti.z, tj.x, tj.z, 0.28)) continue;
+        adj[i].push({ to: j, cost: d });
+        adj[j].push({ to: i, cost: d });
+      }
+    }
+
+    // Ensure isolated tiles (0 neighbors) connect to their closest tile within 5.5 units
+    for (var k = 0; k < n; k++) {
+      if (adj[k].length > 0) continue;
+      var tk = tiles[k];
+      var bestClean = -1;
+      var bestCleanD = 5.5;
+      var bestAny = -1;
+      var bestAnyD = 5.5;
+      for (var m = 0; m < n; m++) {
+        if (m === k) continue;
+        var tm = tiles[m];
+        var dm = Math.hypot(tk.x - tm.x, tk.z - tm.z);
+        if (dm > 5.5) continue;
+        var crossesWater = !tk.bridge && !tm.bridge && isWaterAtV4((tk.x + tm.x) * 0.5, (tk.z + tm.z) * 0.5);
+        if (!crossesWater && dm < bestAnyD) {
+          bestAnyD = dm;
+          bestAny = m;
+        }
+        if (!crossesWater && dm < bestCleanD && !this._segmentHitsBuilding(tk.x, tk.z, tm.x, tm.z, 0.28)) {
+          bestCleanD = dm;
+          bestClean = m;
+        }
+      }
+      var chosen = bestClean >= 0 ? bestClean : bestAny;
+      var chosenD = bestClean >= 0 ? bestCleanD : bestAnyD;
+      if (chosen >= 0) {
+        adj[k].push({ to: chosen, cost: chosenD });
+        adj[chosen].push({ to: k, cost: chosenD });
+      }
+    }
+
+    this._roadGraph = { adj: adj, version: this._roadVersion };
+    this._roadGraphVersion = this._roadVersion;
+    return this._roadGraph;
+  };
+
+  FoundationSimV6.prototype._findNearestRoadIdx = function (x, z) {
+    var tiles = this.roadTiles;
+    var bestSame = -1;
+    var bestSameDist = Infinity;
+    var bestAny = -1;
+    var bestAnyDist = Infinity;
+    var side = x < riverCenterXAtZ(z) ? -1 : 1;
+    for (var i = 0; i < tiles.length; i++) {
+      var t = tiles[i];
+      var d = Math.hypot(x - t.x, z - t.z);
+      if (d < bestAnyDist) {
+        bestAnyDist = d;
+        bestAny = i;
+      }
+      var tileSide = t.x < riverCenterXAtZ(t.z) ? -1 : 1;
+      if ((t.bridge || tileSide === side) && d < bestSameDist) {
+        bestSameDist = d;
+        bestSame = i;
+      }
+    }
+    return bestSame >= 0 ? bestSame : bestAny;
+  };
+
+  FoundationSimV6.prototype._findRoadPath = function (sx, sz, gx, gz) {
+    var graph = this._ensureRoadGraph();
+    var tiles = this.roadTiles;
+    var n = tiles.length;
+    if (!graph || !n) return [];
+
+    var startIdx = this._findNearestRoadIdx(sx, sz);
+    var goalIdx = this._findNearestRoadIdx(gx, gz);
+    if (startIdx < 0 || goalIdx < 0) return [];
+
+    if (startIdx === goalIdx) {
+      var single = tiles[startIdx];
+      return [{
+        x: single.x, z: single.z, width: single.width || 1.5,
+        angle: single.angle || 0, bridge: !!single.bridge, isRoad: true
+      }];
+    }
+
+    var adj = graph.adj;
+    var goalTile = tiles[goalIdx];
+    var gScore = new Float64Array(n);
+    var cameFrom = new Int32Array(n);
+    var closed = new Uint8Array(n);
+    for (var i = 0; i < n; i++) {
+      gScore[i] = Infinity;
+      cameFrom[i] = -1;
+    }
+
+    var startH = Math.hypot(tiles[startIdx].x - goalTile.x, tiles[startIdx].z - goalTile.z);
+    gScore[startIdx] = 0;
+    var open = [{ idx: startIdx, f: startH }];
+    var bestFallbackIdx = startIdx;
+    var bestFallbackH = startH;
+    var expansions = 0;
+    var found = false;
+
+    while (open.length > 0 && expansions < 600) {
+      var node = heapPop(open);
+      var curr = node.idx;
+      if (closed[curr]) continue;
+      closed[curr] = 1;
+      expansions += 1;
+
+      if (curr === goalIdx) {
+        found = true;
+        break;
+      }
+
+      var curTile = tiles[curr];
+      var curH = Math.hypot(curTile.x - goalTile.x, curTile.z - goalTile.z);
+      if (curH < bestFallbackH) {
+        bestFallbackH = curH;
+        bestFallbackIdx = curr;
+      }
+
+      var edges = adj[curr];
+      for (var e = 0; e < edges.length; e++) {
+        var edge = edges[e];
+        var next = edge.to;
+        if (closed[next]) continue;
+        var nextTile = tiles[next];
+        if (edge.cost > 1.6 && this._segmentHitsBuilding(curTile.x, curTile.z, nextTile.x, nextTile.z, 0.28)) {
+          continue;
+        }
+        var tentativeG = gScore[curr] + edge.cost;
+        if (tentativeG < gScore[next]) {
+          cameFrom[next] = curr;
+          gScore[next] = tentativeG;
+          var h = Math.hypot(nextTile.x - goalTile.x, nextTile.z - goalTile.z);
+          heapPush(open, { idx: next, f: tentativeG + h });
+        }
+      }
+    }
+
+    var endIdx = found ? goalIdx : bestFallbackIdx;
+    var raw = [];
+    var trace = endIdx;
+    var guard = 0;
+    while (trace >= 0 && guard <= n) {
+      raw.push(tiles[trace]);
+      if (trace === startIdx) break;
+      trace = cameFrom[trace];
+      guard += 1;
+    }
+    raw.reverse();
+    if (!raw.length) return [];
+
+    // Simplify strictly collinear consecutive waypoints while keeping turns, bridges, start, and goal
+    var simplified = [raw[0]];
+    for (var k = 1; k < raw.length - 1; k++) {
+      var prev = simplified[simplified.length - 1];
+      var mid = raw[k];
+      var nxt = raw[k + 1];
+      if (mid.bridge || prev.bridge || nxt.bridge) {
+        simplified.push(mid);
+        continue;
+      }
+      var a1 = Math.atan2(mid.z - prev.z, mid.x - prev.x);
+      var a2 = Math.atan2(nxt.z - mid.z, nxt.x - mid.x);
+      var angleDiff = Math.abs(turnAngle(a2, a1));
+      var spanDist = Math.hypot(nxt.x - prev.x, nxt.z - prev.z);
+      var devSq = segmentPointDistSq(prev.x, prev.z, nxt.x, nxt.z, mid.x, mid.z);
+      var canSkip = angleDiff < 0.08 && spanDist < 4.5 && devSq < 0.0225 &&
+        !isWaterAtV4((prev.x + nxt.x) * 0.5, (prev.z + nxt.z) * 0.5) &&
+        !this._segmentHitsBuilding(prev.x, prev.z, nxt.x, nxt.z, 0.30);
+      if (!canSkip) {
+        simplified.push(mid);
+      }
+    }
+    if (raw.length > 1) {
+      simplified.push(raw[raw.length - 1]);
+    }
+
+    return simplified.map(function (tile) {
+      return {
+        x: tile.x,
+        z: tile.z,
+        width: tile.width || 1.5,
+        angle: tile.angle || 0,
+        bridge: !!tile.bridge,
+        isRoad: true
+      };
+    });
+  };
+
+  FoundationSimV6.prototype._buildingDoorPoint = function (building) {
+    var nearestRoad = this._nearestRoad(building.x, building.z);
+    var baseAngle;
+    if (nearestRoad) {
+      var rdx = nearestRoad.x - building.x;
+      var rdz = nearestRoad.z - building.z;
+      baseAngle = Math.hypot(rdx, rdz) > 1e-4 ? Math.atan2(rdx, rdz) : (Number.isFinite(building.rotY) ? building.rotY : 0);
+    } else {
+      baseAngle = Number.isFinite(building.rotY) ? building.rotY : 0;
+      if (GAME_DATA_V6.BUILDINGS[building.id] && GAME_DATA_V6.BUILDINGS[building.id].riversideOnly) {
+        baseAngle += Math.PI;
+      }
+    }
+
+    var offset = building.radius + 0.38;
+    var sim = this;
+    function isDoorBlocked(px, pz) {
+      if (isWaterAtV4(px, pz)) return true;
+      return sim._pointHitsAnyBuilding(px, pz, 0.34, building.uid);
+    }
+
+    var dx0 = building.x + Math.sin(baseAngle) * offset;
+    var dz0 = building.z + Math.cos(baseAngle) * offset;
+    if (!isDoorBlocked(dx0, dz0)) {
+      return { x: dx0, z: dz0 };
+    }
+
+    // Sample 8 angles around the building favoring road-facing angles
+    var best = null;
+    var bestScore = -Infinity;
+    for (var s = 0; s < 8; s++) {
+      var delta = (s * Math.PI) / 4;
+      var ang = baseAngle + delta;
+      var cx = building.x + Math.sin(ang) * offset;
+      var cz = building.z + Math.cos(ang) * offset;
+      if (isDoorBlocked(cx, cz)) continue;
+      var roadDist = nearestRoad ? Math.hypot(cx - nearestRoad.x, cz - nearestRoad.z) : 0;
+      var score = Math.cos(delta) * 4.0 - roadDist * 0.5;
+      if (score > bestScore) {
+        bestScore = score;
+        best = { x: cx, z: cz };
+      }
+    }
+    if (best) return best;
+
+    // Tight-block fallback: try slightly wider perimeter (16 angles) or nearest safe road tile
+    var wideOffset = building.radius + 0.54;
+    for (var w = 0; w < 16; w++) {
+      var wDelta = (w * Math.PI) / 8;
+      var wAng = baseAngle + wDelta;
+      var wx = building.x + Math.sin(wAng) * wideOffset;
+      var wz = building.z + Math.cos(wAng) * wideOffset;
+      if (isDoorBlocked(wx, wz)) continue;
+      var wRoadDist = nearestRoad ? Math.hypot(wx - nearestRoad.x, wz - nearestRoad.z) : 0;
+      var wScore = Math.cos(wDelta) * 4.0 - wRoadDist * 0.5;
+      if (wScore > bestScore) {
+        bestScore = wScore;
+        best = { x: wx, z: wz };
+      }
+    }
+    if (best) return best;
+
+    var safeRoad = this._findSafeRoadSpot(building.x, building.z);
+    if (safeRoad) return { x: safeRoad.x, z: safeRoad.z };
+    return { x: dx0, z: dz0 };
   };
 
   var VEHICLE_FLEETS = [
@@ -2554,33 +3091,53 @@
   }
 
   FoundationSimV6.prototype._syncVehicles = function (preserveRoadStyles) {
+    var styleChanged = false;
     for (var tile of this.roadTiles) {
       if (preserveRoadStyles || !tile.autoStyled) continue;
-      tile.style = ROAD_DEFAULTS[tile.kind][this.era - 1];
+      var nextStyle = ROAD_DEFAULTS[tile.kind] ? ROAD_DEFAULTS[tile.kind][this.era - 1] : tile.style;
+      if (tile.style !== nextStyle) {
+        tile.style = nextStyle;
+        styleChanged = true;
+      }
     }
+    if (styleChanged) this._roadVersion += 1;
     var plazas = this.roadTiles.filter(tile => tile.kind === 'plaza');
-    if (!plazas.length) plazas = this.roadTiles.filter(tile => !tile.bridge && tile.kind !== 'alley');
+    if (!plazas.length) plazas = this.roadTiles.filter(tile => !tile.bridge && tile.kind !== 'alley' && tile.kind !== 'spur');
     if (!plazas.length) {
       this.vehicles = [];
+      this._vehicleRoadVersion = this._roadVersion;
       return;
     }
+    var tileSet = new Set(this.roadTiles);
     this.vehicles = VEHICLE_FLEETS[this.era - 1].map((kind, i, fleet) => {
       var tile = plazas[Math.floor(i * plazas.length / fleet.length)];
       var previous = this.vehicles[i];
-      if (previous) return Object.assign(previous, { kind: kind, speed: VEHICLE_SPEEDS[kind], era: this.era });
+      if (previous && tileSet.has(previous._tile)) {
+        Object.assign(previous, { kind: kind, speed: VEHICLE_SPEEDS[kind], era: this.era });
+        if (previous._next && !tileSet.has(previous._next)) {
+          previous._next = null;
+          previous._progress = 0;
+          previous.x = previous._tile.x;
+          previous.z = previous._tile.z;
+          previous._startX = previous._tile.x;
+          previous._startZ = previous._tile.z;
+        }
+        return previous;
+      }
       return {
         id: 'vehicle_' + i, kind: kind, x: tile.x, z: tile.z, rotY: tile.angle,
         speed: VEHICLE_SPEEDS[kind], curSpeed: 0, wheelPhase: 0, colorIdx: i, era: this.era,
         _tile: tile, _next: null, _progress: 0
       };
     }, this);
+    this._vehicleRoadVersion = this._roadVersion;
   };
 
   FoundationSimV6.prototype._chooseVehicleTurn = function (tile, heading, previous) {
     var best = null;
     var bestScore = -Infinity;
     for (var next of this.roadTiles) {
-      if (next.kind === 'alley' || next.bridge) continue;
+      if (next.kind === 'alley' || next.kind === 'spur' || next.bridge) continue;
       var dx = next.x - tile.x;
       var dz = next.z - tile.z;
       var d = Math.hypot(dx, dz);
@@ -2597,7 +3154,11 @@
   };
 
   FoundationSimV6.prototype._stepVehicles = function (dt) {
+    if (this._vehicleRoadVersion !== this._roadVersion) {
+      this._syncVehicles(true);
+    }
     for (var v of this.vehicles) {
+      if (!v._tile) continue;
       if (!v._next) {
         v._next = this._chooseVehicleTurn(v._tile, v.rotY);
         if (!v._next) continue;
@@ -2656,6 +3217,7 @@
         radius: def.radius, level: 1, buildProgress: 1, builtEra: 1
       });
     }
+    this._buildingVersion += 1;
 
     // Starter productivity data
     // Fresh villages start with NO user-facing tasks/habits; the player adds their own.
@@ -2726,16 +3288,39 @@
   FoundationSimV6.prototype._spawnVillager = function (role, indexHint) {
     var idx = typeof indexHint === 'number' ? indexHint : this.villagers.length;
     var angle = (idx * 1.15) % (Math.PI * 2);
-    var dist = 1.4 + (idx % 3) * 1.1;
-    var sx = Math.cos(angle) * dist;
-    var sz = Math.sin(angle) * dist;
-    if (isWaterAtV4(sx, sz)) {
-      sx = 0;
-      sz = 0;
+    var sx = 0;
+    var sz = 0;
+
+    // Spawn strictly on a clean road tile or valid building doorstep (never inside any building or water)
+    var safeRoads = [];
+    for (var i = 0; i < this.roadTiles.length; i++) {
+      var rt = this.roadTiles[i];
+      if (!rt.bridge && !isWaterAtV4(rt.x, rt.z) && !this._pointHitsAnyBuilding(rt.x, rt.z, 0.34)) {
+        safeRoads.push(rt);
+      }
+    }
+    if (safeRoads.length > 0) {
+      var chosenRoad = safeRoads[(idx * 7) % safeRoads.length];
+      sx = chosenRoad.x;
+      sz = chosenRoad.z;
+      angle = Number.isFinite(chosenRoad.angle) ? chosenRoad.angle : angle;
+    } else if (this.buildings.length > 0) {
+      var door = this._buildingDoorPoint(this.buildings[idx % this.buildings.length]);
+      sx = door.x;
+      sz = door.z;
+    } else {
+      var dist = 1.4 + (idx % 3) * 1.1;
+      sx = Math.cos(angle) * dist;
+      sz = Math.sin(angle) * dist;
+      if (isWaterAtV4(sx, sz)) { sx = 0; sz = 0; }
     }
 
+    var id = this._nextUid('v');
+    var seed = hashString(id);
+    var laneOffset = (((seed % 100) / 99) - 0.5) * 0.44;
+
     var villager = {
-      id: this._nextUid('v'),
+      id: id,
       name: VILLAGER_NAMES[idx % VILLAGER_NAMES.length],
       role: role || VILLAGER_ROLES[idx % VILLAGER_ROLES.length],
       x: sx,
@@ -2745,7 +3330,7 @@
       speed: 1.45 + (idx % 4) * 0.14,
       walkPhase: idx * 0.9,
       carrying: null,
-      appearanceSeed: 0,
+      appearanceSeed: seed,
       homeUid: null,
       homeLevel: 1,
       // internal navigation state
@@ -2753,13 +3338,15 @@
       _tx: sx,
       _tz: sz,
       _targetUid: null,
+      _waypoints: [],
+      _laneOffset: laneOffset,
+      _stuckTimer: 0,
       _curveSign: idx % 2 === 0 ? 1 : -1,
       _curveAmp: 0.22 + (idx % 3) * 0.08,
       _pauseTimer: 0.2 + (idx % 3) * 0.35,
       _stampTimer: (idx % 4) * 0.09
     };
 
-    villager.appearanceSeed = hashString(villager.id);
     this._assignHome(villager);
     this._assignNextTarget(villager);
     this.villagers.push(villager);
@@ -2829,49 +3416,128 @@
     return null;
   };
 
+  FoundationSimV6.prototype._pushRoadWaypoints = function (v, roadPts) {
+    if (typeof v._laneOffset !== 'number') {
+      var seed = v.appearanceSeed || hashString(v.id || 'v');
+      v._laneOffset = (((seed % 100) / 99) - 0.5) * 0.44;
+    }
+    for (var i = 0; i < roadPts.length; i++) {
+      var pt = roadPts[i];
+      var fwdX, fwdZ;
+      if (i < roadPts.length - 1) {
+        fwdX = roadPts[i + 1].x - pt.x;
+        fwdZ = roadPts[i + 1].z - pt.z;
+      } else if (i > 0) {
+        fwdX = pt.x - roadPts[i - 1].x;
+        fwdZ = pt.z - roadPts[i - 1].z;
+      } else {
+        fwdX = Math.sin(pt.angle || 0);
+        fwdZ = Math.cos(pt.angle || 0);
+      }
+      var len = Math.hypot(fwdX, fwdZ);
+      var perpX = len > 1e-4 ? -fwdZ / len : 1;
+      var perpZ = len > 1e-4 ? fwdX / len : 0;
+      var maxLane = (pt.width || 1.5) * 0.24;
+      var lane = clamp(v._laneOffset, -maxLane, maxLane);
+      var wx = pt.x + perpX * lane;
+      var wz = pt.z + perpZ * lane;
+      if ((!pt.bridge && isWaterAtV4(wx, wz)) || this._pointHitsAnyBuilding(wx, wz, 0.34)) {
+        wx = pt.x - perpX * lane;
+        wz = pt.z - perpZ * lane;
+        if ((!pt.bridge && isWaterAtV4(wx, wz)) || this._pointHitsAnyBuilding(wx, wz, 0.34)) {
+          wx = pt.x;
+          wz = pt.z;
+        }
+      }
+      v._waypoints.push({ x: wx, z: wz, width: pt.width || 1.5, bridge: !!pt.bridge, isRoad: true });
+    }
+  };
+
   FoundationSimV6.prototype._setVillagerTargetBuilding = function (v, building) {
     v._waypoints = [];
+    v._stuckTimer = 0;
+    if (typeof v._laneOffset !== 'number') {
+      var seed = v.appearanceSeed || hashString(v.id || 'v');
+      v._laneOffset = (((seed % 100) / 99) - 0.5) * 0.44;
+    }
     if (!building) {
-      var ang = Math.random() * Math.PI * 2;
-      var rad = Math.min(this.territoryRadius - 2.2, 2.5 + Math.random() * 5.5);
-      var tx = Math.cos(ang) * rad;
-      var tz = Math.sin(ang) * rad;
-      if (isWaterAtV4(tx, tz)) {
-        tx = 0;
-        tz = 0;
+      var strollTiles = this.roadTiles.filter(function (t) { return !t.bridge && !isWaterAtV4(t.x, t.z); });
+      if (strollTiles.length > 0) {
+        var destTile = strollTiles[Math.floor(Math.random() * strollTiles.length)];
+        var strollPts = this._findRoadPath(v.x, v.z, destTile.x, destTile.z);
+        this._pushRoadWaypoints(v, strollPts);
+        v._tx = destTile.x;
+        v._tz = destTile.z;
+      } else {
+        v._tx = 0;
+        v._tz = 0;
       }
-      v._tx = tx;
-      v._tz = tz;
       v._targetUid = null;
-      v._curveSign = Math.random() < 0.5 ? 1 : -1;
       return;
     }
 
-    // Aim just outside the building's entrance edge
-    var approachAngle = building.rotY + (Math.random() - 0.5) * 0.8;
-    if (GAME_DATA_V6.BUILDINGS[building.id]?.riversideOnly) approachAngle += Math.PI;
-    var offset = building.radius + 0.35;
-    var gx = building.x + Math.sin(approachAngle) * offset;
-    var gz = building.z + Math.cos(approachAngle) * offset;
-    if (isWaterAtV4(gx, gz)) {
-      gx = building.x;
-      gz = building.z;
-    }
-    v._tx = gx;
-    v._tz = gz;
+    var door = this._buildingDoorPoint(building);
+    var roadPts = this._findRoadPath(v.x, v.z, door.x, door.z);
+    this._pushRoadWaypoints(v, roadPts);
+    v._tx = door.x;
+    v._tz = door.z;
     v._targetUid = building.uid;
-    if (Math.hypot(gx - v.x, gz - v.z) > 4) {
-      var fromSide = v.x < riverCenterXAtZ(v.z) ? -1 : 1;
-      var toSide = gx < riverCenterXAtZ(gz) ? -1 : 1;
-      if (fromSide !== toSide) {
-        var bridgeX = riverCenterXAtZ(0);
-        v._waypoints.push({ x: bridgeX + fromSide * 4, z: 0 }, { x: bridgeX + toSide * 4, z: 0 });
+  };
+
+  FoundationSimV6.prototype._rerouteVillagers = function (removedBuildingUid) {
+    this._refreshVillagerHomes();
+    for (var i = 0; i < this.villagers.length; i++) {
+      var v = this.villagers[i];
+      if (this._pointHitsAnyBuilding(v.x, v.z, 0.30)) {
+        var safe = this._findSafeRoadSpot(v.x, v.z);
+        if (safe) {
+          v.x = safe.x;
+          v.z = safe.z;
+          v.y = terrainHeightV4(v.x, v.z);
+        }
+      }
+      v._stuckTimer = 0;
+      if (removedBuildingUid && v._targetUid === removedBuildingUid) {
+        v._waypoints = [];
+        v._targetUid = null;
+        if (v._phase === 'building') {
+          v._phase = 'toWork';
+          v.carrying = null;
+        }
+        this._assignNextTarget(v);
+      } else if (v._targetUid) {
+        var targetBuilding = this.buildings.find(function (b) { return b.uid === v._targetUid; });
+        if (targetBuilding) {
+          this._setVillagerTargetBuilding(v, targetBuilding);
+        } else {
+          v._targetUid = null;
+          this._assignNextTarget(v);
+        }
       } else {
-        var nearGoal = this._nearestRoad(gx, gz, 3.5);
-        if (nearGoal) v._waypoints.push(nearGoal);
+        this._assignNextTarget(v);
       }
     }
-    v._curveSign = Math.random() < 0.5 ? 1 : -1;
+  };
+
+  FoundationSimV6.prototype._ensureVillagersClearOf = function (building) {
+    if (!building) return;
+    var minClear = building.radius + 0.34;
+    for (var i = 0; i < this.villagers.length; i++) {
+      var v = this.villagers[i];
+      if (Math.hypot(v.x - building.x, v.z - building.z) < minClear) {
+        var safe = this._findSafeRoadSpot(v.x, v.z);
+        if (safe) {
+          v.x = safe.x;
+          v.z = safe.z;
+          v.y = terrainHeightV4(v.x, v.z);
+          if (v._targetUid) {
+            var tb = this.buildings.find(function (b) { return b.uid === v._targetUid; });
+            if (tb) this._setVillagerTargetBuilding(v, tb);
+            else this._assignNextTarget(v);
+          }
+        }
+      }
+    }
   };
 
   FoundationSimV6.prototype._assignNextTarget = function (v) {
@@ -2973,6 +3639,7 @@
       v._pauseTimer = v.role === 'merchant' || v.role === 'builder' ? 1.0 : 0.9;
     }
 
+    this._resDirty = true;
     this._assignNextTarget(v);
   };
 
@@ -3341,8 +4008,11 @@
         }
         b.buildProgress = Math.min(1, b.buildProgress + speed * safeDt);
         if (this._persist) this._saveDirty = true;
+        this._resDirty = true;
         if (b.buildProgress >= 1) {
           b.buildProgress = 1;
+          this._buildingVersion += 1;
+          this._structDirty = true;
           var def = b.isLandmark ? GAME_DATA_V6.LANDMARKS[b.id] : GAME_DATA_V6.BUILDINGS[b.id];
           var bName = b.isLandmark ? def.name : def.eraNames[this.era];
           if (!b._quietConstruction) {
@@ -3356,40 +4026,49 @@
       }
     }
 
-    // 2. Smooth organic villager movement + desire path stamping
+    // 2. Strict road-network villager movement + zero-clipping building collision guard
+    var worldLimit = GAME_DATA_V6.WORLD_HALF_SIZE - 1;
+    var allBuildings = this.buildings;
     for (var vIdx = 0; vIdx < this.villagers.length; vIdx++) {
       var v = this.villagers[vIdx];
 
       if (v._pauseTimer > 0) {
         v._pauseTimer -= safeDt;
         v._speedBlend = 0;
+        v._stuckTimer = 0;
         continue;
       }
 
+      if (!Array.isArray(v._waypoints)) v._waypoints = [];
       var waypoint = v._waypoints[0];
-      var dx = (waypoint ? waypoint.x : v._tx) - v.x;
-      var dz = (waypoint ? waypoint.z : v._tz) - v.z;
+      var goalX = waypoint ? waypoint.x : v._tx;
+      var goalZ = waypoint ? waypoint.z : v._tz;
+      var dx = goalX - v.x;
+      var dz = goalZ - v.z;
       var dist = Math.hypot(dx, dz);
 
-      if (dist < 0.35) {
+      var arriveDist = waypoint ? 0.42 : 0.35;
+      if (dist < arriveDist) {
         if (waypoint) {
           v._waypoints.shift();
+          v._stuckTimer = 0;
           continue;
         }
         this._completeVillagerArrival(v);
         v._speedBlend = 0;
-        stateDirty = true;
+        v._stuckTimer = 0;
+        this._resDirty = true;
         continue;
       }
 
-      // Smooth acceleration on departure and gentle deceleration approaching destination
-      var targetBlend = dist < 1.2 ? clamp(0.35 + (dist / 1.2) * 0.65, 0.35, 1) : 1;
+      // Smooth acceleration on departure and gentle deceleration approaching final doorstep
+      var targetBlend = (!waypoint && dist < 1.2) ? clamp(0.35 + (dist / 1.2) * 0.65, 0.35, 1) : 1;
       v._speedBlend = (v._speedBlend || 0) + (targetBlend - (v._speedBlend || 0)) * (1 - Math.exp(-6.0 * safeDt));
 
-      // Gentle curved steering perpendicular to target vector
+      // Strict road following & clean straight doorstep entry: curveWeight = 0
       var dirX = dx / dist;
       var dirZ = dz / dist;
-      var curveWeight = waypoint ? 0 : clamp(dist / 5.0, 0, 1) * v._curveAmp * v._curveSign;
+      var curveWeight = 0;
       var steerX = dirX - dirZ * curveWeight;
       var steerZ = dirZ + dirX * curveWeight;
       var steerLen = Math.hypot(steerX, steerZ) || 1;
@@ -3397,18 +4076,85 @@
       steerZ /= steerLen;
 
       var moveDist = v.speed * v._speedBlend * (this.focusActive ? 1.25 : 1.0) * safeDt;
-      var nextX = v.x + steerX * moveDist;
-      var nextZ = v.z + steerZ * moveDist;
+      if (moveDist > dist) moveDist = dist;
+      var nextX = clamp(v.x + steerX * moveDist, -worldLimit, worldLimit);
+      var nextZ = clamp(v.z + steerZ * moveDist, -worldLimit, worldLimit);
 
-      // Avoid stepping into water unless crossing near the arch bridge (|z| < 1.2)
-      if (isWaterAtV4(nextX, nextZ) && Math.abs(nextZ) > 1.15) {
-        // Steer along bank toward the bridge or stay on current side
+      // Avoid stepping into water unless on/near a bridge tile or central arch bridge
+      var onBridge = !!(waypoint && waypoint.bridge) || !!this._nearestBridgeTile(nextX, nextZ, 1.8);
+      if (!onBridge && isWaterAtV4(nextX, nextZ) && Math.abs(nextZ) > 1.15) {
         var riverX = riverCenterXAtZ(nextZ);
         nextX = v.x < riverX ? riverX - HARBOR_BANK_OFFSET : riverX + HARBOR_BANK_OFFSET;
       }
 
-      nextX = clamp(nextX, -GAME_DATA_V6.WORLD_HALF_SIZE + 1, GAME_DATA_V6.WORLD_HALF_SIZE - 1);
-      nextZ = clamp(nextZ, -GAME_DATA_V6.WORLD_HALF_SIZE + 1, GAME_DATA_V6.WORLD_HALF_SIZE - 1);
+      // Hard Zero-Clipping Building Collision Guard (radial push + tangential slide, up to 3 passes)
+      for (var pass = 0; pass < 3; pass++) {
+        var collided = false;
+        for (var bi = 0; bi < allBuildings.length; bi++) {
+          var bld = allBuildings[bi];
+          var minClear = bld.radius + 0.30;
+          var bx = nextX - bld.x;
+          var bz = nextZ - bld.z;
+          var bDist = Math.hypot(bx, bz);
+          if (bDist < minClear) {
+            collided = true;
+            var nx, nz;
+            if (bDist > 1e-5) {
+              nx = bx / bDist;
+              nz = bz / bDist;
+            } else {
+              var gbx = goalX - bld.x;
+              var gbz = goalZ - bld.z;
+              var gbl = Math.hypot(gbx, gbz) || 1;
+              nx = gbx / gbl;
+              nz = gbz / gbl;
+            }
+            nextX = bld.x + nx * (minClear + 0.005);
+            nextZ = bld.z + nz * (minClear + 0.005);
+            if (pass === 0) {
+              var tx1 = -nz;
+              var tz1 = nx;
+              var dot = tx1 * dirX + tz1 * dirZ;
+              var slideSign = dot >= 0 ? 1 : -1;
+              var slideStep = moveDist * 0.65;
+              var candX = nextX + tx1 * slideSign * slideStep;
+              var candZ = nextZ + tz1 * slideSign * slideStep;
+              var cbx = candX - bld.x;
+              var cbz = candZ - bld.z;
+              var cbDist = Math.hypot(cbx, cbz) || 1;
+              nextX = bld.x + (cbx / cbDist) * (minClear + 0.005);
+              nextZ = bld.z + (cbz / cbDist) * (minClear + 0.005);
+            }
+          }
+        }
+        if (!collided) break;
+      }
+
+      // Final multi-building squeeze safety net: never end a frame inside any building clearance
+      if (this._pointHitsAnyBuilding(nextX, nextZ, 0.28)) {
+        if (!this._pointHitsAnyBuilding(v.x, v.z, 0.28)) {
+          nextX = v.x;
+          nextZ = v.z;
+        } else {
+          var safeRoad = this._findSafeRoadSpot(v.x, v.z);
+          if (safeRoad) {
+            nextX = safeRoad.x;
+            nextZ = safeRoad.z;
+          }
+        }
+      }
+
+      nextX = clamp(nextX, -worldLimit, worldLimit);
+      nextZ = clamp(nextZ, -worldLimit, worldLimit);
+
+      // Anti-stuck safeguard
+      var newDist = Math.hypot(goalX - nextX, goalZ - nextZ);
+      var progress = dist - newDist;
+      if (progress < 0.04 * safeDt) {
+        v._stuckTimer = (v._stuckTimer || 0) + safeDt;
+      } else {
+        v._stuckTimer = Math.max(0, (v._stuckTimer || 0) - safeDt * 0.5);
+      }
 
       var actualDx = nextX - v.x;
       var actualDz = nextZ - v.z;
@@ -3419,10 +4165,21 @@
         v.rotY = Math.atan2(actualDx, actualDz);
       }
       v.walkPhase += safeDt * 9.5;
+
+      if (v._stuckTimer > 2.4) {
+        var snapTile = this._findSafeRoadSpot(v.x, v.z);
+        if (snapTile) {
+          v.x = snapTile.x;
+          v.z = snapTile.z;
+          v.y = terrainHeightV4(v.x, v.z);
+        }
+        v._stuckTimer = 0;
+        this._assignNextTarget(v);
+      }
     }
 
     this._stepVehicles(safeDt);
-    if (this._stepTradingShips(safeDt)) stateDirty = true;
+    if (this._stepTradingShips(safeDt)) this._resDirty = true;
 
     // 3. Passive village income drip
     this._passiveIncomeTimer += safeDt;
@@ -3432,14 +4189,14 @@
       for (var key in rates) {
         if (rates[key] > 0) this.resources[key] = Number((this.resources[key] + rates[key] * PASSIVE_PACE / 6).toFixed(3));
       }
-      stateDirty = true;
+      this._resDirty = true;
     }
 
     // 3b. Silent organic production chains (raw -> processed goods, no popups)
     this._chainTimer = (this._chainTimer || 0) + safeDt;
     if (this._chainTimer >= CHAIN_INTERVAL) {
       this._chainTimer = this._chainTimer % CHAIN_INTERVAL;
-      if (this._stepProductionChains()) stateDirty = true;
+      if (this._stepProductionChains()) this._resDirty = true;
     }
 
     // 4a. Autopilot: territory growth, merchant balancing, era-ready notice (all off when autoBuild is OFF)
@@ -3447,17 +4204,20 @@
       this._autoExpandTimer += safeDt;
       if (this._autoExpandTimer >= 2) {
         this._autoExpandTimer = 0;
-        if (this._autoExpandTerritory()) stateDirty = true;
+        if (this._autoExpandTerritory()) {
+          this._structDirty = true;
+          stateDirty = true;
+        }
         this._notifyEraReady();
       }
       this._merchantTimer += safeDt;
       if (this._merchantTimer >= 25) {
         this._merchantTimer = 0;
-        if (this._autoMerchantBalance()) stateDirty = true;
+        if (this._autoMerchantBalance()) this._resDirty = true;
       }
     }
 
-    // 4b. Autonomous organic building placement / upgrades when autoBuild is ON
+    // 4b. Autonomous organic building placement / upgrades / redevelopment when autoBuild is ON
     // (paused while a territory expansion is reserved so resources can accumulate)
     // A queued grand monument gets its own check: it waits until resources reach lm.cost.
     if (this.autoBuildQueue.length) {
@@ -3467,8 +4227,12 @@
         var queuedDef = GAME_DATA_V6.LANDMARKS[this.autoBuildQueue[0].id];
         if (queuedDef && this._canAfford(queuedDef.cost) && !this._findConstructingBuilding()) {
           var queuedResult = this.triggerAutoBuildOnce(true);
-          if (queuedResult && queuedResult.ok) stateDirty = true;
-          else this._landmarkQueueTimer = -4;
+          if (queuedResult && queuedResult.ok) {
+            this._structDirty = true;
+            stateDirty = true;
+          } else {
+            this._landmarkQueueTimer = -4;
+          }
         }
       }
     }
@@ -3476,16 +4240,26 @@
       this._autoBuildTimer += safeDt * (this.focusActive ? 1.5 : 1.0) * (1 + 0.25 * builderLv);
       if (this._autoBuildTimer >= AUTO_BUILD_INTERVAL && !this._findConstructingBuilding()) {
         this._autoBuildTimer = 0;
-        this.triggerAutoBuildOnce(true);
+        var autoBuildResult = this.triggerAutoBuildOnce(true);
+        if (autoBuildResult && autoBuildResult.ok) {
+          this._structDirty = true;
+          stateDirty = true;
+        }
       }
     }
 
     // Throttle state change callbacks during continuous stepping
     this._notifyThrottle += safeDt;
-    if (this._persist && stateDirty) this._saveDirty = true;
-    var saveDue = this._saveDirty && Date.now() - this._lastSaveAttemptAt >= PASSIVE_SAVE_INTERVAL;
-    if ((stateDirty || saveDue) && this._notifyThrottle >= 0.25) {
+    if (this._persist && (stateDirty || this._structDirty || this._resDirty)) this._saveDirty = true;
+    var saveDue = this._saveDirty && !this._idleSavePending && Date.now() - this._lastSaveAttemptAt >= PASSIVE_SAVE_INTERVAL;
+    if ((stateDirty || this._structDirty) && this._notifyThrottle >= 0.25) {
       this._notifyThrottle = 0;
+      this._structDirty = false;
+      this._resDirty = false;
+      this._notify('background');
+    } else if ((this._resDirty || saveDue) && this._notifyThrottle >= 1.5) {
+      this._notifyThrottle = 0;
+      this._resDirty = false;
       this._notify('background');
     }
   };
@@ -3505,6 +4279,7 @@
     GAME_DATA_V6.RESOURCES.forEach(function (r) { grossProduced[r.id] = 0; });
     var builtList = [];
     var upgradedList = [];
+    var redevelopedList = [];
     var territoryExpanded = null;
     var builtCount = 0;
     var upgradedCount = 0;
@@ -3521,7 +4296,10 @@
             finishedAny = true;
           }
         }
-        if (finishedAny) this._syncVillagerPopulation();
+        if (finishedAny) {
+          this._buildingVersion += 1;
+          this._syncVillagerPopulation();
+        }
       }
 
       // Step B: Chunked offline economy & autonomous growth loop
@@ -3587,6 +4365,7 @@
               var lmRes = this.triggerAutoBuildOnce(true);
               if (lmRes && lmRes.ok && lmRes.building) {
                 lmRes.building.buildProgress = 1;
+                this._buildingVersion += 1;
                 this._syncVillagerPopulation();
                 builtList.push({
                   id: lmRes.building.id,
@@ -3598,7 +4377,7 @@
             }
           }
 
-          // Regular offline build/upgrade
+          // Regular offline build/upgrade/redevelop
           if (!this.territoryExpandQueued && !this.autoBuildQueue.length) {
             offlineBuildAcc += effDt * (1 + 0.25 * ((this.upgrades && this.upgrades.royal_builders) || 0));
             while (offlineBuildAcc >= cfg.BUILD_INTERVAL_SEC &&
@@ -3613,6 +4392,9 @@
                 res = upgList.length > 0 ? this.upgradeBuilding(upgList[0].uid, true) : { ok: false };
               } else {
                 res = this._autoConstructOnce(true, true);
+                if (!res.ok && res.reason === '여유 공간이 부족합니다.') {
+                  res = this._autoRedevelopOnce(true);
+                }
               }
               if (!res || !res.ok) break;
               if (res.expanded) {
@@ -3625,8 +4407,19 @@
                 }
                 continue;
               }
-              if (res.upgraded && res.building) {
+              if (res.redeveloped && res.building) {
                 res.building.buildProgress = 1;
+                this._buildingVersion += 1;
+                this._syncVillagerPopulation();
+                builtCount += 1;
+                redevelopedList.push({
+                  oldName: res.oldName,
+                  newName: res.newName,
+                  emoji: res.emoji
+                });
+              } else if (res.upgraded && res.building) {
+                res.building.buildProgress = 1;
+                this._buildingVersion += 1;
                 this._syncVillagerPopulation();
                 upgradedCount += 1;
                 var uDef = GAME_DATA_V6.BUILDINGS[res.building.id];
@@ -3638,6 +4431,7 @@
                 });
               } else if (res.building) {
                 res.building.buildProgress = 1;
+                this._buildingVersion += 1;
                 this._syncVillagerPopulation();
                 builtCount += 1;
                 var bDef = res.building.isLandmark
@@ -3688,6 +4482,7 @@
       produced: produced,
       built: builtList,
       upgraded: upgradedList,
+      redeveloped: redevelopedList,
       territoryExpanded: territoryExpanded,
       populationDelta: populationDelta,
       levelDelta: levelDelta,
@@ -3695,7 +4490,7 @@
     };
 
     var hasProgress = Object.keys(produced).length > 0 || builtList.length > 0 ||
-      upgradedList.length > 0 || !!territoryExpanded;
+      upgradedList.length > 0 || redevelopedList.length > 0 || !!territoryExpanded;
     if (cappedSec >= cfg.MIN_REPORT_SECONDS && hasProgress) {
       this._pendingOfflineReport = report;
       var hours = Math.floor(cappedSec / 3600);
@@ -3947,6 +4742,8 @@
     var advancing = target > this.era;
     var giftFrom = Math.min(this.era + 1, target);
     this.era = target;
+    this._buildingVersion += 1;
+    this._structDirty = true;
     this._grantStarterResources(giftFrom);
     this._syncTradingShips();
     this._syncVehicles();
@@ -3985,6 +4782,8 @@
     }
 
     this.era += 1;
+    this._buildingVersion += 1;
+    this._structDirty = true;
     this._eraReadyNotifiedFor = 0;
     this._grantStarterResources(this.era);
     this._syncTradingShips();
@@ -4031,6 +4830,7 @@
     this.territoryRadius = nextTier.radius;
     this.territoryName = nextTier.name;
     this._expandRoadNetworkForStage();
+    this._structDirty = true;
 
     this._grantXp(45);
     this._emit({ type: 'burst', x: 0, z: 0, color: '#34d399' });
@@ -4097,6 +4897,270 @@
     return this.autoBuild;
   };
 
+  FoundationSimV6.prototype.demolishBuilding = function (uid, options) {
+    options = options || {};
+    var idx = -1;
+    for (var i = 0; i < this.buildings.length; i++) {
+      if (this.buildings[i].uid === uid) {
+        idx = i;
+        break;
+      }
+    }
+    if (idx < 0) {
+      return { ok: false, reason: '건물을 찾을 수 없습니다.' };
+    }
+    var b = this.buildings[idx];
+    if (b.isLandmark && !options.allowLandmark) {
+      var lmReason = '기념물 랜드마크는 영지의 상징이라 보호됩니다.';
+      if (!options.quiet) this._emit({ type: 'toast', text: lmReason, tone: 'warn' });
+      return { ok: false, reason: lmReason };
+    }
+    if (this.buildings.length <= 3) {
+      var minReason = '영지 유지를 위해 최소 3채의 건물은 남겨두어야 합니다.';
+      if (!options.quiet) this._emit({ type: 'toast', text: minReason, tone: 'warn' });
+      return { ok: false, reason: minReason };
+    }
+
+    var def = b.isLandmark ? GAME_DATA_V6.LANDMARKS[b.id] : GAME_DATA_V6.BUILDINGS[b.id];
+    var refund = {};
+    if (def && def.cost) {
+      Object.keys(def.cost).forEach(function (k) {
+        var amt = Math.floor((def.cost[k] || 0) * 0.5);
+        if (amt > 0) {
+          refund[k] = amt;
+          this.resources[k] = (this.resources[k] || 0) + amt;
+        }
+      }, this);
+    }
+
+    this.buildings.splice(idx, 1);
+    this._buildingVersion += 1;
+    this._structDirty = true;
+
+    var prunedCount = this._pruneOrphanRoads(b.x, b.z);
+    this._syncVillagerPopulation();
+    this._rerouteVillagers(uid);
+    this._syncTradingShips();
+    this._syncVehicles(true);
+
+    if (!options.skipBurst) {
+      this._emit({ type: 'burst', x: b.x, z: b.z, color: '#d6c7a1' });
+    }
+    if (!options.quiet) {
+      var bName = def ? (b.isLandmark ? def.name : def.eraNames[this.era]) : b.id;
+      var refundParts = Object.keys(refund).map(function (k) {
+        var info = resourceInfo(k);
+        return (info ? info.icon : k) + '+' + refund[k];
+      });
+      var refundText = refundParts.length ? ' (' + refundParts.slice(0, 4).join(' ') + ' 회수)' : '';
+      this._emit({ type: 'float', x: b.x, z: b.z, text: '🏚️ ' + bName + ' 철거' + (refund.gold ? ' (+' + refund.gold + 'G)' : ''), color: '#d97706' });
+      this._emit({ type: 'log', icon: '🏚️', text: bName + '을(를) 철거하고 자재 50%를 회수했습니다.' + refundText });
+      this._emit({ type: 'toast', text: '🏚️ ' + bName + ' 철거 완료!' + refundText, tone: 'info' });
+    }
+
+    if (!options.skipNotify) {
+      this._notify();
+    }
+    return { ok: true, demolished: b, refund: refund, prunedRoads: prunedCount };
+  };
+
+  FoundationSimV6.prototype._canFitAtPlot = function (x, z, radius, candId, excludeUid) {
+    if (Math.hypot(x, z) + radius * 0.45 > this.territoryRadius) return false;
+    if (Math.abs(x - riverCenterXAtZ(z)) < RIVER_HALF_WIDTH + radius * 1.08) return false;
+
+    var row = URBAN_ROW_TYPES.has(candId);
+    for (var i = 0; i < this.buildings.length; i++) {
+      var b = this.buildings[i];
+      if (b.uid === excludeUid) continue;
+      var clearance = PASTORAL_TYPES.has(candId) || PASTORAL_TYPES.has(b.id) ? 0.55 : 0.24;
+      var sum = b.radius + radius;
+      var minDist = row && URBAN_ROW_TYPES.has(b.id) ? sum * 0.78 : sum + clearance;
+      if (Math.hypot(x - b.x, z - b.z) < minDist) return false;
+    }
+
+    var reqFront = frontageRadius(candId, radius);
+    for (var j = 0; j < this.roadTiles.length; j++) {
+      if (roadDistance(x, z, this.roadTiles[j]) < reqFront) return false;
+    }
+    return true;
+  };
+
+  FoundationSimV6.prototype._autoRedevelopOnce = function (quiet) {
+    if (this.buildings.length <= 3) {
+      return { ok: false, reason: '재개발할 건물이 부족합니다.' };
+    }
+
+    var counts = {};
+    for (var i = 0; i < this.buildings.length; i++) {
+      var b0 = this.buildings[i];
+      if (!b0.isLandmark) counts[b0.id] = (counts[b0.id] || 0) + 1;
+    }
+
+    var ESSENTIAL = { market: true, well: true, cottage: true, farm: true, lumber: true };
+    var victims = [];
+    for (var vi = 0; vi < this.buildings.length; vi++) {
+      var b = this.buildings[vi];
+      if (b.isLandmark || b.buildProgress < 1) continue;
+      var vDef = GAME_DATA_V6.BUILDINGS[b.id];
+      if (!vDef || vDef.riversideOnly) continue;
+      if (ESSENTIAL[b.id] && (counts[b.id] || 0) <= 1) continue;
+
+      var outdated = (b.builtEra || 1) < this.era;
+      var redundant = (counts[b.id] || 0) >= 2;
+      if (!outdated && !redundant) continue;
+
+      var score = 0;
+      if (outdated) score += 50 + (this.era - (b.builtEra || 1)) * 15;
+      if ((b.level || 1) === 1) score += 20;
+      else if (b.level === 2) score -= 8;
+      else score -= 24;
+      if (redundant) score += 22 + Math.min((counts[b.id] || 0) - 2, 4) * 6;
+      if (Math.hypot(b.x, b.z) <= URBAN_CORE_RADIUS) score += 12;
+      score += Math.random() * 5;
+      victims.push({ b: b, def: vDef, score: score });
+    }
+
+    if (!victims.length) {
+      return { ok: false, reason: '재개발 대상 건물이 없습니다.' };
+    }
+    victims.sort(function (a, b) { return b.score - a.score; });
+
+    var era = this.era;
+    var rawCandidates = this._autoBuildingCandidates();
+    var rankedCandidates = rawCandidates.map(function (id, rank) {
+      var def = GAME_DATA_V6.BUILDINGS[id];
+      if (!def || def.riversideOnly || (def.unlockEra || 1) > era) return null;
+      var cnt = counts[id] || 0;
+      var tier = (def.unlockEra === era && cnt === 0) ? 0
+        : (cnt === 0 ? 1 : (def.unlockEra === era ? 2 : 3));
+      return { id: id, def: def, tier: tier, rank: rank };
+    }).filter(Boolean).sort(function (a, b) {
+      return a.tier - b.tier || a.rank - b.rank;
+    });
+
+    var chosenVictim = null;
+    var chosenVictimDef = null;
+    var chosenNewDef = null;
+
+    // Search replacement tiers in priority order (0: unbuilt current-era, 1: unbuilt, 2: current-era, 3: other)
+    // so outdated plots reliably renew into new current-era buildings whenever any valid plot fits.
+    for (var tier = 0; tier <= 3 && !chosenNewDef; tier++) {
+      var tierCands = rankedCandidates.filter(function (c) { return c.tier === tier; });
+      if (!tierCands.length) continue;
+
+      for (var vIdx = 0; vIdx < victims.length && !chosenNewDef; vIdx++) {
+        var candVictim = victims[vIdx].b;
+        var candVictimDef = victims[vIdx].def;
+        var salvage = {};
+        if (candVictimDef && candVictimDef.cost) {
+          Object.keys(candVictimDef.cost).forEach(function (k) {
+            var amt = Math.floor((candVictimDef.cost[k] || 0) * 0.5);
+            if (amt > 0) salvage[k] = amt;
+          });
+        }
+
+        for (var cIdx = 0; cIdx < tierCands.length; cIdx++) {
+          var rep = tierCands[cIdx];
+          if (rep.id === candVictim.id) continue;
+          // Check affordability including the 50% salvage from demolishing candVictim
+          var cost = rep.def.cost || {};
+          var affordable = true;
+          var keys = Object.keys(cost);
+          for (var ki = 0; ki < keys.length; ki++) {
+            var rk = keys[ki];
+            if ((this.resources[rk] || 0) + (salvage[rk] || 0) < cost[rk]) {
+              affordable = false;
+              break;
+            }
+          }
+          if (!affordable) continue;
+          if (!this._canFitAtPlot(candVictim.x, candVictim.z, rep.def.radius, rep.id, candVictim.uid)) continue;
+
+          chosenVictim = candVictim;
+          chosenVictimDef = candVictimDef;
+          chosenNewDef = rep.def;
+          break;
+        }
+      }
+    }
+
+    if (!chosenVictim || !chosenNewDef) {
+      return { ok: false, reason: '재개발 가능한 부지나 자원이 부족합니다.' };
+    }
+
+    var oldName = chosenVictimDef ? chosenVictimDef.eraNames[this.era] : chosenVictim.id;
+    var plotX = chosenVictim.x;
+    var plotZ = chosenVictim.z;
+    var oldUid = chosenVictim.uid;
+    var fallbackRotY = chosenVictim.rotY;
+
+    var demoRes = this.demolishBuilding(oldUid, { quiet: true, skipNotify: true, skipBurst: true });
+    if (!demoRes || !demoRes.ok) {
+      return { ok: false, reason: demoRes ? demoRes.reason : '철거에 실패했습니다.' };
+    }
+
+    this._spend(chosenNewDef.cost);
+    var road = this._nearestRoad(plotX, plotZ);
+    var rotY = road
+      ? (URBAN_ROW_TYPES.has(chosenNewDef.id)
+        ? facingRoad(plotX, plotZ, road) + Math.sin(plotX + plotZ) * 0.035
+        : roadAngle(road.x - plotX, road.z - plotZ))
+      : (Number.isFinite(fallbackRotY) ? fallbackRotY : 0);
+
+    var newBuilding = {
+      uid: this._nextUid('b_' + chosenNewDef.id),
+      id: chosenNewDef.id,
+      isLandmark: false,
+      x: plotX,
+      z: plotZ,
+      y: terrainHeightV4(plotX, plotZ),
+      rotY: rotY,
+      radius: chosenNewDef.radius,
+      level: 1,
+      buildProgress: 0,
+      builtEra: this.era,
+      _quietConstruction: !!quiet
+    };
+
+    this.buildings.push(newBuilding);
+    this._buildingVersion += 1;
+    this._structDirty = true;
+
+    this._connectToRoadNetwork(newBuilding.x, newBuilding.z, newBuilding.rotY);
+    this._pruneOrphanRoads(plotX, plotZ);
+    this._ensureVillagersClearOf(newBuilding);
+    this._syncVillagerPopulation();
+    this._rerouteVillagers(oldUid);
+    this._syncTradingShips();
+    this._syncVehicles(true);
+
+    // Dispatch a builder to the redevelopment site
+    for (var bi = 0; bi < this.villagers.length; bi++) {
+      if (this.villagers[bi].role === 'builder') {
+        this.villagers[bi]._phase = 'building';
+        this.villagers[bi].carrying = 'wood';
+        this.villagers[bi]._pauseTimer = 0;
+        this._setVillagerTargetBuilding(this.villagers[bi], newBuilding);
+        break;
+      }
+    }
+
+    var newName = chosenNewDef.eraNames[this.era];
+    this._emit({ type: 'burst', x: plotX, z: plotZ, color: '#d6c7a1' });
+    this._emit({ type: 'log', icon: '🏗️', text: '🏗️ 재개발: 기존 ' + oldName + ' 자리에 새 ' + newName + '을(를) 착공합니다.' });
+    this._notify();
+
+    return {
+      ok: true,
+      redeveloped: true,
+      building: newBuilding,
+      oldName: oldName,
+      newName: newName,
+      emoji: chosenNewDef.emoji,
+      refund: demoRes.refund
+    };
+  };
+
   FoundationSimV6.prototype.triggerAutoBuildOnce = function (quiet) {
     if (this.autoBuildQueue.length) {
       var id = this.autoBuildQueue[0].id;
@@ -4120,6 +5184,11 @@
 
     if (this.autoBuild && this._autoExpandTerritory()) return { ok: true, expanded: true };
 
+    if ((this.era >= 2 || this.buildings.length >= 24) && Math.random() < 0.22) {
+      var redev = this._autoRedevelopOnce(quiet);
+      if (redev && redev.ok) return redev;
+    }
+
     var upgradable = this.autoBuild ? this._autoUpgradeCandidates() : [];
     var preferUpgrade = upgradable.length > 0 && Math.random() < 0.4;
     var upgraded;
@@ -4127,11 +5196,22 @@
       upgraded = this.upgradeBuilding(upgradable[0].uid, true);
       if (upgraded.ok) return upgraded;
     }
-    var built = this._autoConstructOnce(quiet, upgradable.length > 0 && !preferUpgrade);
-    if (built.ok || preferUpgrade || !upgradable.length) return built;
-    upgraded = this.upgradeBuilding(upgradable[0].uid, true);
-    if (upgraded.ok) return upgraded;
-    if (!quiet) this._emit({ type: 'toast', text: '현재 영토에 새 건물을 지을 여유 공간이 부족합니다. 영토를 확장해 보세요!', tone: 'warn' });
+    var built = this._autoConstructOnce(quiet, true);
+    if (built.ok) return built;
+    if (built.reason === '여유 공간이 부족합니다.') {
+      var fallbackRedev = this._autoRedevelopOnce(quiet);
+      if (fallbackRedev && fallbackRedev.ok) return fallbackRedev;
+    }
+    if (!preferUpgrade && upgradable.length) {
+      upgraded = this.upgradeBuilding(upgradable[0].uid, true);
+      if (upgraded.ok) return upgraded;
+    }
+    if (!quiet) {
+      var warnHint = built.reason === '여유 공간이 부족합니다.'
+        ? '현재 영토에 새 건물을 지을 여유 공간이 부족합니다. 영토를 확장해 보세요!'
+        : '자율 건설에 필요한 자원이 아직 부족합니다.';
+      this._emit({ type: 'toast', text: warnHint, tone: 'warn' });
+    }
     return built;
   };
 
@@ -4192,7 +5272,10 @@
       _quietConstruction: !!quiet
     };
     this.buildings.push(building);
+    this._buildingVersion += 1;
+    this._structDirty = true;
     this._connectToRoadNetwork(building.x, building.z, building.rotY);
+    this._ensureVillagersClearOf(building);
     if (def.riversideOnly) this._syncTradingShips();
     this._grantXp(def.xp, quiet);
 
@@ -4270,8 +5353,9 @@
 
     this._spend(def.cost);
     var road = this._nearestRoad(px, pz);
-    var rotY = bank ? bank.rotY : URBAN_ROW_TYPES.has(buildingId)
-      ? facingRoad(px, pz, road) + Math.sin(px + pz) * 0.035 : roadAngle(road.x - px, road.z - pz);
+    var rotY = bank ? bank.rotY : (road
+      ? (URBAN_ROW_TYPES.has(buildingId) ? facingRoad(px, pz, road) + Math.sin(px + pz) * 0.035 : roadAngle(road.x - px, road.z - pz))
+      : 0);
     var building = {
       uid: this._nextUid('b_' + buildingId),
       id: buildingId,
@@ -4286,7 +5370,10 @@
       builtEra: this.era
     };
     this.buildings.push(building);
+    this._buildingVersion += 1;
+    this._structDirty = true;
     this._connectToRoadNetwork(building.x, building.z, building.rotY);
+    this._ensureVillagersClearOf(building);
     if (def.riversideOnly) this._syncTradingShips();
     this._grantXp(def.xp);
 
@@ -4344,6 +5431,8 @@
     target.level += 1;
     target.buildProgress = 0.2;
     target._quietConstruction = false;
+    this._buildingVersion += 1;
+    this._structDirty = true;
     this._refreshVillagerHomes();
     this._grantXp(Math.round(def.xp * 1.2));
 
@@ -5004,7 +6093,7 @@
     if (index >= 0) this.autoBuildQueue.splice(index, 1);
     if (!Number.isFinite(rotY)) {
       var road = this._nearestRoad(x, z);
-      rotY = roadAngle(road.x - x, road.z - z);
+      rotY = road ? roadAngle(road.x - x, road.z - z) : 0;
     }
     var building = {
       uid: this._nextUid('lm_' + id), id: id, isLandmark: true,
@@ -5012,7 +6101,10 @@
       level: 3, buildProgress: 0.08, builtEra: this.era, _quietConstruction: !!quiet
     };
     this.buildings.push(building);
+    this._buildingVersion += 1;
+    this._structDirty = true;
     this._connectToRoadNetwork(building.x, building.z, building.rotY);
+    this._ensureVillagersClearOf(building);
     this._grantXp(def.xp, quiet);
     if (!quiet) {
       this._emit({ type: 'burst', x: x, z: z, color: '#fbbf24' });
@@ -5267,6 +6359,8 @@
       })),
       economyLog: this.economyLog.slice(),
       urbanCoreRadius: URBAN_CORE_RADIUS,
+      roadVersion: this._roadVersion,
+      buildingVersion: this._buildingVersion,
       roadTiles: this.roadTiles,
       vehicles: this.vehicles,
       initialPaths: this.initialPaths.slice()
