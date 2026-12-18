@@ -1375,6 +1375,36 @@
       }
     }
 
+    var GFX_QUALITY_STORAGE_KEY = 'tdv_gfx_quality_v1';
+
+    function getGfxQualityMode() {
+      if (renderer && typeof renderer.getQualityMode === 'function') {
+        try {
+          var mode = renderer.getQualityMode();
+          if (mode === 'high' || mode === 'fast') return mode;
+        } catch (_) {}
+      }
+      try {
+        var saved = window.localStorage ? window.localStorage.getItem(GFX_QUALITY_STORAGE_KEY) : null;
+        if (saved === 'high' || saved === 'fast') return saved;
+      } catch (_) {}
+      return 'fast';
+    }
+
+    function syncGfxQualityUi() {
+      var btn = $('tv6-btn-gfx-quality');
+      if (!btn) return;
+      var mode = getGfxQualityMode();
+      var isHigh = mode === 'high';
+      btn.textContent = isHigh ? '✨ 고화질' : '⚡ 쾌적 화질';
+      btn.setAttribute('data-quality', mode);
+      btn.setAttribute('aria-pressed', String(isHigh));
+      btn.classList.toggle('is-active', isHigh);
+      btn.title = isHigh
+        ? '그래픽 화질 전환 (현재: 고화질 그림자 · 클릭하여 쾌적 모드)'
+        : '그래픽 화질 전환 (현재: 쾌적 모드 · 클릭하여 고화질 그림자)';
+    }
+
     function renderCustomProjects(state) {
       var listEl = $('tv6-custom-projects-list');
       if (!listEl || !state) return;
@@ -2262,7 +2292,7 @@
         uiState.lastRenderSigs.shop = '';
         renderShop(fresh);
         if (renderer && typeof renderer.setState === 'function') {
-          renderer.setState(fresh);
+          try { renderer.setState(fresh); } catch (_) {}
         }
       }
     }
@@ -2790,7 +2820,7 @@
         ) {
           nextState.initialPaths.forEach(function (pt) {
             if (pt && typeof pt.x === 'number' && typeof pt.z === 'number') {
-              renderer.stampPath(pt.x, pt.z, pt.strength != null ? pt.strength : 0.7);
+              try { renderer.stampPath(pt.x, pt.z, pt.strength != null ? pt.strength : 0.7); } catch (_) {}
             }
           });
         }
@@ -3356,7 +3386,7 @@
         updateEventRewardPreview();
       }
       if (renderer && typeof renderer.setState === 'function') {
-        renderer.setState(state);
+        try { renderer.setState(state); } catch (_) {}
       }
       renderHud(state);
       var dockSig = computeDockSig(state);
@@ -3379,18 +3409,18 @@
       if (!evt || !evt.type) return;
       if (evt.type === 'pathStamp') {
         if (renderer && typeof renderer.stampPath === 'function') {
-          renderer.stampPath(evt.x, evt.z, evt.strength);
+          try { renderer.stampPath(evt.x, evt.z, evt.strength); } catch (_) {}
         }
         return;
       }
       if (!uiState.actionDepth) return;
       if (evt.type === 'float') {
         if (renderer && typeof renderer.spawnFloatingText === 'function') {
-          renderer.spawnFloatingText(evt.x, evt.z, evt.text, evt.color);
+          try { renderer.spawnFloatingText(evt.x, evt.z, evt.text, evt.color); } catch (_) {}
         }
       } else if (evt.type === 'burst') {
         if (renderer && typeof renderer.spawnBurst === 'function') {
-          renderer.spawnBurst(evt.x, evt.z, evt.color);
+          try { renderer.spawnBurst(evt.x, evt.z, evt.color); } catch (_) {}
         }
       } else if (evt.type === 'toast') {
         showToast(evt.text, evt.tone || 'info');
@@ -3442,6 +3472,34 @@
       var mobileBgmBtn = $('tv6-mobile-bgm-toggle');
       if (mobileBgmBtn) {
         mobileBgmBtn.addEventListener('click', handleBgmToggle);
+      }
+
+      // Graphics Quality Toggle (Fast / High Shadows)
+      var gfxQualityBtn = $('tv6-btn-gfx-quality');
+      if (gfxQualityBtn) {
+        gfxQualityBtn.addEventListener('click', function () {
+          var curMode = getGfxQualityMode();
+          var nextMode = curMode === 'high' ? 'fast' : 'high';
+          if (renderer && typeof renderer.setQualityMode === 'function') {
+            try { renderer.setQualityMode(nextMode); } catch (_) {}
+          }
+          try {
+            if (window.localStorage) window.localStorage.setItem(GFX_QUALITY_STORAGE_KEY, nextMode);
+          } catch (_) {}
+          if (sim && typeof sim.saveToStorage === 'function') {
+            try { sim.saveToStorage(); } catch (_) {}
+          }
+          syncGfxQualityUi();
+          showToast(
+            nextMode === 'high'
+              ? '✨ 고화질(그림자)로 전환합니다...'
+              : '⚡ 쾌적 화질로 전환합니다...',
+            'info'
+          );
+          setTimeout(function () {
+            location.reload();
+          }, 250);
+        });
       }
 
       // Mobile Collapsible HUD Drawer Toggle
@@ -4756,7 +4814,7 @@
       });
     }
 
-    // ==================== Bootstrap Sim & 3D Renderer ====================
+    // ==================== Bootstrap Sim & Non-Blocking 3D Renderer ====================
     var bootAuth = getAuth();
     var bootUser = (bootAuth && typeof bootAuth.getCurrentUser === 'function') ? bootAuth.getCurrentUser() : null;
     var SimCtor = window.FoundationSimV6 || window.FoundationSimV5;
@@ -4774,106 +4832,24 @@
       }
     }
 
-    var viewport = $('tv6-stage-viewport');
-    var RendererCtor = window.FoundationRendererV6 || window.FoundationRendererV5;
-    if (viewport && typeof RendererCtor === 'function') {
-      try {
-        renderer = new RendererCtor(viewport, {
-          onGroundClick: function (x, z) {
-            if (uiState.roadMode && sim) {
-              if (uiState.selectedRoadStyle === 'erase') {
-                if (typeof sim.removeRoadTileAt === 'function') {
-                  var eraseRes = runUserAction(function () { return sim.removeRoadTileAt(x, z); });
-                  if (eraseRes && eraseRes.ok) {
-                    playSfx('playBuild');
-                  } else if (eraseRes && !eraseRes.ok && eraseRes.reason) {
-                    showToast(eraseRes.reason, 'warn');
-                  }
-                }
-              } else if (typeof sim.placeRoadTile === 'function') {
-                var roadRes = runUserAction(function () { return sim.placeRoadTile(x, z, uiState.selectedRoadStyle); });
-                var roadOk = roadRes === true || (roadRes && roadRes.ok !== false && roadRes !== false);
-                if (roadOk) playSfx('playBuild');
-              }
-            } else if (uiState.selectedLandmarkId && sim && typeof sim.placeLandmarkAt === 'function') {
-              var lmResult = runUserAction(function () { return sim.placeLandmarkAt(x, z, uiState.selectedLandmarkId); });
-              var lmOk = lmResult === true || (lmResult && lmResult.ok !== false && lmResult !== false);
-              if (lmOk) {
-                playSfx('playBuild');
-                setBuildMode(null);
-              }
-            } else if (uiState.selectedBuildId && sim && typeof sim.buildAt === 'function') {
-              var result = runUserAction(function () { return sim.buildAt(x, z, uiState.selectedBuildId); });
-              var ok = result === true || (result && result.ok !== false && result !== false);
-              if (ok) {
-                playSfx('playBuild');
-                setBuildMode(null);
-              }
-            } else {
-              setSelectedBuilding(null);
-            }
-          },
-          onBuildingClick: function (uid) {
-            if (uiState.roadMode || uiState.selectedBuildId || uiState.selectedLandmarkId) {
-              setBuildMode(null);
-            }
-            setSelectedBuilding(uid);
-          },
-          onTick: function (dt) {
-            if (sim && typeof sim.step === 'function') {
-              sim.step(Math.min(0.05, Math.max(0, dt || 0.016)));
-              if (renderer && typeof renderer.syncMovers === 'function' && typeof sim.getMovers === 'function') {
-                var movers = sim.getMovers();
-                renderer.syncMovers(movers.villagers, movers.ships, movers.vehicles);
-              }
-            }
-          }
-        });
-
-        if (typeof ResizeObserver !== 'undefined') {
-          resizeObserver = new ResizeObserver(function () {
-            if (renderer && typeof renderer.resize === 'function') {
-              renderer.resize();
-            }
-          });
-          resizeObserver.observe(viewport);
-        }
-      } catch (err) {
-        renderer = null;
-      }
-    }
-    if (viewport && !renderer) {
-      var fallback = document.createElement('div');
-      fallback.className = 'tv6-stage-fallback';
-      fallback.innerHTML = '<strong>3D 초원을 열 수 없어요</strong>' +
-        '<span>할 일, 습관, 집중, 목표는 계속 이용할 수 있어요.</span>';
-      viewport.appendChild(fallback);
-    }
-
-    // Fallback sim loop if renderer is unavailable
-    if (!renderer && sim && typeof sim.step === 'function') {
-      lastFrameTime = performance.now();
-      var tickFallback = function (now) {
-        var dt = Math.min(0.1, (now - lastFrameTime) / 1000);
-        lastFrameTime = now;
-        sim.step(dt);
-        fallbackRaf = requestAnimationFrame(tickFallback);
-      };
-      fallbackRaf = requestAnimationFrame(tickFallback);
-    }
-
+    // Bind UI events and render HUD/Auth/Todos/Tabs FIRST (<50ms interactive startup)
     bindEvents();
     updateUserBadge(bootUser);
     if (bootAuth && !bootUser) {
       openAuthModal();
     }
     syncBgmUi();
+    syncGfxQualityUi();
     syncMobileNavUi();
     syncFullscreenButtonUi();
     syncRepeatFormUi('todo');
     syncRepeatFormUi('ob');
     updateEventRewardPreview();
     renderFocusPanel();
+
+    if (sim && typeof sim.getState === 'function') {
+      handleStateChange(sim.getState());
+    }
 
     // Register Offline PWA Service Worker cleanly
     if (
@@ -4890,20 +4866,183 @@
       }
     }
 
-    if (sim && typeof sim.getState === 'function') {
-      var initialState = sim.getState();
-      if (
-        renderer &&
-        typeof renderer.stampPath === 'function' &&
-        Array.isArray(initialState.initialPaths)
-      ) {
-        initialState.initialPaths.forEach(function (pt) {
-          if (pt && typeof pt.x === 'number' && typeof pt.z === 'number') {
-            renderer.stampPath(pt.x, pt.z, pt.strength != null ? pt.strength : 0.7);
-          }
-        });
+    var viewport = $('tv6-stage-viewport');
+    var RendererCtor = window.FoundationRendererV6 || window.FoundationRendererV5;
+    var stageLoadingEl = null;
+    var mountRafId = null;
+    var mountTimerId = null;
+    var isDestroyed = false;
+
+    if (viewport && typeof RendererCtor === 'function') {
+      stageLoadingEl = document.createElement('div');
+      stageLoadingEl.className = 'tv6-stage-fallback';
+      stageLoadingEl.style.background = 'rgba(34, 48, 32, 0.22)';
+      stageLoadingEl.style.pointerEvents = 'none';
+      stageLoadingEl.innerHTML = '<strong>🌿 3D 영지를 불러오는 중...</strong>' +
+        '<span>할 일, 습관, 일정은 지금 바로 이용할 수 있어요.</span>';
+      viewport.appendChild(stageLoadingEl);
+    }
+
+    function startFallbackSimLoop() {
+      if (fallbackRaf || !sim || typeof sim.step !== 'function') return;
+      lastFrameTime = performance.now();
+      var tickFallback = function (now) {
+        if (isDestroyed || renderer) {
+          fallbackRaf = null;
+          return;
+        }
+        var dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+        lastFrameTime = now;
+        sim.step(dt);
+        fallbackRaf = requestAnimationFrame(tickFallback);
+      };
+      fallbackRaf = requestAnimationFrame(tickFallback);
+    }
+
+    function mountRenderer() {
+      if (isDestroyed) return;
+      if (stageLoadingEl && stageLoadingEl.parentNode) {
+        stageLoadingEl.parentNode.removeChild(stageLoadingEl);
       }
-      handleStateChange(initialState);
+      stageLoadingEl = null;
+
+      if (viewport && typeof RendererCtor === 'function') {
+        try {
+          renderer = new RendererCtor(viewport, {
+            onGroundClick: function (x, z) {
+              if (uiState.roadMode && sim) {
+                if (uiState.selectedRoadStyle === 'erase') {
+                  if (typeof sim.removeRoadTileAt === 'function') {
+                    var eraseRes = runUserAction(function () { return sim.removeRoadTileAt(x, z); });
+                    if (eraseRes && eraseRes.ok) {
+                      playSfx('playBuild');
+                    } else if (eraseRes && !eraseRes.ok && eraseRes.reason) {
+                      showToast(eraseRes.reason, 'warn');
+                    }
+                  }
+                } else if (typeof sim.placeRoadTile === 'function') {
+                  var roadRes = runUserAction(function () { return sim.placeRoadTile(x, z, uiState.selectedRoadStyle); });
+                  var roadOk = roadRes === true || (roadRes && roadRes.ok !== false && roadRes !== false);
+                  if (roadOk) playSfx('playBuild');
+                }
+              } else if (uiState.selectedLandmarkId && sim && typeof sim.placeLandmarkAt === 'function') {
+                var lmResult = runUserAction(function () { return sim.placeLandmarkAt(x, z, uiState.selectedLandmarkId); });
+                var lmOk = lmResult === true || (lmResult && lmResult.ok !== false && lmResult !== false);
+                if (lmOk) {
+                  playSfx('playBuild');
+                  setBuildMode(null);
+                }
+              } else if (uiState.selectedBuildId && sim && typeof sim.buildAt === 'function') {
+                var result = runUserAction(function () { return sim.buildAt(x, z, uiState.selectedBuildId); });
+                var ok = result === true || (result && result.ok !== false && result !== false);
+                if (ok) {
+                  playSfx('playBuild');
+                  setBuildMode(null);
+                }
+              } else {
+                setSelectedBuilding(null);
+              }
+            },
+            onBuildingClick: function (uid) {
+              if (uiState.roadMode || uiState.selectedBuildId || uiState.selectedLandmarkId) {
+                setBuildMode(null);
+              }
+              setSelectedBuilding(uid);
+            },
+            onTick: function (dt) {
+              if (sim && typeof sim.step === 'function') {
+                sim.step(Math.min(0.05, Math.max(0, dt || 0.016)));
+                if (renderer && typeof renderer.syncMovers === 'function' && typeof sim.getMovers === 'function') {
+                  try {
+                    var movers = sim.getMovers();
+                    renderer.syncMovers(movers.villagers, movers.ships, movers.vehicles);
+                  } catch (_) {}
+                }
+              }
+            }
+          });
+
+          if (typeof ResizeObserver !== 'undefined') {
+            resizeObserver = new ResizeObserver(function () {
+              if (renderer && typeof renderer.resize === 'function') {
+                try { renderer.resize(); } catch (_) {}
+              }
+            });
+            resizeObserver.observe(viewport);
+          }
+        } catch (err) {
+          renderer = null;
+        }
+      }
+
+      if (renderer) {
+        if (fallbackRaf) {
+          cancelAnimationFrame(fallbackRaf);
+          fallbackRaf = null;
+        }
+        // Sync any UI mode toggled prior to WebGL mount
+        if (uiState.theme && uiState.theme !== 'day' && typeof renderer.setTheme === 'function') {
+          try { renderer.setTheme(uiState.theme); } catch (_) {}
+        }
+        if (uiState.focusRunning && typeof renderer.setFocusActive === 'function') {
+          try { renderer.setFocusActive(true); } catch (_) {}
+        }
+        if (typeof renderer.setBuildMode === 'function') {
+          try {
+            if (uiState.roadMode) {
+              renderer.setBuildMode(uiState.selectedRoadStyle === 'erase' ? 'road:erase' : ('road_tile:' + uiState.selectedRoadStyle));
+            } else if (uiState.selectedLandmarkId) {
+              renderer.setBuildMode('landmark:' + uiState.selectedLandmarkId);
+            } else if (uiState.selectedBuildId) {
+              renderer.setBuildMode(uiState.selectedBuildId);
+            }
+          } catch (_) {}
+        }
+        if (uiState.selectedBuildingUid && typeof renderer.setSelectedBuilding === 'function') {
+          try { renderer.setSelectedBuilding(uiState.selectedBuildingUid); } catch (_) {}
+        }
+
+        if (sim && typeof sim.getState === 'function') {
+          var currentState = sim.getState();
+          if (typeof renderer.stampPath === 'function' && Array.isArray(currentState.initialPaths)) {
+            currentState.initialPaths.forEach(function (pt) {
+              if (pt && typeof pt.x === 'number' && typeof pt.z === 'number') {
+                try { renderer.stampPath(pt.x, pt.z, pt.strength != null ? pt.strength : 0.7); } catch (_) {}
+              }
+            });
+          }
+          if (typeof renderer.setState === 'function') {
+            try { renderer.setState(currentState); } catch (_) {}
+          }
+        }
+        syncGfxQualityUi();
+        return;
+      }
+
+      if (viewport) {
+        var fallback = document.createElement('div');
+        fallback.className = 'tv6-stage-fallback';
+        fallback.innerHTML = '<strong>3D 초원을 열 수 없어요</strong>' +
+          '<span>할 일, 습관, 집중, 목표는 계속 이용할 수 있어요.</span>';
+        viewport.appendChild(fallback);
+      }
+      startFallbackSimLoop();
+    }
+
+    // Defer heavy WebGL mount by one frame so first paint & UI interaction happen immediately
+    if (typeof requestAnimationFrame === 'function') {
+      mountRafId = requestAnimationFrame(function () {
+        mountRafId = null;
+        mountTimerId = setTimeout(function () {
+          mountTimerId = null;
+          mountRenderer();
+        }, 0);
+      });
+    } else {
+      mountTimerId = setTimeout(function () {
+        mountTimerId = null;
+        mountRenderer();
+      }, 0);
     }
 
     // Drag-to-scroll support on non-3D/non-input surfaces (mouse drag up/down to scroll page or scrollable panels)
@@ -4973,13 +5112,21 @@
       setSelectedBuilding: setSelectedBuilding,
       switchTab: switchTab,
       destroy: function () {
+        isDestroyed = true;
+        if (mountRafId) cancelAnimationFrame(mountRafId);
+        if (mountTimerId) clearTimeout(mountTimerId);
+        if (stageLoadingEl && stageLoadingEl.parentNode) {
+          stageLoadingEl.parentNode.removeChild(stageLoadingEl);
+        }
         if (uiState.focusTimerHandle) clearInterval(uiState.focusTimerHandle);
         if (uiState.festivalTickHandle) clearInterval(uiState.festivalTickHandle);
         if (uiState.savePulseTimer) clearTimeout(uiState.savePulseTimer);
         clearDemolishConfirm();
         if (fallbackRaf) cancelAnimationFrame(fallbackRaf);
         if (resizeObserver) resizeObserver.disconnect();
-        if (renderer && typeof renderer.destroy === 'function') renderer.destroy();
+        if (renderer && typeof renderer.destroy === 'function') {
+          try { renderer.destroy(); } catch (_) {}
+        }
       }
     };
 

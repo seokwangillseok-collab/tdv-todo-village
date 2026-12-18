@@ -4284,6 +4284,7 @@
     var builtCount = 0;
     var upgradedCount = 0;
     var offlineBuildAcc = 0;
+    var simStartMs = Date.now();
 
     this._suppressEmits = true;
     try {
@@ -4359,7 +4360,7 @@
           this._autoMerchantBalance();
 
           // Queued landmark check
-          if (this.autoBuildQueue.length > 0) {
+          if (this.autoBuildQueue.length > 0 && Date.now() - simStartMs <= 250) {
             var qLm = GAME_DATA_V6.LANDMARKS[this.autoBuildQueue[0].id];
             if (qLm && this._canAfford(qLm.cost)) {
               var lmRes = this.triggerAutoBuildOnce(true);
@@ -4382,6 +4383,7 @@
             offlineBuildAcc += effDt * (1 + 0.25 * ((this.upgrades && this.upgrades.royal_builders) || 0));
             while (offlineBuildAcc >= cfg.BUILD_INTERVAL_SEC &&
                 (builtCount < cfg.MAX_BUILT_PER_SESSION || upgradedCount < cfg.MAX_UPGRADED_PER_SESSION)) {
+              if (Date.now() - simStartMs > 250) break;
               offlineBuildAcc -= cfg.BUILD_INTERVAL_SEC;
               var stageBeforeBuild = this.territoryStage;
               var res = null;

@@ -12,7 +12,6 @@
   var WORLD_SIZE = 110;
   var WORLD_HALF = WORLD_SIZE / 2;
   var TERRAIN_SEGMENTS = 108;
-  var PATH_TEX_SIZE = 1024;
   var PAN_CLAMP = 44;
   var RIVER_HALF_WIDTH = 3.4;
 
@@ -420,8 +419,9 @@
     geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   }
 
-  function AssetCache(THREE) {
+  function AssetCache(THREE, opts) {
     this.THREE = THREE;
+    this.fastMode = !!(opts && opts.fastMode);
     this.geometries = {};
     this._cachedGeoSet = typeof Set === 'function' ? new Set() : null;
     this.materials = {};
@@ -430,21 +430,35 @@
 
     this._loadPbrTextures();
 
-    this.windowGlowMat = new THREE.MeshStandardMaterial({
-      color: 0xffe4a1,
-      emissive: 0xffb84d,
-      emissiveIntensity: 0.1,
-      roughness: 0.35,
-      metalness: 0.05
-    });
+    if (this.fastMode) {
+      this.windowGlowMat = new THREE.MeshLambertMaterial({
+        color: 0xffe4a1,
+        emissive: 0xffb84d,
+        emissiveIntensity: 0.1
+      });
 
-    this.lanternGlowMat = new THREE.MeshStandardMaterial({
-      color: 0xfff0be,
-      emissive: 0xffaa33,
-      emissiveIntensity: 0.25,
-      roughness: 0.2,
-      metalness: 0.0
-    });
+      this.lanternGlowMat = new THREE.MeshLambertMaterial({
+        color: 0xfff0be,
+        emissive: 0xffaa33,
+        emissiveIntensity: 0.25
+      });
+    } else {
+      this.windowGlowMat = new THREE.MeshStandardMaterial({
+        color: 0xffe4a1,
+        emissive: 0xffb84d,
+        emissiveIntensity: 0.1,
+        roughness: 0.35,
+        metalness: 0.05
+      });
+
+      this.lanternGlowMat = new THREE.MeshStandardMaterial({
+        color: 0xfff0be,
+        emissive: 0xffaa33,
+        emissiveIntensity: 0.25,
+        roughness: 0.2,
+        metalness: 0.0
+      });
+    }
   }
 
   AssetCache.prototype._loadPbrTextures = function () {
@@ -471,7 +485,7 @@
                   var m = self.materials[mk];
                   if (m && m.map === tex) {
                     m.map = null;
-                    m.bumpMap = null;
+                    if ('bumpMap' in m) m.bumpMap = null;
                     m.needsUpdate = true;
                   }
                 }
@@ -484,7 +498,7 @@
           if (THREE.sRGBEncoding !== undefined) {
             tex.encoding = THREE.sRGBEncoding;
           }
-          tex.anisotropy = 4;
+          tex.anisotropy = self.fastMode ? 1 : 4;
           self.textures[role] = tex;
         } catch (e) {
           // Ignore loader errors in headless/restricted environments
@@ -501,11 +515,11 @@
 
   AssetCache.prototype._classifyTexRole = function (hex, opts) {
     if (opts.noTex) return null;
+    if (opts.transparent || (opts.opacity !== undefined && opts.opacity < 0.99)) return null;
     if (opts.texRole) {
       if (opts.texRole === 'wall') return this._getEraWallRole();
       return PBR_ROLE_CONFIG[opts.texRole] ? opts.texRole : null;
     }
-    if (opts.transparent || (opts.opacity !== undefined && opts.opacity < 0.99)) return null;
     if (opts.metalness !== undefined && opts.metalness >= 0.25) return null;
     if (opts.emissive !== undefined && opts.emissive !== -1) return null;
     if (typeof hex !== 'number') return null;
@@ -548,9 +562,6 @@
     if (hex && typeof hex === 'object' && hex.isMaterial) return hex;
     opts = opts || {};
     var THREE = this.THREE;
-    var rough = opts.roughness !== undefined ? opts.roughness : 0.84;
-    var metal = opts.metalness !== undefined ? opts.metalness : 0.04;
-    var flat = opts.flatShading ? 1 : 0;
     var transp = opts.transparent ? 1 : 0;
     var op = opts.opacity !== undefined ? opts.opacity : 1;
     var em = opts.emissive !== undefined ? opts.emissive : -1;
@@ -559,6 +570,38 @@
     var texRole = this._classifyTexRole(hex, opts);
     var tex = texRole ? this.textures[texRole] : null;
     var roleTag = tex ? texRole : '';
+
+    if (this.fastMode) {
+      var fastKey = 'fast_' + hex + '_' + transp + '_' + op + '_' + em + '_' + emI + '_' + side + '_' + roleTag;
+      if (!this.materials[fastKey]) {
+        var fColor = hex !== undefined ? hex : 0xffffff;
+        if (tex && typeof hex === 'number') {
+          var fCfg = PBR_ROLE_CONFIG[texRole];
+          var fc = new THREE.Color(hex);
+          fc.lerp(new THREE.Color(0xffffff), fCfg ? fCfg.whiteBlend : 0.58);
+          fColor = fc;
+        }
+        var fParams = {
+          color: fColor,
+          transparent: !!opts.transparent,
+          opacity: op,
+          side: side
+        };
+        if (tex) {
+          fParams.map = tex;
+        }
+        if (em !== -1) {
+          fParams.emissive = em;
+          fParams.emissiveIntensity = emI;
+        }
+        this.materials[fastKey] = new THREE.MeshLambertMaterial(fParams);
+      }
+      return this.materials[fastKey];
+    }
+
+    var rough = opts.roughness !== undefined ? opts.roughness : 0.84;
+    var metal = opts.metalness !== undefined ? opts.metalness : 0.04;
+    var flat = opts.flatShading ? 1 : 0;
     var key = hex + '_' + rough + '_' + metal + '_' + flat + '_' + transp + '_' + op + '_' + em + '_' + emI + '_' + side + '_' + roleTag;
     if (!this.materials[key]) {
       var matColor = hex;
@@ -593,25 +636,52 @@
   };
 
   AssetCache.prototype.getBatchMaterial = function (origMat) {
-    if (!origMat || !origMat.isMeshStandardMaterial) return null;
+    if (!origMat || (!origMat.isMeshStandardMaterial && !origMat.isMeshLambertMaterial)) return null;
     if (origMat === this.windowGlowMat || origMat === this.lanternGlowMat) return null;
     if (origMat.vertexColors) return null;
+
+    var transp = origMat.transparent ? 1 : 0;
+    var op = origMat.opacity !== undefined ? Math.round(origMat.opacity * 20) / 20 : 1;
+    var side = origMat.side !== undefined ? origMat.side : this.THREE.FrontSide;
+    var dw = origMat.depthWrite === false ? 0 : 1;
+    var mapId = origMat.map ? origMat.map.uuid : '';
+    var hasEm = !!(origMat.emissive && origMat.emissive.getHex() !== 0 && (origMat.emissiveIntensity || 0) > 0);
+    var emHex = hasEm ? origMat.emissive.getHex() : -1;
+    var emI = hasEm ? Math.round((origMat.emissiveIntensity || 0) * 20) / 20 : 0;
+
+    if (this.fastMode) {
+      var fOp = transp ? (op < 0.62 ? 0.45 : 0.78) : 1;
+      var fSide = transp ? this.THREE.DoubleSide : side;
+      var fEmHex = (!transp && hasEm) ? 0x38322a : -1;
+      var fEmI = (!transp && hasEm) ? 0.45 : 0;
+      var fMapId = transp ? '' : mapId;
+      var fastKey = 'vc_fast_' + transp + '_' + fOp + '_' + fSide + '_' + dw + '_' + fMapId + '_' + fEmHex + '_' + fEmI;
+      if (!this.materials[fastKey]) {
+        var fParams = {
+          color: 0xffffff,
+          vertexColors: true,
+          transparent: !!transp,
+          opacity: fOp,
+          side: fSide,
+          depthWrite: !!dw
+        };
+        if (!transp && origMat.map) fParams.map = origMat.map;
+        if (fEmHex !== -1) {
+          fParams.emissive = fEmHex;
+          fParams.emissiveIntensity = fEmI;
+        }
+        this.materials[fastKey] = new this.THREE.MeshLambertMaterial(fParams);
+      }
+      return this.materials[fastKey];
+    }
 
     var rough = origMat.roughness !== undefined ? origMat.roughness : 0.84;
     var metal = origMat.metalness !== undefined ? origMat.metalness : 0.04;
     var rQ = Math.round(rough * 4) / 4;
     var mQ = Math.round(metal * 4) / 4;
     var flat = origMat.flatShading ? 1 : 0;
-    var transp = origMat.transparent ? 1 : 0;
-    var op = origMat.opacity !== undefined ? Math.round(origMat.opacity * 20) / 20 : 1;
-    var side = origMat.side !== undefined ? origMat.side : this.THREE.FrontSide;
-    var dw = origMat.depthWrite === false ? 0 : 1;
-    var mapId = origMat.map ? origMat.map.uuid : '';
     var bumpId = origMat.bumpMap ? origMat.bumpMap.uuid : '';
     var bumpS = origMat.bumpMap ? Math.round((origMat.bumpScale || 0) * 1000) / 1000 : 0;
-    var hasEm = !!(origMat.emissive && origMat.emissive.getHex() !== 0 && (origMat.emissiveIntensity || 0) > 0);
-    var emHex = hasEm ? origMat.emissive.getHex() : -1;
-    var emI = hasEm ? Math.round((origMat.emissiveIntensity || 0) * 20) / 20 : 0;
 
     var key = 'vc_' + rQ + '_' + mQ + '_' + flat + '_' + transp + '_' + op + '_' + side + '_' + dw + '_' + mapId + '_' + bumpId + '_' + bumpS + '_' + emHex + '_' + emI;
     if (!this.materials[key]) {
@@ -663,6 +733,7 @@
 
   AssetCache.prototype.cyl = function (rt, rb, h, seg) {
     seg = seg || 8;
+    if (this.fastMode && seg > 10) seg = Math.max(8, Math.ceil(seg * 0.55));
     var key = 'cyl_' + rt + '_' + rb + '_' + h + '_' + seg;
     if (!this.geometries[key]) this._storeGeo(key, new this.THREE.CylinderGeometry(rt, rb, h, seg));
     return this.geometries[key];
@@ -670,6 +741,7 @@
 
   AssetCache.prototype.cone = function (r, h, seg) {
     seg = seg || 6;
+    if (this.fastMode && seg > 10) seg = Math.max(8, Math.ceil(seg * 0.55));
     var key = 'cone_' + r + '_' + h + '_' + seg;
     if (!this.geometries[key]) this._storeGeo(key, new this.THREE.ConeGeometry(r, h, seg));
     return this.geometries[key];
@@ -678,6 +750,10 @@
   AssetCache.prototype.sphere = function (r, ws, hs) {
     ws = ws || 8;
     hs = hs || 6;
+    if (this.fastMode) {
+      if (ws > 10) ws = 10;
+      if (hs > 7) hs = 7;
+    }
     var key = 'sph_' + r + '_' + ws + '_' + hs;
     if (!this.geometries[key]) this._storeGeo(key, new this.THREE.SphereGeometry(r, ws, hs));
     return this.geometries[key];
@@ -1297,9 +1373,16 @@
         cr = isFinite(origMat.color.r) ? origMat.color.r : 1;
         cg = isFinite(origMat.color.g) ? origMat.color.g : 1;
         cb = isFinite(origMat.color.b) ? origMat.color.b : 1;
+        // In fastMode, bake any folded static emissive tint into vertex color so glowing stained glass/lamps preserve vivid hue in 1 draw call
+        if (cache && cache.fastMode && origMat.emissive && origMat.emissive.getHex() !== 0 && (origMat.emissiveIntensity || 0) > 0) {
+          var emBoost = Math.min(0.65, (origMat.emissiveIntensity || 0) * 0.45);
+          cr = Math.min(1, cr + origMat.emissive.r * emBoost);
+          cg = Math.min(1, cg + origMat.emissive.g * emBoost);
+          cb = Math.min(1, cb + origMat.emissive.b * emBoost);
+        }
       }
 
-      var castShadow = !!it.castShadow;
+      var castShadow = (cache && cache.fastMode) ? false : !!it.castShadow;
       var bKey = finalMat.uuid + '|' + (castShadow ? 1 : 0);
       var bucket = buckets[bKey];
       if (!bucket) {
@@ -1480,7 +1563,7 @@
 
       var mesh = new THREE.Mesh(mergedGeo, material);
       mesh.castShadow = castShadow;
-      mesh.receiveShadow = defaultReceive;
+      mesh.receiveShadow = (cache && cache.fastMode) ? false : defaultReceive;
       mesh.matrixAutoUpdate = false;
       mesh.updateMatrix();
 
@@ -1833,29 +1916,42 @@
     var width = containerEl.clientWidth || 720;
     var height = containerEl.clientHeight || 480;
 
-    // 1. WebGLRenderer
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    // 1. Quality Mode ('fast' on mobile by default, 'high' on desktop) & WebGLRenderer
     var isMobile = !!((global.matchMedia && global.matchMedia('(pointer: coarse)').matches) || global.innerWidth <= 768);
     this.isMobile = isMobile;
-    this._maxPixelRatio = isMobile ? 1.25 : 2;
+    var savedQuality = null;
+    try {
+      var rawQuality = global.localStorage && global.localStorage.getItem('tdv_gfx_quality_v1');
+      if (rawQuality === 'fast' || rawQuality === 'high') savedQuality = rawQuality;
+    } catch (e) {}
+    this.qualityMode = savedQuality || (this.isMobile ? 'fast' : 'high');
+    this.isFastMode = this.qualityMode === 'fast';
+    this.pathTexSize = this.isFastMode ? 512 : 1024;
+    this._contextLost = false;
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this._maxPixelRatio = this.isFastMode ? 1.0 : (this.isMobile ? 1.25 : 2);
     this.renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, this._maxPixelRatio));
     this.renderer.setSize(width, height);
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = !this.isFastMode;
     this.renderer.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
-    if (this.isMobile) {
+    if (this.isFastMode) {
+      this.renderer.shadowMap.autoUpdate = false;
+      this.renderer.shadowMap.needsUpdate = false;
+    } else if (this.isMobile) {
       this.renderer.shadowMap.autoUpdate = false;
       this.renderer.shadowMap.needsUpdate = true;
     } else {
       this.renderer.shadowMap.autoUpdate = true;
     }
     this._frameCounter = 0;
-    this._shadowDirty = true;
+    this._shadowDirty = !this.isFastMode;
     this._overlayWasDrawn = false;
     if (THREE.sRGBEncoding !== undefined) {
       this.renderer.outputEncoding = THREE.sRGBEncoding;
     }
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMapping = this.isFastMode ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = this.isFastMode ? 1.0 : 1.06;
 
     this.canvas = this.renderer.domElement;
     this.canvas.style.display = 'block';
@@ -1902,7 +1998,7 @@
     this._updateCameraPosition(1);
 
     // 4. Shared Asset Cache & Architectural Helpers
-    this.cache = new AssetCache(THREE);
+    this.cache = new AssetCache(THREE, { fastMode: this.isFastMode });
     this.helpers = createBuildingHelpers(THREE, this.cache);
 
     // 5. State tracking
@@ -1993,22 +2089,72 @@
   FoundationRendererV6.buildMergedBatches = buildMergedBatches;
   FoundationRendererV6.collectAnimatedObjects = collectAnimatedObjects;
 
+  FoundationRendererV6.prototype.getQualityMode = function () {
+    return this.qualityMode;
+  };
+
+  FoundationRendererV6.prototype.setQualityMode = function (mode) {
+    if (mode !== 'fast' && mode !== 'high') {
+      return { ok: false, mode: this.qualityMode, requiresReload: false };
+    }
+    try {
+      if (global.localStorage) {
+        global.localStorage.setItem('tdv_gfx_quality_v1', mode);
+      }
+    } catch (e) {}
+
+    this.qualityMode = mode;
+    this.isFastMode = mode === 'fast';
+    this._maxPixelRatio = this.isFastMode ? 1.0 : (this.isMobile ? 1.25 : 2);
+
+    if (this.renderer) {
+      this.renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, this._maxPixelRatio));
+      this.renderer.shadowMap.enabled = !this.isFastMode;
+      if (this.isFastMode) {
+        this.renderer.shadowMap.autoUpdate = false;
+        this.renderer.shadowMap.needsUpdate = false;
+        this.renderer.toneMapping = this.THREE.NoToneMapping;
+        this.renderer.toneMappingExposure = 1.0;
+      } else {
+        this.renderer.shadowMap.type = this.isMobile ? this.THREE.PCFShadowMap : this.THREE.PCFSoftShadowMap;
+        this.renderer.shadowMap.autoUpdate = !this.isMobile;
+        this.renderer.shadowMap.needsUpdate = true;
+        this.renderer.toneMapping = this.THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.06;
+        this._shadowDirty = true;
+      }
+    }
+    if (this.sunLight) {
+      this.sunLight.castShadow = !this.isFastMode;
+    }
+    if (!this.destroyed && this.container) {
+      this._syncOverlaySize(
+        this.overlayWidth || this.container.clientWidth || 720,
+        this.overlayHeight || this.container.clientHeight || 480
+      );
+    }
+    return { ok: true, mode: mode, requiresReload: true };
+  };
+
   // -------------------------------------------------------------------------
   // Lighting & Themes
   // -------------------------------------------------------------------------
   FoundationRendererV6.prototype._setupLights = function () {
     var THREE = this.THREE;
     var t = THEMES.day;
+    var hemiMul = this.isFastMode ? 1.08 : 1.0;
+    var ambMul = this.isFastMode ? 1.12 : 1.0;
+    var sunMul = this.isFastMode ? 1.06 : 1.0;
 
-    this.hemiLight = new THREE.HemisphereLight(t.hemiSky, t.hemiGround, t.hemiIntensity);
+    this.hemiLight = new THREE.HemisphereLight(t.hemiSky, t.hemiGround, t.hemiIntensity * hemiMul);
     this.scene.add(this.hemiLight);
 
-    this.ambientLight = new THREE.AmbientLight(t.ambientColor, t.ambientIntensity);
+    this.ambientLight = new THREE.AmbientLight(t.ambientColor, t.ambientIntensity * ambMul);
     this.scene.add(this.ambientLight);
 
-    this.sunLight = new THREE.DirectionalLight(t.sunColor, t.sunIntensity);
+    this.sunLight = new THREE.DirectionalLight(t.sunColor, t.sunIntensity * sunMul);
     this.sunLight.position.set(t.sunPos[0], t.sunPos[1], t.sunPos[2]);
-    this.sunLight.castShadow = true;
+    this.sunLight.castShadow = !this.isFastMode;
     this.sunLight.shadow.mapSize.width = this.isMobile ? 1024 : 2048;
     this.sunLight.shadow.mapSize.height = this.isMobile ? 1024 : 2048;
     this.sunLight.shadow.camera.near = 2;
@@ -2034,21 +2180,24 @@
     var k = Math.min(1, dt * 3.2);
     var tc = this._tmpColor;
     var tv = this._tmpVec3;
+    var hemiMul = this.isFastMode ? 1.08 : 1.0;
+    var ambMul = this.isFastMode ? 1.12 : 1.0;
+    var sunMul = this.isFastMode ? 1.06 : 1.0;
 
     this.scene.background.lerp(tc.setHex(target.sky), k);
     this.scene.fog.color.lerp(tc.setHex(target.fog), k);
     this.scene.fog.density = lerp(this.scene.fog.density, target.fogDensity, k);
 
     this.sunLight.color.lerp(tc.setHex(target.sunColor), k);
-    this.sunLight.intensity = lerp(this.sunLight.intensity, target.sunIntensity + (this.focusActive ? 0.12 : 0), k);
+    this.sunLight.intensity = lerp(this.sunLight.intensity, (target.sunIntensity + (this.focusActive ? 0.12 : 0)) * sunMul, k);
     this.sunLight.position.lerp(tv.set(target.sunPos[0], target.sunPos[1], target.sunPos[2]), k);
 
     this.hemiLight.color.lerp(tc.setHex(target.hemiSky), k);
     this.hemiLight.groundColor.lerp(tc.setHex(target.hemiGround), k);
-    this.hemiLight.intensity = lerp(this.hemiLight.intensity, target.hemiIntensity, k);
+    this.hemiLight.intensity = lerp(this.hemiLight.intensity, target.hemiIntensity * hemiMul, k);
 
     this.ambientLight.color.lerp(tc.setHex(target.ambientColor), k);
-    this.ambientLight.intensity = lerp(this.ambientLight.intensity, target.ambientIntensity, k);
+    this.ambientLight.intensity = lerp(this.ambientLight.intensity, target.ambientIntensity * ambMul, k);
 
     this.cache.windowGlowMat.emissiveIntensity = lerp(
       this.cache.windowGlowMat.emissiveIntensity,
@@ -2073,24 +2222,30 @@
   };
 
   // -------------------------------------------------------------------------
-  // Continuous Sculpted Rolling Terrain + Dynamic 512x512 Desire Path Canvas
+  // Continuous Sculpted Rolling Terrain + Dynamic Path Canvas (512 fast / 1024 high)
   // -------------------------------------------------------------------------
   FoundationRendererV6.prototype._setupTerrainAndPathCanvas = function () {
     var THREE = this.THREE;
+    var size = this.pathTexSize;
+
+    this._baseTerrainFullPainted = false;
+    this._terrainRecompositeTimer = null;
+    this._terrainNeedsRepaintBase = false;
+    this._terrainFallbackTimer = null;
 
     this.terrainBaseCanvas = document.createElement('canvas');
-    this.terrainBaseCanvas.width = PATH_TEX_SIZE;
-    this.terrainBaseCanvas.height = PATH_TEX_SIZE;
-    this._paintBaseTerrainCanvas();
+    this.terrainBaseCanvas.width = size;
+    this.terrainBaseCanvas.height = size;
+    this._paintFastInitialTerrainCanvas();
 
     this.pathMaskCanvas = document.createElement('canvas');
-    this.pathMaskCanvas.width = PATH_TEX_SIZE;
-    this.pathMaskCanvas.height = PATH_TEX_SIZE;
+    this.pathMaskCanvas.width = size;
+    this.pathMaskCanvas.height = size;
     this.pathMaskCtx = this.pathMaskCanvas.getContext('2d');
 
     this.terrainFinalCanvas = document.createElement('canvas');
-    this.terrainFinalCanvas.width = PATH_TEX_SIZE;
-    this.terrainFinalCanvas.height = PATH_TEX_SIZE;
+    this.terrainFinalCanvas.width = size;
+    this.terrainFinalCanvas.height = size;
     this.terrainFinalCtx = this.terrainFinalCanvas.getContext('2d');
     this.terrainFinalCtx.drawImage(this.terrainBaseCanvas, 0, 0);
 
@@ -2098,9 +2253,10 @@
     if (THREE.sRGBEncoding !== undefined) {
       this.terrainTexture.encoding = THREE.sRGBEncoding;
     }
-    this.terrainTexture.anisotropy = 4;
+    this.terrainTexture.anisotropy = this.isFastMode ? 1 : 4;
 
-    var geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, TERRAIN_SEGMENTS, TERRAIN_SEGMENTS);
+    var segs = this.isFastMode ? 56 : TERRAIN_SEGMENTS;
+    var geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segs, segs);
     geo.rotateX(-Math.PI / 2);
 
     var pos = geo.attributes.position;
@@ -2123,20 +2279,94 @@
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
 
-    this.terrainMat = new THREE.MeshStandardMaterial({
-      map: this.terrainTexture,
-      vertexColors: true,
-      roughness: 0.92,
-      metalness: 0.0
-    });
+    this.terrainMat = this.isFastMode
+      ? new THREE.MeshLambertMaterial({
+          map: this.terrainTexture,
+          vertexColors: true
+        })
+      : new THREE.MeshStandardMaterial({
+          map: this.terrainTexture,
+          vertexColors: true,
+          roughness: 0.92,
+          metalness: 0.0
+        });
 
     this.terrainMesh = new THREE.Mesh(geo, this.terrainMat);
-    this.terrainMesh.receiveShadow = true;
+    this.terrainMesh.receiveShadow = !this.isFastMode;
     this.terrainMesh.matrixAutoUpdate = false;
     this.terrainMesh.updateMatrix();
     this.scene.add(this.terrainMesh);
 
     this._loadTerrainSurfaceImages();
+  };
+
+  FoundationRendererV6.prototype._paintFastInitialTerrainCanvas = function () {
+    var ctx = this.terrainBaseCanvas.getContext('2d');
+    var size = this.pathTexSize;
+    var pxU = size / WORLD_SIZE;
+
+    // Fast 2D sunlit meadow base gradient (~1-2ms instead of synchronous 1M-pixel loop)
+    if (typeof ctx.createLinearGradient === 'function') {
+      var grad = ctx.createLinearGradient(0, 0, size, size);
+      grad.addColorStop(0, '#7ca850');
+      grad.addColorStop(0.5, '#8ab45c');
+      grad.addColorStop(1, '#75a04a');
+      ctx.fillStyle = grad;
+    } else {
+      ctx.fillStyle = '#84ae56';
+    }
+    ctx.fillRect(0, 0, size, size);
+
+    // Subtle sunlit warm village center clearing
+    if (typeof ctx.createRadialGradient === 'function') {
+      var cGrad = ctx.createRadialGradient(size * 0.5, size * 0.5, 0, size * 0.5, size * 0.5, size * 0.14);
+      cGrad.addColorStop(0, 'rgba(218, 226, 152, 0.24)');
+      cGrad.addColorStop(1, 'rgba(218, 226, 152, 0)');
+      ctx.fillStyle = cGrad;
+      ctx.fillRect(0, 0, size, size);
+    }
+
+    // Winding river sandbank + riverbed polyline
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    var steps = 56;
+    for (var i = 0; i <= steps; i++) {
+      var z = (i / steps) * WORLD_SIZE - WORLD_HALF;
+      var rx = getRiverCenter(z);
+      var uv = worldToPathUV(rx, z);
+      var px = uv.u * size;
+      var py = uv.v * size;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.strokeStyle = '#c8b37b';
+    ctx.lineWidth = 8.9 * pxU;
+    ctx.stroke();
+
+    ctx.strokeStyle = '#5c7e76';
+    ctx.lineWidth = 6.1 * pxU;
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  FoundationRendererV6.prototype._scheduleTerrainRecomposite = function (needsRepaintBase) {
+    if (this.destroyed) return;
+    if (needsRepaintBase) this._terrainNeedsRepaintBase = true;
+    if (this._terrainRecompositeTimer) {
+      global.clearTimeout(this._terrainRecompositeTimer);
+    }
+    var self = this;
+    this._terrainRecompositeTimer = global.setTimeout(function () {
+      self._terrainRecompositeTimer = null;
+      if (self.destroyed) return;
+      if (self._terrainNeedsRepaintBase) {
+        self._terrainNeedsRepaintBase = false;
+        self._baseTerrainFullPainted = true;
+        self._paintBaseTerrainCanvas();
+      }
+      self._recompositePathTexture();
+    }, 50);
   };
 
   FoundationRendererV6.prototype._buildTintedPatternCanvas = function (img, size, tintRgba) {
@@ -2155,6 +2385,17 @@
   FoundationRendererV6.prototype._loadTerrainSurfaceImages = function () {
     if (typeof Image === 'undefined') return;
     var self = this;
+    var texScale = this.pathTexSize / 1024;
+    var grassSize = Math.max(64, Math.round(256 * texScale));
+    var roadPatSize = Math.max(32, Math.round(128 * texScale));
+
+    // Offline / stalled image fallback: ensure single full blended pass runs if grass_meadow.png doesn't arrive
+    this._terrainFallbackTimer = global.setTimeout(function () {
+      self._terrainFallbackTimer = null;
+      if (self.destroyed || self._baseTerrainFullPainted) return;
+      self._scheduleTerrainRecomposite(true);
+    }, 300);
+
     var specs = [
       { key: 'grass',  url: 'assets/textures/grass_meadow.png' },
       { key: 'cobble', url: 'assets/textures/road_cobble.png' },
@@ -2167,26 +2408,40 @@
         img.onload = function () {
           if (self.destroyed) return;
           if (sp.key === 'grass') {
-            self._grassPatternCanvas = self._buildTintedPatternCanvas(img, 256, null);
-            self._paintBaseTerrainCanvas();
+            if (self._terrainFallbackTimer) {
+              global.clearTimeout(self._terrainFallbackTimer);
+              self._terrainFallbackTimer = null;
+            }
+            self._grassPatternCanvas = self._buildTintedPatternCanvas(img, grassSize, null);
+            self._scheduleTerrainRecomposite(true);
+            return;
           } else if (sp.key === 'cobble') {
-            var cobbleC = self._buildTintedPatternCanvas(img, 128, null);
-            var dirtC = self._buildTintedPatternCanvas(img, 128, 'rgba(208, 174, 122, 0.56)');
-            var blvdC = self._buildTintedPatternCanvas(img, 128, 'rgba(136, 148, 162, 0.44)');
+            var cobbleC = self._buildTintedPatternCanvas(img, roadPatSize, null);
+            var dirtC = self._buildTintedPatternCanvas(img, roadPatSize, 'rgba(208, 174, 122, 0.56)');
+            var blvdC = self._buildTintedPatternCanvas(img, roadPatSize, 'rgba(136, 148, 162, 0.44)');
             self._nanoRoadPatterns.cobble = self.terrainFinalCtx.createPattern(cobbleC, 'repeat');
             self._nanoRoadPatterns.dirt = self.terrainFinalCtx.createPattern(dirtC, 'repeat');
             self._nanoRoadPatterns.boulevard = self.terrainFinalCtx.createPattern(blvdC, 'repeat');
           } else if (sp.key === 'brick') {
-            var brickC = self._buildTintedPatternCanvas(img, 128, null);
+            var brickC = self._buildTintedPatternCanvas(img, roadPatSize, null);
             self._nanoRoadPatterns.brick = self.terrainFinalCtx.createPattern(brickC, 'repeat');
           } else if (sp.key === 'marble') {
-            var marbleC = self._buildTintedPatternCanvas(img, 128, null);
+            var marbleC = self._buildTintedPatternCanvas(img, roadPatSize, null);
             self._nanoRoadPatterns.marble = self.terrainFinalCtx.createPattern(marbleC, 'repeat');
           }
-          self._recompositePathTexture();
+          self._scheduleTerrainRecomposite(false);
         };
         img.onerror = function () {
-          // Keep procedural fallback if image is unavailable
+          if (self.destroyed) return;
+          if (sp.key === 'grass') {
+            if (self._terrainFallbackTimer) {
+              global.clearTimeout(self._terrainFallbackTimer);
+              self._terrainFallbackTimer = null;
+            }
+            if (!self._baseTerrainFullPainted) {
+              self._scheduleTerrainRecomposite(true);
+            }
+          }
         };
         img.src = sp.url;
       })(specs[i]);
@@ -2195,7 +2450,7 @@
 
   FoundationRendererV6.prototype._paintBaseTerrainCanvas = function () {
     var ctx = this.terrainBaseCanvas.getContext('2d');
-    var size = PATH_TEX_SIZE;
+    var size = this.pathTexSize;
     var hasGrassTex = !!this._grassPatternCanvas;
     var img;
     if (hasGrassTex) {
@@ -2359,7 +2614,8 @@
   }
 
   FoundationRendererV6.prototype._recompositePathTexture = function () {
-    var ctx = this.terrainFinalCtx, size = PATH_TEX_SIZE, pxU = size / WORLD_SIZE;
+    var ctx = this.terrainFinalCtx, size = this.pathTexSize, pxU = size / WORLD_SIZE;
+    var blurScale = size / 1024;
     var pal = ERA_PATH_PALETTES[this.currentEra] || ERA_PATH_PALETTES[1];
     var nano = this._nanoRoadPatterns || {};
 
@@ -2372,7 +2628,7 @@
       ctx.fillRect(0, 0, size, size);
     }
 
-    if (!this._pathScratchCanvas) {
+    if (!this._pathScratchCanvas || this._pathScratchCanvas.width !== size) {
       this._pathScratchCanvas = document.createElement('canvas');
       this._pathScratchCanvas.width = size;
       this._pathScratchCanvas.height = size;
@@ -2387,7 +2643,7 @@
     if (bldgs && bldgs.length > 0) {
       sctx.clearRect(0, 0, size, size);
       sctx.save();
-      sctx.filter = 'blur(5px)';
+      sctx.filter = 'blur(' + (5 * blurScale).toFixed(1) + 'px)';
       sctx.fillStyle = '#ffffff';
       var hasUrban = false;
       for (var bi = 0; bi < bldgs.length; bi++) {
@@ -2464,7 +2720,7 @@
           sctx.clearRect(0, 0, size, size);
           sctx.globalCompositeOperation = 'source-over';
           sctx.save();
-          sctx.filter = 'blur(3.5px)';
+          sctx.filter = 'blur(' + (3.5 * blurScale).toFixed(1) + 'px)';
           sctx.fillStyle = 'rgba(255,255,255,0.88)';
           drawPass(sctx, list, cfg, cfg.swPad);
           sctx.restore();
@@ -2475,11 +2731,11 @@
           ctx.save(); ctx.globalAlpha = 0.78; ctx.drawImage(this._pathScratchCanvas, 0, 0); ctx.restore();
         }
 
-        // Dedicated feathered alpha mask: soft blur(4px) transition skirt + crisp interior core
+        // Dedicated feathered alpha mask: soft blur transition skirt + crisp interior core
         sctx.clearRect(0, 0, size, size);
         sctx.globalCompositeOperation = 'source-over';
         sctx.save();
-        sctx.filter = 'blur(4px)';
+        sctx.filter = 'blur(' + (4 * blurScale).toFixed(1) + 'px)';
         sctx.fillStyle = 'rgba(255,255,255,0.92)';
         drawPass(sctx, list, cfg, cfg.pad * 1.15);
         sctx.restore();
@@ -2503,6 +2759,36 @@
         sctx.globalCompositeOperation = 'source-over';
         ctx.drawImage(this._pathScratchCanvas, 0, 0);
       }
+    }
+
+    // 4. Baked Soft Building Contact Shadows (0.00ms/frame grounded 3D depth with real-time shadows OFF)
+    if (this.isFastMode && bldgs && bldgs.length > 0 && typeof ctx.createRadialGradient === 'function') {
+      ctx.save();
+      for (var csi = 0; csi < bldgs.length; csi++) {
+        var csb = bldgs[csi];
+        if (!csb || typeof csb.x !== 'number' || typeof csb.z !== 'number') continue;
+        if (csb.buildProgress !== undefined && csb.buildProgress < 0.99) continue;
+        var csType = normalizeBuildId(csb.type || csb.buildingId || csb.id || '');
+        var csRad = csb.radius || lookupBuildingRadius(csType);
+        var csUv = worldToPathUV(csb.x + 0.35, csb.z + 0.30);
+        var csx = csUv.u * size;
+        var csy = csUv.v * size;
+        var rxPx = Math.max(4, csRad * 1.12 * pxU);
+        var ryPx = Math.max(4, csRad * 0.96 * pxU);
+        ctx.save();
+        ctx.translate(csx, csy);
+        ctx.scale(1, ryPx / rxPx);
+        var csGrad = ctx.createRadialGradient(0, 0, rxPx * 0.12, 0, 0, rxPx);
+        csGrad.addColorStop(0, 'rgba(36, 46, 28, 0.24)');
+        csGrad.addColorStop(0.58, 'rgba(36, 46, 28, 0.13)');
+        csGrad.addColorStop(1, 'rgba(36, 46, 28, 0)');
+        ctx.fillStyle = csGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, rxPx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
     }
 
     this.terrainTexture.needsUpdate = true;
@@ -2569,7 +2855,9 @@
   // -------------------------------------------------------------------------
   FoundationRendererV6.prototype._setupRiverAndBridge = function () {
     var THREE = this.THREE;
-    var geo = new THREE.PlaneGeometry(16.5, 112, 10, 96);
+    var geo = this.isFastMode
+      ? new THREE.PlaneGeometry(16.5, 112, 4, 48)
+      : new THREE.PlaneGeometry(16.5, 112, 10, 96);
     geo.rotateX(-Math.PI / 2);
 
     var pos = geo.attributes.position;
@@ -2583,18 +2871,26 @@
     }
     geo.computeVertexNormals();
 
-    this.waterMat = new THREE.MeshPhongMaterial({
-      color: THEMES.day.waterColor,
-      emissive: THEMES.day.waterEmissive,
-      specular: 0xdff6ff,
-      shininess: 85,
-      transparent: true,
-      opacity: 0.84,
-      flatShading: true
-    });
+    this.waterMat = this.isFastMode
+      ? new THREE.MeshLambertMaterial({
+          color: THEMES.day.waterColor,
+          emissive: THEMES.day.waterEmissive,
+          emissiveIntensity: 0.9,
+          transparent: true,
+          opacity: 0.84
+        })
+      : new THREE.MeshPhongMaterial({
+          color: THEMES.day.waterColor,
+          emissive: THEMES.day.waterEmissive,
+          specular: 0xdff6ff,
+          shininess: 85,
+          transparent: true,
+          opacity: 0.84,
+          flatShading: true
+        });
 
     this.waterMesh = new THREE.Mesh(geo, this.waterMat);
-    this.waterMesh.receiveShadow = true;
+    this.waterMesh.receiveShadow = !this.isFastMode;
     this.waterMesh.matrixAutoUpdate = false;
     this.waterMesh.updateMatrix();
     this.scene.add(this.waterMesh);
@@ -2895,9 +3191,14 @@
     var trunkMat = cache.mat(0x69472c);
     var pineGreens = [0x3b7843, 0x46874a, 0x2f6639, 0x4f9148];
     var oakGreens = [0x5ea145, 0x73b349, 0x528f3d, 0x86ba4c];
+    var maxTrees = this.isFastMode ? 150 : 300;
+    var maxRocks = this.isFastMode ? 36 : 80;
+    var maxBushes = this.isFastMode ? 24 : 64;
+    var oakDetail = this.isFastMode ? 0 : 1;
+    var pineSegs = this.isFastMode ? 6 : 7;
 
     var attempts = 0;
-    while (this.trees.length < 300 && attempts < 3600) {
+    while (this.trees.length < maxTrees && attempts < 3600) {
       attempts++;
       var x = (rand() - 0.5) * 102;
       var z = (rand() - 0.5) * 102;
@@ -2929,25 +3230,25 @@
         treeType = 'pine';
         var pm = cache.mat(pineGreens[Math.floor(rand() * pineGreens.length)], { flatShading: true });
         tg.add(makeMesh(THREE, cache.cyl(0.11, 0.18, 0.75, 6), trunkMat, 0, 0.36, 0));
-        var c1 = makeMesh(THREE, cache.cone(0.76, 1.15, 7), pm, 0, 1.05, 0);
-        var c2 = makeMesh(THREE, cache.cone(0.58, 0.98, 7), pm, 0, 1.68, 0);
-        var c3 = makeMesh(THREE, cache.cone(0.36, 0.72, 7), pm, 0, 2.22, 0);
+        var c1 = makeMesh(THREE, cache.cone(0.76, 1.15, pineSegs), pm, 0, 1.05, 0);
+        var c2 = makeMesh(THREE, cache.cone(0.58, 0.98, pineSegs), pm, 0, 1.68, 0);
+        var c3 = makeMesh(THREE, cache.cone(0.36, 0.72, pineSegs), pm, 0, 2.22, 0);
         tg.add(c1); tg.add(c2); tg.add(c3);
         foliageMeshes.push(c1, c2, c3);
       } else if (kind < 0.88) {
         treeType = 'oak';
         var om = cache.mat(oakGreens[Math.floor(rand() * oakGreens.length)], { flatShading: true });
         tg.add(makeMesh(THREE, cache.cyl(0.13, 0.21, 0.95, 6), trunkMat, 0, 0.46, 0));
-        var o1 = makeMesh(THREE, cache.ico(0.72, 1), om, 0, 1.48, 0);
-        var o2 = makeMesh(THREE, cache.ico(0.52, 1), om, 0.44, 1.28, 0.22);
-        var o3 = makeMesh(THREE, cache.ico(0.48, 1), om, -0.38, 1.32, -0.25);
+        var o1 = makeMesh(THREE, cache.ico(0.72, oakDetail), om, 0, 1.48, 0);
+        var o2 = makeMesh(THREE, cache.ico(0.52, oakDetail), om, 0.44, 1.28, 0.22);
+        var o3 = makeMesh(THREE, cache.ico(0.48, oakDetail), om, -0.38, 1.32, -0.25);
         tg.add(o1); tg.add(o2); tg.add(o3);
         foliageMeshes.push(o1, o2, o3);
       } else {
         treeType = 'cypress';
         var cm = cache.mat(0x3a6e42, { flatShading: true });
         tg.add(makeMesh(THREE, cache.cyl(0.08, 0.13, 0.65, 6), trunkMat, 0, 0.32, 0));
-        var cy1 = makeMesh(THREE, cache.cone(0.42, 2.15, 7), cm, 0, 1.55, 0);
+        var cy1 = makeMesh(THREE, cache.cone(0.42, 2.15, pineSegs), cm, 0, 1.55, 0);
         tg.add(cy1);
         foliageMeshes.push(cy1);
       }
@@ -2974,7 +3275,7 @@
     var berryMat = cache.mat(0xd44646);
 
     var propsTempGroup = new THREE.Group();
-    for (var b = 0; b < 80; b++) {
+    for (var b = 0; b < maxRocks; b++) {
       var rx = (rand() - 0.5) * 96;
       var rz = (rand() - 0.5) * 96;
       if (Math.sqrt(rx * rx + rz * rz) < 6.5 || Math.abs(rx - getRiverCenter(rz)) < 3.8) continue;
@@ -2983,7 +3284,7 @@
       propsTempGroup.add(rock);
     }
 
-    for (var f = 0; f < 64; f++) {
+    for (var f = 0; f < maxBushes; f++) {
       var bx = (rand() - 0.5) * 90;
       var bz = (rand() - 0.5) * 90;
       if (Math.sqrt(bx * bx + bz * bz) < 5.5 || Math.abs(bx - getRiverCenter(bz)) < 4.1) continue;
@@ -3184,14 +3485,22 @@
       this.ghostRing.geometry = new THREE.RingGeometry(rRad * 0.92, rRad * 1.16, 28);
       this.ghostRingMat.opacity = 0.62;
 
-      var roadGhostMat = new THREE.MeshStandardMaterial({
-        color: cfg.color,
-        emissive: 0x16a34a,
-        emissiveIntensity: 0.25,
-        transparent: true,
-        opacity: 0.68,
-        roughness: 0.7
-      });
+      var roadGhostMat = this.isFastMode
+        ? new THREE.MeshLambertMaterial({
+            color: cfg.color,
+            emissive: 0x16a34a,
+            emissiveIntensity: 0.25,
+            transparent: true,
+            opacity: 0.68
+          })
+        : new THREE.MeshStandardMaterial({
+            color: cfg.color,
+            emissive: 0x16a34a,
+            emissiveIntensity: 0.25,
+            transparent: true,
+            opacity: 0.68,
+            roughness: 0.7
+          });
       var rg = new THREE.Group();
       rg.add(makeMesh(THREE, this.cache.box(rw, 0.08, halfBody * 2), roadGhostMat, 0, 0.08, 0, 0, 0, 0, false));
       rg.add(makeMesh(THREE, this.cache.cyl(rRad, rRad, 0.08, 16), roadGhostMat, 0, 0.08, -halfBody, 0, 0, 0, false));
@@ -3211,14 +3520,22 @@
 
     var ghostLevel = (isLandmark || (buildingId && String(buildingId).indexOf('landmark:') === 0) || isLandmarkId(cleanId)) ? 3 : 1;
     var preview = buildBuildingModel(THREE, this.cache, this.helpers, cleanId, this.currentEra, ghostLevel, 1);
-    var ghostMat = new THREE.MeshStandardMaterial({
-      color: 0x86efac,
-      emissive: 0x16a34a,
-      emissiveIntensity: 0.28,
-      transparent: true,
-      opacity: 0.56,
-      roughness: 0.5
-    });
+    var ghostMat = this.isFastMode
+      ? new THREE.MeshLambertMaterial({
+          color: 0x86efac,
+          emissive: 0x16a34a,
+          emissiveIntensity: 0.28,
+          transparent: true,
+          opacity: 0.56
+        })
+      : new THREE.MeshStandardMaterial({
+          color: 0x86efac,
+          emissive: 0x16a34a,
+          emissiveIntensity: 0.28,
+          transparent: true,
+          opacity: 0.56,
+          roughness: 0.5
+        });
     preview.updateMatrixWorld(true);
     var ghostItems = [];
     var uncachedGhostGeos = [];
@@ -3710,7 +4027,8 @@
   // -------------------------------------------------------------------------
   FoundationRendererV6.prototype._syncShips = function (ships) {
     var seen = {};
-    for (var i = 0; i < ships.length; i++) {
+    var maxS = this.isFastMode ? Math.min(2, ships.length) : ships.length;
+    for (var i = 0; i < maxS; i++) {
       var s = ships[i];
       var sid = String(s.id !== undefined ? s.id : ('ship_' + i));
       seen[sid] = true;
@@ -4053,7 +4371,8 @@
 
   FoundationRendererV6.prototype._syncVillagers = function (villagers) {
     var seen = {};
-    for (var i = 0; i < villagers.length; i++) {
+    var maxV = this.isFastMode ? Math.min(14, villagers.length) : villagers.length;
+    for (var i = 0; i < maxV; i++) {
       var v = villagers[i];
       var vid = String(v.id !== undefined ? v.id : (v.uid !== undefined ? v.uid : i));
       var role = v.role || 'villager';
@@ -4291,7 +4610,8 @@
 
   FoundationRendererV6.prototype._syncVehicles = function (vehicles) {
     var seen = {};
-    for (var i = 0; i < vehicles.length; i++) {
+    var maxVeh = this.isFastMode ? Math.min(3, vehicles.length) : vehicles.length;
+    for (var i = 0; i < maxVeh; i++) {
       var v = vehicles[i];
       var vid = String(v.id !== undefined ? v.id : ('veh_' + i));
       var kind = v.kind || 'horse_rider';
@@ -4483,7 +4803,8 @@
   };
 
   FoundationRendererV6.prototype._spawnSmokePuff = function (x, y, z) {
-    if (this.particles.length > 130) return;
+    var maxSmoke = this.isFastMode ? 35 : 130;
+    if (this.particles.length > maxSmoke) return;
     var mat = this.cache.mat(0xf5f2eb, { transparent: true, opacity: 0.52, roughness: 1.0 });
     var m = new this.THREE.Mesh(this.cache.ico(0.15, 0), mat);
     m.position.set(x, y, z);
@@ -4573,7 +4894,7 @@
       );
     }
 
-    var count = 56;
+    var count = this.isFastMode ? 24 : 56;
     var cx = this.panX || 0;
     var cz = this.panZ || 0;
     for (var i = 0; i < count; i++) {
@@ -4639,7 +4960,8 @@
   };
 
   FoundationRendererV6.prototype._spawnFestivalSparkle = function (x, y, z) {
-    if (this.destroyed || this.particles.length > 150) return;
+    var maxFest = this.isFastMode ? 45 : 150;
+    if (this.destroyed || this.particles.length > maxFest) return;
     var THREE = this.THREE;
     var colors = [0xffd84d, 0xffbe2e, 0xff7aa8, 0xfff1a8];
     var geo = this.cache.ico(0.095, 0);
@@ -4907,6 +5229,20 @@
 
     this._onResize = function () { self.resize(); };
 
+    this._onContextLost = function (e) {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      self._contextLost = true;
+    };
+
+    this._onContextRestored = function () {
+      self._contextLost = false;
+      self._cityBatchDirty = true;
+      self._shadowDirty = true;
+      if (self.terrainTexture) self.terrainTexture.needsUpdate = true;
+    };
+
+    this.canvas.addEventListener('webglcontextlost', this._onContextLost, false);
+    this.canvas.addEventListener('webglcontextrestored', this._onContextRestored, false);
     this.canvas.addEventListener('contextmenu', this._onContextMenu);
     this.canvas.addEventListener('pointerdown', this._onPointerDown);
     global.addEventListener('pointermove', this._onPointerMove);
@@ -5104,8 +5440,13 @@
       this._updateTerritoryRing(this.visualTerritoryRadius);
     }
 
-    // River ripples (throttle to every 2nd frame on mobile to halve GPU vertex uploads)
-    if (!this.isMobile || (this._frameCounter % 2 === 0)) {
+    // River ripples (fastMode: zero CPU vertex loop / GPU uploads — gentle shimmer pulse)
+    if (this.isFastMode) {
+      if (this.waterMat) {
+        this.waterMat.emissiveIntensity = 0.85 + Math.sin(this.elapsedTime * 1.9) * 0.22;
+        this.waterMat.opacity = 0.82 + Math.cos(this.elapsedTime * 1.3) * 0.03;
+      }
+    } else if (!this.isMobile || (this._frameCounter % 2 === 0)) {
       var wPos = this.waterMesh.geometry.attributes.position;
       for (var wi = 0; wi < wPos.count; wi++) {
         var ripple = Math.sin(wPos.getZ(wi) * 0.9 - this.elapsedTime * 2.4 + wPos.getX(wi) * 0.6) * 0.028;
@@ -5116,7 +5457,8 @@
 
     // Building animations (spinners, waterwheels, glowEmbers, banners, chimneys, clockHands, sparkles)
     this.smokeTimer += dt;
-    var emitSmoke = this.smokeTimer >= 0.7;
+    var smokeInterval = this.isFastMode ? 1.6 : 0.7;
+    var emitSmoke = this.smokeTimer >= smokeInterval;
     if (emitSmoke) this.smokeTimer = 0;
     var tNow = this.elapsedTime;
 
@@ -5444,16 +5786,25 @@
       }
     }
 
-    if (this.isMobile) {
-      if (this._shadowDirty || (this._frameCounter % 6 === 0)) {
-        this.renderer.shadowMap.needsUpdate = true;
+    if (this.renderer.shadowMap.enabled) {
+      if (this.isMobile) {
+        if (this._shadowDirty || (this._frameCounter % 6 === 0)) {
+          this.renderer.shadowMap.needsUpdate = true;
+          this._shadowDirty = false;
+        }
+      } else if (this._shadowDirty) {
         this._shadowDirty = false;
       }
-    } else if (this._shadowDirty) {
+    } else {
       this._shadowDirty = false;
     }
 
-    this.renderer.render(this.scene, this.camera);
+    if (!this._contextLost) {
+      if (this._cityBatchDirty) {
+        this._rebuildCityStaticBatch();
+      }
+      this.renderer.render(this.scene, this.camera);
+    }
     this._renderOverlay2D(dt);
   };
 
@@ -5541,6 +5892,9 @@
       calls: info && info.render ? info.render.calls : 0,
       triangles: info && info.render ? info.render.triangles : 0,
       geometries: info && info.memory ? info.memory.geometries : 0,
+      programs: info && info.programs ? info.programs.length : 0,
+      qualityMode: this.qualityMode,
+      shadowsEnabled: !!(this.renderer && this.renderer.shadowMap && this.renderer.shadowMap.enabled),
       cityBatchMeshes: this._cityStaticBatchGroup ? this._cityStaticBatchGroup.children.length : 0,
       forestBatchMeshes: this._forestBatchGroup ? this._forestBatchGroup.children.length : 0,
       propsBatchMeshes: this._propsBatchGroup ? this._propsBatchGroup.children.length : 0,
@@ -5557,7 +5911,17 @@
       global.cancelAnimationFrame(this._rafId);
       this._rafId = 0;
     }
+    if (this._terrainRecompositeTimer) {
+      global.clearTimeout(this._terrainRecompositeTimer);
+      this._terrainRecompositeTimer = null;
+    }
+    if (this._terrainFallbackTimer) {
+      global.clearTimeout(this._terrainFallbackTimer);
+      this._terrainFallbackTimer = null;
+    }
 
+    this.canvas.removeEventListener('webglcontextlost', this._onContextLost, false);
+    this.canvas.removeEventListener('webglcontextrestored', this._onContextRestored, false);
     this.canvas.removeEventListener('contextmenu', this._onContextMenu);
     this.canvas.removeEventListener('pointerdown', this._onPointerDown);
     global.removeEventListener('pointermove', this._onPointerMove);
