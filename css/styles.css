@@ -865,6 +865,21 @@ body {
   border-color: rgba(255, 206, 188, 0.62);
 }
 
+.tv6-app .tv6-fs-only {
+  display: none !important;
+}
+
+.tv6-app.is-stage-fullscreen .tv6-fs-only {
+  display: inline-flex !important;
+}
+
+.tv6-app .tv6-float-btn#tv6-btn-fs-orient.is-active,
+.tv6-app.is-fs-css-landscape .tv6-float-btn#tv6-btn-fs-orient {
+  background: rgba(196, 132, 36, 0.92);
+  border-color: rgba(255, 228, 168, 0.72);
+  color: #fffdf7;
+}
+
 .tv6-app .tv6-label-short {
   display: none;
 }
@@ -890,9 +905,38 @@ body {
   border: none !important;
 }
 
-.tv6-app.is-stage-fullscreen .tv6-float-tl,
+/* CSS 90-deg Landscape Panorama Fallback (when OS/browser blocks screen.orientation.lock) */
+.tv6-app.is-stage-fullscreen.is-fs-css-landscape #tv6-stage-viewport {
+  top: 50% !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 100vh !important;
+  width: 100dvh !important;
+  height: 100vw !important;
+  min-height: 100vw !important;
+  transform: translate(-50%, -50%) rotate(90deg) !important;
+  transform-origin: center center !important;
+}
+
+.tv6-app.is-stage-fullscreen .tv6-float-tl {
+  top: calc(10px + env(safe-area-inset-top));
+  left: calc(10px + env(safe-area-inset-left));
+}
+
 .tv6-app.is-stage-fullscreen .tv6-float-tr {
   top: calc(10px + env(safe-area-inset-top));
+  right: calc(10px + env(safe-area-inset-right));
+}
+
+.tv6-app.is-stage-fullscreen .tv6-stage-hint {
+  right: calc(10px + env(safe-area-inset-right));
+  bottom: calc(10px + env(safe-area-inset-bottom));
+}
+
+.tv6-app.is-stage-fullscreen .tv6-inspector {
+  left: calc(10px + env(safe-area-inset-left));
+  bottom: calc(10px + env(safe-area-inset-bottom));
 }
 
 /* Build Mode Banner */
@@ -3506,9 +3550,34 @@ body {
   .tv6-app .tv6-hud:not(.is-hud-expanded) .tv6-xp-wrap,
   .tv6-app .tv6-hud:not(.is-hud-expanded) .tv6-hud-right,
   .tv6-app .tv6-hud:not(.is-hud-expanded) .tv6-res-pill.is-extra-res,
-  .tv6-app .tv6-hud:not(.is-hud-expanded) .tv6-territory-wrap,
-  .tv6-app .tv6-hud:not(.is-hud-expanded) .tv6-specialty-bar {
+  .tv6-app .tv6-hud:not(.is-hud-expanded) .tv6-territory-wrap {
     display: none;
+  }
+
+  /* Keep ALL unlocked specialty resources visible cleanly when Mobile HUD is collapsed */
+  .tv6-app .tv6-hud:not(.is-hud-expanded) .tv6-specialty-bar {
+    display: flex;
+    padding-top: 3px;
+    border-top: 1px dashed rgba(112, 84, 52, 0.14);
+    gap: 4px;
+  }
+
+  .tv6-app .tv6-hud:not(.is-hud-expanded) .tv6-spec-chips {
+    gap: 4px;
+    width: 100%;
+  }
+
+  .tv6-app .tv6-hud:not(.is-hud-expanded) .tv6-spec-label,
+  .tv6-app .tv6-hud:not(.is-hud-expanded) .tv6-spec-name,
+  .tv6-app .tv6-hud:not(.is-hud-expanded) .tv6-spec-rate,
+  .tv6-app .tv6-hud:not(.is-hud-expanded) .tv6-spec-teaser {
+    display: none;
+  }
+
+  .tv6-app .tv6-hud:not(.is-hud-expanded) .tv6-spec-chip {
+    padding: 2px 6px;
+    font-size: 11px;
+    border-radius: 7px;
   }
 
   /* Expanded HUD Drawer on Mobile */
@@ -4841,5 +4910,36 @@ body {
   .tv6-app .tv6-offline-res-chip {
     font-size: 11.5px;
     padding: 4px 8px;
+  }
+}
+
+/* Mobile Landscape Comfort Polish (both fullscreen & regular horizontal holding) */
+@media (orientation: landscape) and (max-height: 540px) {
+  .tv6-app:not(.is-stage-fullscreen) {
+    padding: 6px calc(8px + env(safe-area-inset-right)) 10px calc(8px + env(safe-area-inset-left));
+    gap: 6px;
+  }
+
+  .tv6-app:not(.is-stage-fullscreen) .tv6-hud {
+    padding: 6px 10px;
+    gap: 5px;
+  }
+
+  .tv6-app:not(.is-stage-fullscreen) #tv6-stage-viewport {
+    min-height: 220px;
+    height: clamp(220px, 60dvh, 320px);
+  }
+
+  .tv6-app.is-stage-fullscreen .tv6-float-btn {
+    min-height: 32px;
+    height: 32px;
+    padding: 4px 9px;
+    font-size: 11.5px;
+  }
+
+  .tv6-app.is-stage-fullscreen .tv6-float-btn.is-icon {
+    width: 32px;
+    min-width: 32px;
+    padding: 0;
   }
 }

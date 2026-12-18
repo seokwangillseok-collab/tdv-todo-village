@@ -3579,6 +3579,26 @@
       self._touchG.prevMidY = ps.midY;
     }
 
+    function isRotated90() {
+      return !!(self.container && self.container.closest && self.container.closest('.is-fs-css-landscape'));
+    }
+    function mapDelta(dx, dy) {
+      return isRotated90() ? { x: dy, y: -dx } : { x: dx, y: dy };
+    }
+    function setPointerNdcFromClient(clientX, clientY) {
+      var rect = self.canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      if (isRotated90()) {
+        var u = (clientY - rect.top) / rect.height;
+        var v = 1 - (clientX - rect.left) / rect.width;
+        self.pointerNDC.x = u * 2 - 1;
+        self.pointerNDC.y = -(v * 2 - 1);
+      } else {
+        self.pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        self.pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      }
+    }
+
     this._onTouchDown = function (e) {
       var G = self._touchG;
       self._activePointers[e.pointerId] = { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY };
@@ -3607,14 +3627,16 @@
         if (G.prevDist > 1 && ps.dist > 1) {
           self.camSpherical.targetRadius = clamp(self.camSpherical.targetRadius * (G.prevDist / ps.dist), 10, 82);
         }
-        panByPixels(ps.midX - G.prevMidX, ps.midY - G.prevMidY);
+        var panD = mapDelta(ps.midX - G.prevMidX, ps.midY - G.prevMidY);
+        panByPixels(panD.x, panD.y);
         G.prevDist = ps.dist;
         G.prevMidX = ps.midX;
         G.prevMidY = ps.midY;
       } else if (n === 1) {
         if (Math.hypot(e.clientX - P.startX, e.clientY - P.startY) >= 10) G.moved = true;
-        var dx = e.clientX - G.lastX;
-        var dy = e.clientY - G.lastY;
+        var d1 = mapDelta(e.clientX - G.lastX, e.clientY - G.lastY);
+        var dx = d1.x;
+        var dy = d1.y;
         if (G.moved) {
           if (self.cameraMode === 'pan') {
             panByPixels(dx, dy);
@@ -3645,9 +3667,7 @@
         R.startX = R.x;
         R.startY = R.y;
       } else if (e.type === 'pointerup' && !G.pinched && !G.moved && Date.now() - G.t0 < 320) {
-        var rect = self.canvas.getBoundingClientRect();
-        self.pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        self.pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        setPointerNdcFromClient(e.clientX, e.clientY);
         self._handleClick();
       }
     };
@@ -3675,21 +3695,18 @@
         if (self._activePointers[e.pointerId]) {
           self._onTouchMove(e);
           if (self.buildMode && touchIds().length === 1) {
-            var r0 = self.canvas.getBoundingClientRect();
-            self.pointerNDC.x = ((e.clientX - r0.left) / r0.width) * 2 - 1;
-            self.pointerNDC.y = -((e.clientY - r0.top) / r0.height) * 2 + 1;
+            setPointerNdcFromClient(e.clientX, e.clientY);
             self._updateGhostHover();
           }
         }
         return;
       }
-      var rect = self.canvas.getBoundingClientRect();
-      self.pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      self.pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      setPointerNdcFromClient(e.clientX, e.clientY);
 
       if (self._drag.active) {
-        var dx = e.clientX - self._drag.lastX;
-        var dy = e.clientY - self._drag.lastY;
+        var md = mapDelta(e.clientX - self._drag.lastX, e.clientY - self._drag.lastY);
+        var dx = md.x;
+        var dy = md.y;
         if (Math.hypot(e.clientX - self._drag.startX, e.clientY - self._drag.startY) >= 6) {
           self._drag.moved = true;
         }
@@ -3723,9 +3740,7 @@
       }
 
       if (wasLeft && !self._drag.moved && e.type !== 'pointercancel') {
-        var rect = self.canvas.getBoundingClientRect();
-        self.pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        self.pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        setPointerNdcFromClient(e.clientX, e.clientY);
         self._handleClick();
       }
     };

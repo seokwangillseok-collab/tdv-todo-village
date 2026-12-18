@@ -565,6 +565,8 @@
       theme: 'day',
       stageFullscreen: false,
       nativeFullscreenEntered: false,
+      fsCssLandscape: false,
+      fsOrientationLocked: false,
       authOpen: false,
       authMode: 'signup',
       onboardingOpen: false,
@@ -3082,27 +3084,140 @@
       }
     }
 
+    function scheduleRendererResize() {
+      triggerRendererResize();
+      requestAnimationFrame(triggerRendererResize);
+      setTimeout(triggerRendererResize, 120);
+      setTimeout(triggerRendererResize, 320);
+    }
+
+    function isHardwareLandscape() {
+      return window.innerWidth > window.innerHeight;
+    }
+
+    function unlockScreenOrientation() {
+      uiState.fsOrientationLocked = false;
+      try {
+        if (window.screen && window.screen.orientation && typeof window.screen.orientation.unlock === 'function') {
+          window.screen.orientation.unlock();
+        }
+      } catch (e) { /* ignore */ }
+    }
+
+    function setFsCssLandscape(enabled) {
+      var next = !!enabled && !!uiState.stageFullscreen;
+      uiState.fsCssLandscape = next;
+      if (root) {
+        root.classList.toggle('is-fs-css-landscape', next);
+      }
+      syncFullscreenButtonUi();
+      scheduleRendererResize();
+    }
+
     function syncFullscreenButtonUi() {
       var fsBtn = $('tv6-btn-fullscreen');
-      if (!fsBtn) return;
-      var active = !!uiState.stageFullscreen;
-      fsBtn.textContent = active ? '✕' : '⛶';
-      fsBtn.classList.toggle('is-active', active);
-      fsBtn.setAttribute('aria-pressed', String(active));
-      fsBtn.setAttribute('aria-label', active ? '전체 화면 종료' : '전체 화면 마을 보기');
-      fsBtn.title = active ? '전체 화면 종료 (ESC)' : '전체 화면 마을 보기';
+      if (fsBtn) {
+        var active = !!uiState.stageFullscreen;
+        fsBtn.textContent = active ? '✕' : '⛶';
+        fsBtn.classList.toggle('is-active', active);
+        fsBtn.setAttribute('aria-pressed', String(active));
+        fsBtn.setAttribute('aria-label', active ? '전체 화면 종료' : '전체 화면 마을 보기');
+        fsBtn.title = active ? '전체 화면 종료 (ESC)' : '전체 화면 마을 보기';
+      }
+      var orientBtn = $('tv6-btn-fs-orient');
+      if (orientBtn) {
+        var isLand = !!(uiState.fsCssLandscape || (uiState.stageFullscreen && isHardwareLandscape()));
+        orientBtn.classList.toggle('is-active', isLand);
+        orientBtn.setAttribute('aria-pressed', String(isLand));
+        orientBtn.setAttribute('aria-label', isLand ? '세로 화면으로 전환' : '가로 화면으로 전환');
+        orientBtn.title = isLand ? '세로 화면으로 전환' : '가로 화면으로 전환';
+      }
+    }
+
+    function toggleFullscreenLandscape() {
+      if (!uiState.stageFullscreen) return;
+      var currentlyLand = uiState.fsCssLandscape || isHardwareLandscape();
+      var orientationApi = window.screen && window.screen.orientation;
+
+      if (currentlyLand) {
+        // Switch back to portrait / natural orientation
+        if (uiState.fsCssLandscape) {
+          setFsCssLandscape(false);
+          return;
+        }
+        if (orientationApi && typeof orientationApi.lock === 'function' && uiState.fsOrientationLocked) {
+          try {
+            var pPort = orientationApi.lock('portrait');
+            uiState.fsOrientationLocked = false;
+            if (pPort && typeof pPort.then === 'function') {
+              pPort.then(function () {
+                unlockScreenOrientation();
+                syncFullscreenButtonUi();
+                scheduleRendererResize();
+              }).catch(function () {
+                unlockScreenOrientation();
+                syncFullscreenButtonUi();
+                scheduleRendererResize();
+              });
+            }
+          } catch (e) {
+            unlockScreenOrientation();
+          }
+        } else {
+          unlockScreenOrientation();
+          showToast('📱 기기를 세로로 돌리면 세로 화면으로 전환됩니다.', 'info');
+        }
+        syncFullscreenButtonUi();
+        scheduleRendererResize();
+        return;
+      }
+
+      // Switch portrait -> landscape: try native Android/Fullscreen orientation lock first,
+      // then cleanly fall back to CSS 90-deg landscape panorama if unsupported/blocked.
+      var enterCssFallback = function () {
+        if (!uiState.stageFullscreen || isHardwareLandscape()) {
+          syncFullscreenButtonUi();
+          scheduleRendererResize();
+          return;
+        }
+        setFsCssLandscape(true);
+      };
+
+      if (orientationApi && typeof orientationApi.lock === 'function') {
+        try {
+          var lp = orientationApi.lock('landscape');
+          if (lp && typeof lp.then === 'function') {
+            lp.then(function () {
+              uiState.fsOrientationLocked = true;
+              setFsCssLandscape(false);
+              syncFullscreenButtonUi();
+              scheduleRendererResize();
+            }).catch(enterCssFallback);
+            return;
+          }
+        } catch (e) {
+          enterCssFallback();
+          return;
+        }
+      }
+      enterCssFallback();
     }
 
     function setStageFullscreen(active) {
       var next = !!active;
       if (uiState.stageFullscreen === next) return;
       uiState.stageFullscreen = next;
+      if (!next) {
+        uiState.fsCssLandscape = false;
+        if (root) root.classList.remove('is-fs-css-landscape');
+      }
       if (root) {
         root.classList.toggle('is-stage-fullscreen', next);
       }
       syncFullscreenButtonUi();
 
       if (next) {
+        unlockScreenOrientation();
         var docEl = document.documentElement;
         if (docEl && typeof docEl.requestFullscreen === 'function' && !document.fullscreenElement) {
           try {
@@ -3110,7 +3225,8 @@
             if (p && typeof p.then === 'function') {
               p.then(function () {
                 uiState.nativeFullscreenEntered = true;
-                triggerRendererResize();
+                syncFullscreenButtonUi();
+                scheduleRendererResize();
               }).catch(function () {
                 uiState.nativeFullscreenEntered = false;
               });
@@ -3123,6 +3239,7 @@
         }
       } else {
         uiState.nativeFullscreenEntered = false;
+        unlockScreenOrientation();
         if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
           try {
             var ep = document.exitFullscreen();
@@ -3131,9 +3248,7 @@
         }
       }
 
-      triggerRendererResize();
-      requestAnimationFrame(triggerRendererResize);
-      setTimeout(triggerRendererResize, 120);
+      scheduleRendererResize();
     }
 
     // ==================== Full State Sync ====================
@@ -3395,12 +3510,28 @@
         });
       }
 
-      // Fullscreen Village Panorama Button
+      // Fullscreen Village Panorama & Orientation Buttons
       var fullscreenBtn = $('tv6-btn-fullscreen');
       if (fullscreenBtn) {
         fullscreenBtn.addEventListener('click', function () {
           setStageFullscreen(!uiState.stageFullscreen);
         });
+      }
+
+      var fsOrientBtn = $('tv6-btn-fs-orient');
+      if (fsOrientBtn) {
+        fsOrientBtn.addEventListener('click', function () {
+          toggleFullscreenLandscape();
+        });
+      }
+
+      function handleViewportOrientationUpdate() {
+        if (uiState.fsCssLandscape && isHardwareLandscape()) {
+          setFsCssLandscape(false);
+          return;
+        }
+        syncFullscreenButtonUi();
+        scheduleRendererResize();
       }
 
       document.addEventListener('fullscreenchange', function () {
@@ -3410,14 +3541,20 @@
             setStageFullscreen(false);
           }
         }
-        triggerRendererResize();
+        handleViewportOrientationUpdate();
       });
 
-      window.addEventListener('orientationchange', function () {
-        setTimeout(triggerRendererResize, 120);
-      });
+      window.addEventListener('orientationchange', handleViewportOrientationUpdate);
+      if (window.screen && window.screen.orientation && typeof window.screen.orientation.addEventListener === 'function') {
+        window.screen.orientation.addEventListener('change', handleViewportOrientationUpdate);
+      }
 
       window.addEventListener('resize', function () {
+        if (uiState.fsCssLandscape && isHardwareLandscape()) {
+          setFsCssLandscape(false);
+          return;
+        }
+        syncFullscreenButtonUi();
         if (uiState.stageFullscreen) triggerRendererResize();
       });
 
