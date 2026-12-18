@@ -211,13 +211,33 @@
               </div>
             </section>
 
-            <!-- Short-Term Tasks (Duration & Target Date Rewards) -->
+            <!-- Short-Term Tasks (Duration, Repeat & Target Date Rewards) -->
             <div class="tv6-section-label">
               <span>⚡ 단기 할 일</span>
-              <span class="tv6-section-sub">소요 시간 · 목표 날짜별 보상</span>
+              <span class="tv6-section-sub">매일 자정 초기화 · 반복/요일 설정</span>
             </div>
             <form class="tv6-todo-form" id="tv6-todo-form">
               <input type="text" class="tv6-todo-input" id="tv6-todo-title" placeholder="할 일을 입력하고 영지를 키워보세요..." maxlength="60" autocomplete="off" />
+              <div class="tv6-repeat-group" id="tv6-todo-repeat-group" role="group" aria-label="반복 주기">
+                <button type="button" class="tv6-repeat-btn is-active" data-repeat-type="once" aria-pressed="true">📌 일회성</button>
+                <button type="button" class="tv6-repeat-btn" data-repeat-type="daily" aria-pressed="false">🔁 매일</button>
+                <button type="button" class="tv6-repeat-btn" data-repeat-type="weekly" aria-pressed="false">🗓️ 요일 지정</button>
+              </div>
+              <div class="tv6-weekday-row" id="tv6-todo-weekdays" role="group" aria-label="반복 요일 선택" hidden>
+                <div class="tv6-weekday-chips">
+                  <button type="button" class="tv6-weekday-btn is-active" data-weekday="1" aria-pressed="true">월</button>
+                  <button type="button" class="tv6-weekday-btn is-active" data-weekday="2" aria-pressed="true">화</button>
+                  <button type="button" class="tv6-weekday-btn is-active" data-weekday="3" aria-pressed="true">수</button>
+                  <button type="button" class="tv6-weekday-btn is-active" data-weekday="4" aria-pressed="true">목</button>
+                  <button type="button" class="tv6-weekday-btn is-active" data-weekday="5" aria-pressed="true">금</button>
+                  <button type="button" class="tv6-weekday-btn" data-weekday="6" aria-pressed="false">토</button>
+                  <button type="button" class="tv6-weekday-btn" data-weekday="0" aria-pressed="false">일</button>
+                </div>
+                <div class="tv6-weekday-presets">
+                  <button type="button" class="tv6-weekday-preset is-active" data-weekday-preset="weekdays">평일</button>
+                  <button type="button" class="tv6-weekday-preset" data-weekday-preset="weekend">주말</button>
+                </div>
+              </div>
               <div class="tv6-todo-form-row">
                 <select class="tv6-todo-select" id="tv6-todo-duration" aria-label="소요 시간">
                   <option value="15">⏱️ 15분 · 짧음</option>
@@ -226,14 +246,18 @@
                   <option value="120">⏱️ 2시간 · 집중</option>
                   <option value="180">⏱️ 3시간+ · 대작업</option>
                 </select>
-                <input type="date" class="tv6-todo-select tv6-todo-due-input" id="tv6-todo-due" aria-label="목표 날짜 (선택)" title="목표 날짜 (선택)" />
               </div>
-              <div class="tv6-todo-due-chips" id="tv6-todo-due-chips" role="group" aria-label="목표 날짜 빠른 선택">
-                <span class="tv6-due-chip-label">📅 기한:</span>
-                <button type="button" class="tv6-due-chip" data-due-target="tv6-todo-due" data-due-offset="0">오늘</button>
-                <button type="button" class="tv6-due-chip" data-due-target="tv6-todo-due" data-due-offset="3">+3일</button>
-                <button type="button" class="tv6-due-chip" data-due-target="tv6-todo-due" data-due-offset="7">+7일</button>
-                <button type="button" class="tv6-due-chip is-clear" data-due-target="tv6-todo-due" data-due-offset="clear">없음</button>
+              <div class="tv6-todo-due-wrap" id="tv6-todo-due-wrap">
+                <div class="tv6-todo-due-row">
+                  <span class="tv6-due-chip-label">📅 기한:</span>
+                  <input type="date" class="tv6-todo-select tv6-todo-due-input" id="tv6-todo-due" aria-label="목표 날짜 (선택)" title="목표 날짜 (선택)" />
+                </div>
+                <div class="tv6-todo-due-chips" id="tv6-todo-due-chips" role="group" aria-label="목표 날짜 빠른 선택">
+                  <button type="button" class="tv6-due-chip" data-due-target="tv6-todo-due" data-due-offset="0">오늘</button>
+                  <button type="button" class="tv6-due-chip" data-due-target="tv6-todo-due" data-due-offset="3">+3일</button>
+                  <button type="button" class="tv6-due-chip" data-due-target="tv6-todo-due" data-due-offset="7">+7일</button>
+                  <button type="button" class="tv6-due-chip is-clear" data-due-target="tv6-todo-due" data-due-offset="clear">없음</button>
+                </div>
               </div>
               <div class="tv6-todo-submit-row">
                 <div class="tv6-reward-preview" id="tv6-todo-reward-preview" aria-live="polite">예상 보상: 🪙110 🪵48 🪨34 +85XP</div>
@@ -258,9 +282,12 @@
                   <option value="life">💊 건강·생활</option>
                   <option value="anniversary">🎁 기념일</option>
                 </select>
+                <input type="text" class="tv6-todo-input tv6-event-memo" id="tv6-event-memo" placeholder="메모 (선택)" maxlength="80" autocomplete="off" />
+              </div>
+              <div class="tv6-event-submit-row">
+                <div class="tv6-event-reward-preview" id="tv6-event-reward-preview" aria-live="polite"></div>
                 <button type="submit" class="tv6-btn-primary">일정 추가</button>
               </div>
-              <input type="text" class="tv6-todo-input tv6-event-memo" id="tv6-event-memo" placeholder="메모 (선택)" maxlength="80" autocomplete="off" />
             </form>
             <div class="tv6-list" id="tv6-events-list"></div>
           </div>
@@ -372,6 +399,26 @@
             </div>
             <form class="tv6-ob-form" id="tv6-ob-todo-form">
               <input type="text" class="tv6-todo-input" id="tv6-ob-todo-title" placeholder="할 일 제목 (예: 보고서 초안 작성, 30분 산책)" maxlength="60" autocomplete="off" />
+              <div class="tv6-repeat-group is-compact" id="tv6-ob-repeat-group" role="group" aria-label="반복 주기">
+                <button type="button" class="tv6-repeat-btn is-active" data-repeat-type="once" aria-pressed="true">📌 일회성</button>
+                <button type="button" class="tv6-repeat-btn" data-repeat-type="daily" aria-pressed="false">🔁 매일</button>
+                <button type="button" class="tv6-repeat-btn" data-repeat-type="weekly" aria-pressed="false">🗓️ 요일 지정</button>
+              </div>
+              <div class="tv6-weekday-row is-compact" id="tv6-ob-weekdays" role="group" aria-label="반복 요일 선택" hidden>
+                <div class="tv6-weekday-chips">
+                  <button type="button" class="tv6-weekday-btn is-active" data-weekday="1" aria-pressed="true">월</button>
+                  <button type="button" class="tv6-weekday-btn is-active" data-weekday="2" aria-pressed="true">화</button>
+                  <button type="button" class="tv6-weekday-btn is-active" data-weekday="3" aria-pressed="true">수</button>
+                  <button type="button" class="tv6-weekday-btn is-active" data-weekday="4" aria-pressed="true">목</button>
+                  <button type="button" class="tv6-weekday-btn is-active" data-weekday="5" aria-pressed="true">금</button>
+                  <button type="button" class="tv6-weekday-btn" data-weekday="6" aria-pressed="false">토</button>
+                  <button type="button" class="tv6-weekday-btn" data-weekday="0" aria-pressed="false">일</button>
+                </div>
+                <div class="tv6-weekday-presets">
+                  <button type="button" class="tv6-weekday-preset is-active" data-weekday-preset="weekdays">평일</button>
+                  <button type="button" class="tv6-weekday-preset" data-weekday-preset="weekend">주말</button>
+                </div>
+              </div>
               <div class="tv6-todo-form-row">
                 <select class="tv6-todo-select" id="tv6-ob-todo-duration" aria-label="소요 시간">
                   <option value="15">⏱️ 15분 · 짧음</option>
@@ -380,14 +427,18 @@
                   <option value="120">⏱️ 2시간 · 집중</option>
                   <option value="180">⏱️ 3시간+ · 대작업</option>
                 </select>
-                <input type="date" class="tv6-todo-select tv6-todo-due-input" id="tv6-ob-todo-due" aria-label="목표 날짜 (선택)" title="목표 날짜 (선택)" />
               </div>
-              <div class="tv6-todo-due-chips" role="group" aria-label="목표 날짜 빠른 선택">
-                <span class="tv6-due-chip-label">📅 기한:</span>
-                <button type="button" class="tv6-due-chip" data-due-target="tv6-ob-todo-due" data-due-offset="0">오늘</button>
-                <button type="button" class="tv6-due-chip" data-due-target="tv6-ob-todo-due" data-due-offset="3">+3일</button>
-                <button type="button" class="tv6-due-chip" data-due-target="tv6-ob-todo-due" data-due-offset="7">+7일</button>
-                <button type="button" class="tv6-due-chip is-clear" data-due-target="tv6-ob-todo-due" data-due-offset="clear">없음</button>
+              <div class="tv6-todo-due-wrap" id="tv6-ob-due-wrap">
+                <div class="tv6-todo-due-row">
+                  <span class="tv6-due-chip-label">📅 기한:</span>
+                  <input type="date" class="tv6-todo-select tv6-todo-due-input" id="tv6-ob-todo-due" aria-label="목표 날짜 (선택)" title="목표 날짜 (선택)" />
+                </div>
+                <div class="tv6-todo-due-chips" role="group" aria-label="목표 날짜 빠른 선택">
+                  <button type="button" class="tv6-due-chip" data-due-target="tv6-ob-todo-due" data-due-offset="0">오늘</button>
+                  <button type="button" class="tv6-due-chip" data-due-target="tv6-ob-todo-due" data-due-offset="3">+3일</button>
+                  <button type="button" class="tv6-due-chip" data-due-target="tv6-ob-todo-due" data-due-offset="7">+7일</button>
+                  <button type="button" class="tv6-due-chip is-clear" data-due-target="tv6-ob-todo-due" data-due-offset="clear">없음</button>
+                </div>
               </div>
               <div class="tv6-todo-submit-row">
                 <div class="tv6-reward-preview" id="tv6-ob-reward-preview" aria-live="polite">예상 보상: 🪙110 🪵48 🪨34 +85XP</div>
@@ -414,6 +465,39 @@
         <footer class="tv6-ob-foot">
           <button type="button" class="tv6-btn-primary tv6-ob-start-btn" id="tv6-ob-start-btn">🏘️ 영지 시작하기</button>
           <button type="button" class="tv6-ob-skip-btn" id="tv6-ob-skip-btn">나중에 추가하고 둘러보기</button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- Welcome Back Offline Report Modal -->
+    <div class="tv6-offline-backdrop" id="tv6-offline-modal" role="dialog" aria-modal="true" aria-labelledby="tv6-offline-heading" hidden>
+      <div class="tv6-offline-sheet">
+        <header class="tv6-offline-head">
+          <h2 class="tv6-offline-title" id="tv6-offline-heading">🌅 돌아오신 것을 환영합니다!</h2>
+          <p class="tv6-offline-sub" id="tv6-offline-duration">⏳ 부재 중 영지가 스스로 자랐습니다</p>
+        </header>
+
+        <div class="tv6-offline-body">
+          <section class="tv6-offline-section" aria-label="부재 중 생산 자원">
+            <div class="tv6-offline-section-head">
+              <span>📦 부재 중 획득 자원</span>
+              <span class="tv6-offline-eff-pill" id="tv6-offline-eff-pill">오프라인 효율 70%</span>
+            </div>
+            <div class="tv6-offline-resources" id="tv6-offline-resources"></div>
+          </section>
+
+          <section class="tv6-offline-section" aria-label="영지 성장 요약">
+            <div class="tv6-offline-section-head">
+              <span>🏗️ 영지 성장 요약</span>
+            </div>
+            <div class="tv6-offline-growth" id="tv6-offline-growth"></div>
+          </section>
+
+          <div class="tv6-offline-era-hint" id="tv6-offline-era-hint" hidden>✨ 다음 시대로 도약할 자원이 모였습니다!</div>
+        </div>
+
+        <footer class="tv6-offline-foot">
+          <button type="button" class="tv6-btn-primary tv6-offline-ok-btn" id="tv6-offline-ok-btn">🏘️ 영지 둘러보기</button>
         </footer>
       </div>
     </div>

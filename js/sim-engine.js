@@ -1335,7 +1335,50 @@
       { id: 'sakura', name: '벚꽃 피는 봄', icon: '🌸', costGold: 4000, desc: '연분홍 벚꽃 나무와 흩날리는 꽃잎이 어우러진 화사한 봄 영지' },
       { id: 'autumn', name: '황금빛 가을 단풍', icon: '🍂', costGold: 6500, desc: '붉고 노란 유럽 단풍과 낙엽이 흩날리는 낭만적인 가을 영지' },
       { id: 'winter', name: '눈 내리는 유럽 겨울', icon: '❄️', costGold: 10000, desc: '하얀 눈꽃이 내리고 지붕과 숲에 설경이 내려앉은 겨울 동화 영지' }
-    ]
+    ],
+
+    OFFLINE_CONFIG: {
+      EFFICIENCY: 0.70,
+      TAPER_AFTER_SECONDS: 2 * 3600,
+      TAPER_RATE: 0.22,
+      MAX_SECONDS: 72 * 3600,
+      MIN_REPORT_SECONDS: 120,
+      CHUNK_SECONDS: 180,
+      BUILD_INTERVAL_SEC: 4200,
+      MAX_BUILT_PER_SESSION: 6,
+      MAX_UPGRADED_PER_SESSION: 6
+    },
+
+    EVENT_REWARDS: {
+      event: {
+        label: '이벤트',
+        specialLabel: '🎊 미니 축제 10분',
+        gold: 140, wood: 35, stone: 25, food: 0, xp: 55,
+        festivalMinutes: 10, specialtyQty: 0, specialtyBundle: 0,
+        grantFocusBoost: false, grantShield: 0
+      },
+      deadline: {
+        label: '마감·약속',
+        specialLabel: '📜 특산자원 + 집중 2.5배권',
+        gold: 180, wood: 40, stone: 45, food: 0, xp: 75,
+        festivalMinutes: 0, specialtyQty: 14, specialtyBundle: 0,
+        grantFocusBoost: true, grantShield: 0
+      },
+      life: {
+        label: '건강·생활',
+        specialLabel: '🛡️ 습관 방패 +1',
+        gold: 120, wood: 25, stone: 20, food: 35, xp: 50,
+        festivalMinutes: 0, specialtyQty: 0, specialtyBundle: 0,
+        grantFocusBoost: false, grantShield: 1
+      },
+      anniversary: {
+        label: '기념일',
+        specialLabel: '🎊 축제 20분 + 희귀 특산 선물',
+        gold: 260, wood: 55, stone: 50, food: 0, xp: 110,
+        festivalMinutes: 20, specialtyQty: 0, specialtyBundle: 12,
+        grantFocusBoost: false, grantShield: 0
+      }
+    }
   };
 
   // =========================================================================
@@ -1617,7 +1660,20 @@
   var SAVE_KEY = 'todo_village_euro_save_v1';
   var PASSIVE_SAVE_INTERVAL = 4000;
   var EVENT_CATEGORIES = ['event', 'deadline', 'life', 'anniversary'];
+  var TODO_REPEAT_TYPES = ['once', 'daily', 'weekly'];
+  GAME_DATA_V6.TODO_REPEAT_TYPES = TODO_REPEAT_TYPES;
   var DEFAULT_PROJECT_STEPS = ['목표와 계획 정하기', '계획대로 진행하고 중간 점검하기', '결과 정리하고 목표 달성 확인하기'];
+
+  function isTodoScheduledForDate(todo, dateObj) {
+    var rt = (todo && todo.repeatType) || 'once';
+    if (rt === 'once' || rt === 'daily') return true;
+    if (rt === 'weekly') {
+      var d = dateObj instanceof Date ? dateObj : new Date();
+      return Array.isArray(todo.repeatDays) && todo.repeatDays.includes(d.getDay());
+    }
+    return true;
+  }
+  GAME_DATA_V6.isTodoScheduledForDate = isTodoScheduledForDate;
 
   function localDateStr(date) {
     return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'),
@@ -1720,6 +1776,32 @@
     };
   };
 
+  GAME_DATA_V6.computeEventReward = function (category, dateStr, era) {
+    var cat = Object.hasOwn(GAME_DATA_V6.EVENT_REWARDS, category) ? category : 'event';
+    var base = GAME_DATA_V6.EVENT_REWARDS[cat];
+    var diffDays = validCalendarDate(dateStr) ? daysBetween(todayStr(), dateStr) : null;
+    var isOnTime = diffDays !== null && diffDays >= 0 && diffDays <= 7;
+    var onTimeMult = isOnTime ? 1.30 : 1.0;
+    var onTimeLabel = isOnTime ? (diffDays === 0 ? 'D-Day +30%' : '적시 완료 +30%') : '';
+    return {
+      category: cat,
+      gold: Math.round(base.gold * onTimeMult),
+      wood: Math.round(base.wood * onTimeMult),
+      stone: Math.round(base.stone * onTimeMult),
+      food: Math.round(base.food * onTimeMult),
+      xp: Math.round(base.xp * onTimeMult),
+      festivalMinutes: base.festivalMinutes,
+      specialtyQty: Math.round(base.specialtyQty * onTimeMult),
+      specialtyBundle: Math.round(base.specialtyBundle * onTimeMult),
+      grantFocusBoost: base.grantFocusBoost,
+      grantShield: base.grantShield,
+      specialLabel: base.specialLabel,
+      isOnTime: isOnTime,
+      onTimeMult: onTimeMult,
+      onTimeLabel: onTimeLabel
+    };
+  };
+
   function validEventTime(time) {
     return time === '' || (typeof time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time));
   }
@@ -1756,10 +1838,22 @@
     this._bootToasts = [];
 
     if (this._persist && global.document && typeof global.addEventListener === 'function') {
-      var flush = () => { if (this._saveDirty) this.saveToStorage(); };
+      var flush = () => { this.saveToStorage(); };
       global.addEventListener('pagehide', flush);
       global.document.addEventListener('visibilitychange', () => {
-        if (global.document.visibilityState === 'hidden') flush();
+        if (global.document.visibilityState === 'hidden') {
+          this._hiddenAt = Date.now();
+          this.saveToStorage();
+        } else if (global.document.visibilityState === 'visible' && this._hiddenAt > 0) {
+          var awaySec = Math.floor((Date.now() - this._hiddenAt) / 1000);
+          this._hiddenAt = 0;
+          if (awaySec >= 20) {
+            this._rolloverHabits();
+            this.simulateOfflineProgress(awaySec);
+            this._notify();
+            this.saveToStorage();
+          }
+        }
       });
     }
   }
@@ -1775,6 +1869,9 @@
     this._eraReadyNotifiedFor = 0;
     this._passiveIncomeTimer = 0;
     this._notifyThrottle = 0;
+    this._pendingOfflineReport = null;
+    this._suppressEmits = false;
+    this._hiddenAt = 0;
     this.focusActive = false;
     this.villagers = [];
     this.ships = [];
@@ -1954,7 +2051,12 @@
         (todo.durationMinutes === undefined || (Number.isFinite(todo.durationMinutes) && todo.durationMinutes > 0)) &&
         (todo.dueDate === undefined || todo.dueDate === '' || validCalendarDate(todo.dueDate)) &&
         (todo.createdDate === undefined || todo.createdDate === '' || validCalendarDate(todo.createdDate)) &&
-        (todo.rewardClaimed === undefined || typeof todo.rewardClaimed === 'boolean')) ||
+        (todo.rewardClaimed === undefined || typeof todo.rewardClaimed === 'boolean') &&
+        (todo.repeatType === undefined || TODO_REPEAT_TYPES.includes(todo.repeatType)) &&
+        (todo.repeatDays === undefined || (Array.isArray(todo.repeatDays) &&
+          todo.repeatDays.every(d => Number.isInteger(d) && d >= 0 && d <= 6))) &&
+        (todo.completedDate === undefined || todo.completedDate === '' || validCalendarDate(todo.completedDate)) &&
+        (todo.repeatCount === undefined || (Number.isSafeInteger(todo.repeatCount) && todo.repeatCount >= 0))) ||
         !validSaveRows(save.habits, 'id', habit => typeof habit.title === 'string' && !!habit.title.trim() &&
           typeof habit.icon === 'string' && Number.isSafeInteger(habit.streak) && habit.streak >= 0 &&
           typeof habit.doneToday === 'boolean') ||
@@ -2073,6 +2175,29 @@
         this._emit({ type: 'toast', text: '🌙 며칠 쉬었네요. 연속 기록이 잠시 멈췄을 뿐이니 오늘부터 다시 시작해요!', tone: 'info' });
       }
     }
+    var resetRecurringCount = 0;
+    var clearedOnceCount = 0;
+    if (Array.isArray(this.todos)) {
+      var nextTodos = [];
+      for (var i = 0; i < this.todos.length; i++) {
+        var t = this.todos[i];
+        var rt = t.repeatType || 'once';
+        if (rt === 'daily' || rt === 'weekly') {
+          if (t.done || t.rewardClaimed) resetRecurringCount += 1;
+          t.done = false;
+          t.rewardClaimed = false;
+          nextTodos.push(t);
+        } else if (t.done === true) {
+          clearedOnceCount += 1;
+        } else {
+          nextTodos.push(t);
+        }
+      }
+      this.todos = nextTodos;
+    }
+    if (resetRecurringCount > 0 || clearedOnceCount > 0) {
+      this._emit({ type: 'log', icon: '🌅', text: '새 하루가 시작되어 반복 할 일이 초기화되었습니다.' });
+    }
     this._recalcStreakBonus();
     return true;
   };
@@ -2129,11 +2254,25 @@
     this._syncVehicles(true);
     this._sanitizeLandmarkUnlocks();
     this._refreshLandmarkUnlocks(true);
+    var offlineSimulated = false;
     if (fromStorage) {
       this.lastSavedAt = save.savedAt;
       this._lastSaveAttemptAt = Date.now();
+      var savedMs = Date.parse(save.savedAt);
+      if (Number.isFinite(savedMs)) {
+        var elapsed = Math.floor((Date.now() - savedMs) / 1000);
+        if (elapsed >= 20) {
+          this.simulateOfflineProgress(elapsed);
+          offlineSimulated = true;
+        }
+      }
     }
-    this._notify(fromStorage && !rolledOver ? 'skip' : undefined);
+    if (offlineSimulated) {
+      if (!this.saveToStorage()) this.lastSavedAt = new Date().toISOString();
+      this._notify('skip');
+    } else {
+      this._notify(fromStorage && !rolledOver ? 'skip' : undefined);
+    }
     return { ok: true };
   };
 
@@ -2219,6 +2358,7 @@
   };
 
   FoundationSimV6.prototype._emit = function (evt) {
+    if (this._suppressEmits) return;
     if (evt.type === 'log') {
       this.economyLog.unshift({
         id: this._nextUid('log'),
@@ -2238,6 +2378,7 @@
   };
 
   FoundationSimV6.prototype._notify = function (saveMode) {
+    if (this._suppressEmits) return;
     if (saveMode !== 'skip') this._rolloverHabits();
     this._checkQueuedExpansion();
     this._refreshLandmarkUnlocks();
@@ -3349,6 +3490,237 @@
     }
   };
 
+  FoundationSimV6.prototype.simulateOfflineProgress = function (elapsedSec) {
+    if (!Number.isFinite(elapsedSec) || elapsedSec < 20) return null;
+    var cfg = GAME_DATA_V6.OFFLINE_CONFIG;
+    var totalElapsed = Math.floor(elapsedSec);
+    var cappedSec = Math.min(totalElapsed, cfg.MAX_SECONDS);
+    var wasCapped = elapsedSec > cfg.MAX_SECONDS;
+
+    var beforeStage = this.territoryStage;
+    var beforePop = this._computePopulation();
+    var beforeLevel = this.level;
+
+    var grossProduced = {};
+    GAME_DATA_V6.RESOURCES.forEach(function (r) { grossProduced[r.id] = 0; });
+    var builtList = [];
+    var upgradedList = [];
+    var territoryExpanded = null;
+    var builtCount = 0;
+    var upgradedCount = 0;
+    var offlineBuildAcc = 0;
+
+    this._suppressEmits = true;
+    try {
+      // Step A: Finish any currently constructing buildings if cappedSec >= 15
+      if (cappedSec >= 15) {
+        var finishedAny = false;
+        for (var i = 0; i < this.buildings.length; i++) {
+          if (this.buildings[i].buildProgress < 1) {
+            this.buildings[i].buildProgress = 1;
+            finishedAny = true;
+          }
+        }
+        if (finishedAny) this._syncVillagerPopulation();
+      }
+
+      // Step B: Chunked offline economy & autonomous growth loop
+      // First 2h run at full 70% efficiency; longer absences gently taper so overnight
+      // growth feels visibly rewarding (2-4 builds/upgrades) without skipping entire eras.
+      var remaining = cappedSec;
+      var processedSec = 0;
+      var taperAfter = cfg.TAPER_AFTER_SECONDS || (2 * 3600);
+      var taperRate = cfg.TAPER_RATE || 0.22;
+      while (remaining > 0) {
+        var chunkDt = Math.min(remaining, cfg.CHUNK_SECONDS);
+        remaining -= chunkDt;
+        var fastPart = Math.max(0, Math.min(chunkDt, taperAfter - processedSec));
+        var slowPart = chunkDt - fastPart;
+        processedSec += chunkDt;
+        var effDt = (fastPart + slowPart * taperRate) * cfg.EFFICIENCY;
+
+        // 1) Passive income
+        var rates = this._computeResourceRates();
+        for (var rKey in rates) {
+          if (rates[rKey] > 0) {
+            var delta = rates[rKey] * PASSIVE_PACE * (effDt / 60);
+            this.resources[rKey] = (this.resources[rKey] || 0) + delta;
+            grossProduced[rKey] = (grossProduced[rKey] || 0) + delta;
+          }
+        }
+
+        // 2) Harbor ship offline trade
+        if (this.ships.length > 0) {
+          var trips = this.ships.length * (effDt / 90);
+          var goldGain = trips * (28 + 10 * this.era);
+          this.resources.gold = (this.resources.gold || 0) + goldGain;
+          grossProduced.gold = (grossProduced.gold || 0) + goldGain;
+        }
+
+        // 3) Production chains
+        var chainSteps = Math.min(8, Math.max(1, Math.round(effDt / CHAIN_INTERVAL)));
+        for (var cs = 0; cs < chainSteps; cs++) {
+          this._stepProductionChains();
+        }
+
+        // 4) Autonomous growth when autoBuild is ON
+        if (this.autoBuild) {
+          // Territory expansion check
+          var prevStage = this.territoryStage;
+          if (this.territoryExpandQueued) this._checkQueuedExpansion();
+          this._autoExpandTerritory();
+          if (this.territoryStage > prevStage) {
+            territoryExpanded = {
+              fromStage: beforeStage,
+              toStage: this.territoryStage,
+              name: this.territoryName
+            };
+          }
+
+          // Autonomous merchant balancing
+          this._autoMerchantBalance();
+
+          // Queued landmark check
+          if (this.autoBuildQueue.length > 0) {
+            var qLm = GAME_DATA_V6.LANDMARKS[this.autoBuildQueue[0].id];
+            if (qLm && this._canAfford(qLm.cost)) {
+              var lmRes = this.triggerAutoBuildOnce(true);
+              if (lmRes && lmRes.ok && lmRes.building) {
+                lmRes.building.buildProgress = 1;
+                this._syncVillagerPopulation();
+                builtList.push({
+                  id: lmRes.building.id,
+                  name: qLm.name,
+                  emoji: qLm.emoji,
+                  isLandmark: true
+                });
+              }
+            }
+          }
+
+          // Regular offline build/upgrade
+          if (!this.territoryExpandQueued && !this.autoBuildQueue.length) {
+            offlineBuildAcc += effDt * (1 + 0.25 * ((this.upgrades && this.upgrades.royal_builders) || 0));
+            while (offlineBuildAcc >= cfg.BUILD_INTERVAL_SEC &&
+                (builtCount < cfg.MAX_BUILT_PER_SESSION || upgradedCount < cfg.MAX_UPGRADED_PER_SESSION)) {
+              offlineBuildAcc -= cfg.BUILD_INTERVAL_SEC;
+              var stageBeforeBuild = this.territoryStage;
+              var res = null;
+              if (builtCount < cfg.MAX_BUILT_PER_SESSION && upgradedCount < cfg.MAX_UPGRADED_PER_SESSION) {
+                res = this.triggerAutoBuildOnce(true);
+              } else if (builtCount >= cfg.MAX_BUILT_PER_SESSION) {
+                var upgList = this._autoUpgradeCandidates();
+                res = upgList.length > 0 ? this.upgradeBuilding(upgList[0].uid, true) : { ok: false };
+              } else {
+                res = this._autoConstructOnce(true, true);
+              }
+              if (!res || !res.ok) break;
+              if (res.expanded) {
+                if (this.territoryStage > stageBeforeBuild) {
+                  territoryExpanded = {
+                    fromStage: beforeStage,
+                    toStage: this.territoryStage,
+                    name: this.territoryName
+                  };
+                }
+                continue;
+              }
+              if (res.upgraded && res.building) {
+                res.building.buildProgress = 1;
+                this._syncVillagerPopulation();
+                upgradedCount += 1;
+                var uDef = GAME_DATA_V6.BUILDINGS[res.building.id];
+                upgradedList.push({
+                  id: res.building.id,
+                  name: uDef ? uDef.eraNames[this.era] : res.building.id,
+                  emoji: uDef ? uDef.emoji : '⬆️',
+                  level: res.building.level
+                });
+              } else if (res.building) {
+                res.building.buildProgress = 1;
+                this._syncVillagerPopulation();
+                builtCount += 1;
+                var bDef = res.building.isLandmark
+                  ? GAME_DATA_V6.LANDMARKS[res.building.id]
+                  : GAME_DATA_V6.BUILDINGS[res.building.id];
+                builtList.push({
+                  id: res.building.id,
+                  name: bDef ? (res.building.isLandmark ? bDef.name : bDef.eraNames[this.era]) : res.building.id,
+                  emoji: bDef ? bDef.emoji : '🏗️',
+                  isLandmark: !!res.building.isLandmark
+                });
+              } else {
+                break;
+              }
+            }
+          }
+        }
+      }
+
+      // Cleanly round resources and synchronize movers & unlocks
+      GAME_DATA_V6.RESOURCES.forEach(function (r) {
+        var val = Number(this.resources[r.id]);
+        this.resources[r.id] = Number.isFinite(val) && val > 0 ? Number(val.toFixed(3)) : 0;
+      }, this);
+      this._syncVillagerPopulation();
+      this._syncTradingShips();
+      this._syncVehicles(true);
+      this._refreshLandmarkUnlocks(true);
+    } finally {
+      this._suppressEmits = false;
+    }
+
+    var produced = {};
+    for (var pKey in grossProduced) {
+      var amt = Math.floor(grossProduced[pKey]);
+      if (amt > 0) produced[pKey] = amt;
+    }
+    var afterPop = this._computePopulation();
+    var populationDelta = Math.max(0, afterPop - beforePop);
+    var levelDelta = Math.max(0, this.level - beforeLevel);
+
+    var report = {
+      elapsedSec: totalElapsed,
+      cappedSec: cappedSec,
+      wasCapped: wasCapped,
+      efficiency: cfg.EFFICIENCY,
+      autoBuildActive: !!this.autoBuild,
+      produced: produced,
+      built: builtList,
+      upgraded: upgradedList,
+      territoryExpanded: territoryExpanded,
+      populationDelta: populationDelta,
+      levelDelta: levelDelta,
+      eraAdvanceReady: this._isEraAdvanceReady()
+    };
+
+    var hasProgress = Object.keys(produced).length > 0 || builtList.length > 0 ||
+      upgradedList.length > 0 || !!territoryExpanded;
+    if (cappedSec >= cfg.MIN_REPORT_SECONDS && hasProgress) {
+      this._pendingOfflineReport = report;
+      var hours = Math.floor(cappedSec / 3600);
+      var mins = Math.floor((cappedSec % 3600) / 60);
+      var durText = hours > 0
+        ? (mins > 0 ? hours + '시간 ' + mins + '분' : hours + '시간')
+        : (mins + '분');
+      this.economyLog.unshift({
+        id: this._nextUid('log'),
+        icon: '🌅',
+        text: '부재 중(' + durText + ') 영지 경제가 자율 성장했습니다.',
+        time: Math.floor(this._simTime)
+      });
+      if (this.economyLog.length > 18) this.economyLog.length = 18;
+    }
+
+    return report;
+  };
+
+  FoundationSimV6.prototype.dismissOfflineReport = function () {
+    this._pendingOfflineReport = null;
+    this._notify('skip');
+    return { ok: true };
+  };
+
   var CHAIN_INTERVAL = 15;
 
   FoundationSimV6.prototype._countCompletedBuildings = function (ids) {
@@ -3981,10 +4353,11 @@
     this._emit({ type: 'log', icon: '⬆️', text: eraName + '을(를) Lv.' + target.level + '(으)로 증축합니다.' });
     this._notify();
 
-    return { ok: true, building: target };
+    return { ok: true, building: target, upgraded: true };
   };
 
   FoundationSimV6.prototype.toggleTodo = function (id) {
+    this._rolloverHabits();
     var todo = null;
     for (var i = 0; i < this.todos.length; i++) {
       if (this.todos[i].id === id) {
@@ -4000,7 +4373,8 @@
     var earned = null;
     if (todo.done && !todo.rewardClaimed) {
       todo.rewardClaimed = true;
-      this._rolloverHabits();
+      todo.completedDate = todayStr();
+      todo.repeatCount = (Number(todo.repeatCount) || 0) + 1;
       this.completedTaskCount += 1;
       var reward = this.previewTodoReward(todoMinutes(todo), todo.dueDate || '', todo.createdDate);
       var mins = todoMinutes(todo);
@@ -4051,16 +4425,38 @@
         ? LEGACY_DIFFICULTY_MINUTES[legacy] : LEGACY_DIFFICULTY_MINUTES.medium;
     }
     minutes = Math.round(clamp(minutes, 5, 480));
-    var dueDate = cleanProductivityText(opts.dueDate);
+    var repeatType = TODO_REPEAT_TYPES.indexOf(opts.repeatType) >= 0 ? opts.repeatType : 'once';
+    var repeatDays = [];
+    if (repeatType === 'weekly') {
+      var daySet = new Set();
+      if (Array.isArray(opts.repeatDays)) {
+        opts.repeatDays.forEach(function (d) {
+          var n = Number(d);
+          if (Number.isInteger(n) && n >= 0 && n <= 6) daySet.add(n);
+        });
+      }
+      repeatDays = Array.from(daySet).sort(function (a, b) { return a - b; });
+      if (repeatDays.length === 0) {
+        repeatDays = [new Date().getDay()];
+      } else if (repeatDays.length === 7) {
+        repeatType = 'daily';
+        repeatDays = [];
+      }
+    }
+    var dueDate = repeatType === 'once' ? cleanProductivityText(opts.dueDate) : '';
     var item = {
       id: this._nextUid('todo'),
       title: cleanTitle,
       durationMinutes: minutes,
-      dueDate: validCalendarDate(dueDate) ? dueDate : '',
+      dueDate: repeatType === 'once' && validCalendarDate(dueDate) ? dueDate : '',
       createdDate: todayStr(),
       done: false,
       rewardClaimed: false,
-      difficulty: difficultyForMinutes(minutes)
+      difficulty: difficultyForMinutes(minutes),
+      repeatType: repeatType,
+      repeatDays: repeatDays,
+      completedDate: '',
+      repeatCount: 0
     };
     this.todos.unshift(item);
     this._recordActiveToday();
@@ -4215,26 +4611,110 @@
     return event;
   };
 
+  FoundationSimV6.prototype.previewEventReward = function (category, dateStr) {
+    return GAME_DATA_V6.computeEventReward(category, dateStr, this.era);
+  };
+
   FoundationSimV6.prototype.toggleEventDone = function (eventId) {
     var event = this.events.find(event => event.id === eventId);
     if (!event) return { ok: false };
 
+    if (event.done) event.rewardClaimed = true;
     event.done = !event.done;
+    var rewardResult = null;
     if (event.done && !event.rewardClaimed) {
       event.rewardClaimed = true;
+      this._rolloverHabits();
       this.completedTaskCount += 1;
       this.stats.eventsCompleted += 1;
       this._recordActiveToday();
-      this.resources.gold += 75;
-      this.resources.wood += 15;
-      this.resources.stone += 10;
-      this._grantXp(28 * this._festivalMult());
-      this._emit({ type: 'float', x: 0, z: 0, text: '📅 일정 완료! +75G', color: '#0ea5e9' });
-      this._emit({ type: 'toast', text: '📅 일정 완료! 🪙+75 🪵+15 🪨+10', tone: 'success' });
+
+      var r = GAME_DATA_V6.computeEventReward(event.category, event.date, this.era);
+      var festMult = this._festivalMult();
+      var xp = Math.round(r.xp * festMult * (1 + 0.20 * (this.upgrades.vitality_guild || 0)));
+      var gold = r.gold;
+      var wood = r.wood;
+      var stone = r.stone;
+      var food = r.food;
+
+      this.resources.gold += gold;
+      this.resources.wood += wood;
+      this.resources.stone += stone;
+      if (food > 0) this.resources.food += food;
+
+      var specialNotes = [];
+      if (r.festivalMinutes > 0) {
+        this.festivalEndsAt = Math.max(Date.now(), this.festivalEndsAt) + r.festivalMinutes * 60 * 1000;
+        specialNotes.push('🎊 축제 +' + r.festivalMinutes + '분');
+      }
+      if (r.specialtyQty > 0) {
+        var specKey = randomItem(TODO_BONUSES[this.era]);
+        this.resources[specKey] = (this.resources[specKey] || 0) + r.specialtyQty;
+        var specInfo = resourceInfo(specKey);
+        specialNotes.push((specInfo ? specInfo.icon + ' ' + specInfo.name : specKey) + ' +' + r.specialtyQty);
+      }
+      if (r.grantFocusBoost) {
+        if (!this.focusBoostReady) {
+          this.focusBoostReady = true;
+          specialNotes.push('⏳ 집중 2.5배권 획득');
+        } else {
+          this.resources.gold += 90;
+          gold += 90;
+          var fbSpecKey = randomItem(TODO_BONUSES[this.era]);
+          this.resources[fbSpecKey] = (this.resources[fbSpecKey] || 0) + 6;
+          var fbSpecInfo = resourceInfo(fbSpecKey);
+          specialNotes.push('🪙+90G · ' + (fbSpecInfo ? fbSpecInfo.icon + ' ' + fbSpecInfo.name : fbSpecKey) + ' +6 (집중권 대체)');
+        }
+      }
+      if (r.grantShield > 0) {
+        var maxShield = GAME_DATA_V6.BOOSTERS.streak_shield.maxOwned;
+        if (this.streakShields < maxShield) {
+          this.streakShields = Math.min(maxShield, this.streakShields + r.grantShield);
+          specialNotes.push('🛡️ 습관 방패 +' + r.grantShield);
+        } else {
+          this.resources.gold += 100;
+          this.resources.food += 30;
+          gold += 100;
+          food += 30;
+          specialNotes.push('🪙+100G · 🌾+30 (방패 최대 대체)');
+        }
+      }
+      if (r.specialtyBundle > 0) {
+        for (var ri = 0; ri < GAME_DATA_V6.RESOURCES.length; ri++) {
+          var resDef = GAME_DATA_V6.RESOURCES[ri];
+          if (!resDef.core && resDef.unlockEra <= this.era) {
+            this.resources[resDef.id] = (this.resources[resDef.id] || 0) + r.specialtyBundle;
+          }
+        }
+        specialNotes.push('🎁 해금 특산자원 각 +' + r.specialtyBundle);
+      }
+
+      this._grantXp(xp);
+
+      rewardResult = Object.assign({}, r, {
+        gold: gold,
+        wood: wood,
+        stone: stone,
+        food: food,
+        xp: xp,
+        specialNotes: specialNotes
+      });
+
+      var onTimeTag = r.isOnTime ? ' · ' + r.onTimeLabel : '';
+      var specialText = specialNotes.length ? ' · ' + specialNotes.join(' / ') : '';
+      this._emit({ type: 'burst', x: 0, z: 0, color: '#0ea5e9' });
+      this._emit({ type: 'float', x: 0, z: 0, text: '📅 일정 완료! +' + gold + 'G ✨+' + xp + 'XP', color: '#0ea5e9' });
+      this._emit({ type: 'log', icon: '📅', text: '일정 "' + event.title + '" 완료! (+' + gold + 'G' + onTimeTag + specialText + ')' });
+      this._emit({
+        type: 'toast',
+        text: '📅 일정 완료! 🪙+' + gold + ' 🪵+' + wood + ' 🪨+' + stone +
+          (food > 0 ? ' 🌾+' + food : '') + ' ✨+' + xp + 'XP' + specialText + onTimeTag,
+        tone: 'success'
+      });
     }
 
     this._notify();
-    return { ok: true, event: event };
+    return { ok: true, event: event, reward: rewardResult };
   };
 
   FoundationSimV6.prototype.deleteEvent = function (eventId) {
@@ -4539,7 +5019,7 @@
       this._emit({ type: 'float', x: x, z: z, text: '🏛️ ' + def.name + ' 착공!', color: '#f59e0b' });
     }
     this._notify();
-    return { ok: true, uid: building.uid };
+    return { ok: true, uid: building.uid, building: building };
   };
 
   // ---- Gold sinks: boosters, trade, upgrades, seasons -------------------------
@@ -4664,8 +5144,10 @@
       steps: project.steps.map(step => ({ ...step }))
     }));
     var sim = this;
+    var nowDate = new Date();
     var festivalRemainingSec = this._festivalRemainingSec();
     return {
+      pendingOfflineReport: this._pendingOfflineReport ? JSON.parse(JSON.stringify(this._pendingOfflineReport)) : null,
       festivalEndsAt: this.festivalEndsAt,
       festivalRemainingSec: festivalRemainingSec,
       festivalActive: festivalRemainingSec > 0,
@@ -4757,10 +5239,17 @@
       }),
       todos: this.todos.map(function (t) {
         var minutes = todoMinutes(t);
+        var repeatType = TODO_REPEAT_TYPES.indexOf(t.repeatType) >= 0 ? t.repeatType : 'once';
+        var repeatDays = Array.isArray(t.repeatDays) ? t.repeatDays.slice() : [];
         return {
           id: t.id, title: t.title, difficulty: t.difficulty, done: t.done,
           durationMinutes: minutes, dueDate: t.dueDate || '', createdDate: t.createdDate || '',
           rewardClaimed: t.rewardClaimed === true,
+          repeatType: repeatType,
+          repeatDays: repeatDays,
+          completedDate: t.completedDate || '',
+          repeatCount: Number(t.repeatCount) || 0,
+          isScheduledToday: isTodoScheduledForDate(t, nowDate),
           reward: GAME_DATA_V6.computeTodoReward(minutes, t.dueDate || '', t.createdDate)
         };
       }),
@@ -4772,7 +5261,10 @@
         ...project,
         steps: project.steps.map(step => ({ ...step }))
       })),
-      events: this.events.map(event => ({ ...event })),
+      events: this.events.map(event => ({
+        ...event,
+        rewardPreview: GAME_DATA_V6.computeEventReward(event.category, event.date, era)
+      })),
       economyLog: this.economyLog.slice(),
       urbanCoreRadius: URBAN_CORE_RADIUS,
       roadTiles: this.roadTiles,

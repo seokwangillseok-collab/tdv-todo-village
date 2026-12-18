@@ -348,12 +348,134 @@
     return { text: '지남 (D+' + Math.abs(diff) + ')', cls: 'is-past', diff: diff };
   }
 
+  var WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+  var WEEKDAY_NAMES = { 0: '일', 1: '월', 2: '화', 3: '수', 4: '목', 5: '금', 6: '토' };
+
+  function normalizeWeekdays(days) {
+    if (!Array.isArray(days)) return [];
+    var seen = {};
+    for (var i = 0; i < days.length; i++) {
+      var n = Number(days[i]);
+      if (isFinite(n) && n >= 0 && n <= 6) {
+        seen[Math.floor(n)] = true;
+      }
+    }
+    var out = [];
+    for (var j = 0; j < WEEKDAY_ORDER.length; j++) {
+      var wd = WEEKDAY_ORDER[j];
+      if (seen[wd]) out.push(wd);
+    }
+    return out;
+  }
+
+  function isSameWeekdaySet(a, b) {
+    var na = normalizeWeekdays(a);
+    var nb = normalizeWeekdays(b);
+    if (na.length !== nb.length) return false;
+    for (var i = 0; i < na.length; i++) {
+      if (na[i] !== nb[i]) return false;
+    }
+    return true;
+  }
+
+  function formatRepeatDays(days) {
+    var norm = normalizeWeekdays(days);
+    if (!norm.length) return '';
+    if (norm.length === 7) return '매일';
+    if (isSameWeekdaySet(norm, [1, 2, 3, 4, 5])) return '평일';
+    if (isSameWeekdaySet(norm, [6, 0])) return '주말';
+    return norm.map(function (d) { return WEEKDAY_NAMES[d] || ''; }).filter(Boolean).join('·');
+  }
+
+  function renderTodoRepeatBadge(todo) {
+    if (!todo) return '';
+    var rType = todo.repeatType || 'once';
+    var html = '';
+    if (rType === 'daily') {
+      html += '<span class="tv6-repeat-badge is-daily">🔁 매일</span>';
+    } else if (rType === 'weekly') {
+      var daysLabel = formatRepeatDays(todo.repeatDays) || '요일 지정';
+      html += '<span class="tv6-repeat-badge is-weekly">🗓️ ' + escapeHtml(daysLabel) + '</span>';
+    }
+    var count = Math.floor(Number(todo.repeatCount) || 0);
+    if (count > 0) {
+      html += '<span class="tv6-repeat-count">🔥 ' + count + '회</span>';
+    }
+    return html;
+  }
+
+  function formatOfflineDuration(seconds) {
+    var sec = Math.max(0, Math.floor(Number(seconds) || 0));
+    if (sec < 60) return Math.max(1, sec) + '초';
+    if (sec < 3600) return Math.floor(sec / 60) + '분';
+    var h = Math.floor(sec / 3600);
+    var m = Math.floor((sec % 3600) / 60);
+    return m > 0 ? (h + '시간 ' + m + '분') : (h + '시간');
+  }
+
   var EVENT_CATEGORY_META = {
     event: { icon: '🎉', label: '이벤트' },
     deadline: { icon: '📌', label: '마감·약속' },
     life: { icon: '💊', label: '건강·생활' },
     anniversary: { icon: '🎁', label: '기념일' }
   };
+
+  function computeEventRewardPreview(sim, category, dateStr) {
+    var cat = category || 'event';
+    var cleanDate = dateStr ? String(dateStr).trim() : '';
+    if (sim && typeof sim.previewEventReward === 'function') {
+      try {
+        var r1 = sim.previewEventReward(cat, cleanDate);
+        if (r1 && typeof r1 === 'object') return r1;
+      } catch (e) { /* fallback below */ }
+    }
+    var gd = getGameData();
+    if (gd && typeof gd.computeEventReward === 'function') {
+      try {
+        var curEra = (sim && typeof sim.getState === 'function') ? Number((sim.getState() || {}).era || 1) : 1;
+        var r2 = gd.computeEventReward(cat, cleanDate, curEra);
+        if (r2 && typeof r2 === 'object') return r2;
+      } catch (e2) { /* fallback below */ }
+    }
+    var diff = cleanDate ? diffCalendarDays(cleanDate) : null;
+    var isOnTime = diff !== null && diff >= 0;
+    var onTimeMult = diff === 0 ? 1.3 : (isOnTime ? 1.15 : 1.0);
+    var onTimeLabel = diff === 0 ? 'D-Day +30%' : (isOnTime ? '기한 준수 +15%' : '');
+    var presets = {
+      event: { gold: 140, wood: 35, stone: 25, food: 0, xp: 75, festivalMinutes: 10, specialLabel: '🎊 미니 축제 10분' },
+      deadline: { gold: 160, wood: 30, stone: 35, food: 0, xp: 90, grantFocusBoost: true, specialLabel: '⏳ 황금 집중 계약 2.5×' },
+      life: { gold: 110, wood: 25, stone: 20, food: 40, xp: 70, grantShield: true, specialLabel: '🛡️ 스트릭 방패 +1' },
+      anniversary: { gold: 220, wood: 55, stone: 45, food: 35, xp: 130, festivalMinutes: 20, specialtyQty: 15, specialLabel: '🎆 기념 축제 20분 · 시대 특산 번들' }
+    };
+    var p = presets[cat] || presets.event;
+    return {
+      category: cat,
+      gold: Math.round(p.gold * onTimeMult),
+      wood: Math.round(p.wood * onTimeMult),
+      stone: Math.round(p.stone * onTimeMult),
+      food: Math.round((p.food || 0) * onTimeMult),
+      xp: Math.round(p.xp * onTimeMult),
+      festivalMinutes: p.festivalMinutes || 0,
+      specialtyQty: p.specialtyQty || 0,
+      specialtyBundle: p.specialtyBundle || null,
+      grantFocusBoost: !!p.grantFocusBoost,
+      grantShield: !!p.grantShield,
+      specialLabel: p.specialLabel || '',
+      isOnTime: isOnTime,
+      onTimeMult: onTimeMult,
+      onTimeLabel: onTimeLabel
+    };
+  }
+
+  function formatEventRewardResources(rw) {
+    if (!rw) return '';
+    var parts = [];
+    if (Number(rw.gold) > 0) parts.push('🪙' + Math.round(Number(rw.gold)));
+    if (Number(rw.wood) > 0) parts.push('🪵' + Math.round(Number(rw.wood)));
+    if (Number(rw.stone) > 0) parts.push('🪨' + Math.round(Number(rw.stone)));
+    if (Number(rw.food) > 0) parts.push('🌾' + Math.round(Number(rw.food)));
+    return parts.join(' ');
+  }
 
   function getAudio() {
     return window.VillageAudioBGM || null;
@@ -365,8 +487,13 @@
 
   function playSfx(methodName) {
     var audio = getAudio();
-    if (audio && typeof audio[methodName] === 'function') {
-      try { audio[methodName](); } catch (e) { /* ignore audio errors */ }
+    if (!audio) return;
+    var fn = typeof audio[methodName] === 'function' ? audio[methodName] : null;
+    if (!fn && methodName === 'playEraUp' && typeof audio.playEraAdvance === 'function') {
+      fn = audio.playEraAdvance;
+    }
+    if (fn) {
+      try { fn.call(audio); } catch (e) { /* ignore audio errors */ }
     }
   }
 
@@ -442,6 +569,12 @@
       authMode: 'signup',
       onboardingOpen: false,
       onboardingDismissedLocal: false,
+      offlineReportOpen: false,
+      lastOfflineReportSig: '',
+      todoRepeatType: 'once',
+      todoRepeatDays: [1, 2, 3, 4, 5],
+      obRepeatType: 'once',
+      obRepeatDays: [1, 2, 3, 4, 5],
       buildCategory: 'all',
       landmarkFilter: 'all',
       shopFilter: 'all',
@@ -1235,13 +1368,53 @@
       }).join('');
     }
 
+    function syncRepeatFormUi(kind) {
+      var isOb = kind === 'ob';
+      var repeatType = isOb ? uiState.obRepeatType : uiState.todoRepeatType;
+      var repeatDays = normalizeWeekdays(isOb ? uiState.obRepeatDays : uiState.todoRepeatDays);
+      var groupEl = $(isOb ? 'tv6-ob-repeat-group' : 'tv6-todo-repeat-group');
+      var weekdaysEl = $(isOb ? 'tv6-ob-weekdays' : 'tv6-todo-weekdays');
+      var dueWrapEl = $(isOb ? 'tv6-ob-due-wrap' : 'tv6-todo-due-wrap');
+
+      if (groupEl) {
+        Array.from(groupEl.querySelectorAll('[data-repeat-type]')).forEach(function (btn) {
+          var active = btn.getAttribute('data-repeat-type') === repeatType;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-pressed', String(active));
+        });
+      }
+
+      if (weekdaysEl) {
+        weekdaysEl.hidden = repeatType !== 'weekly';
+        Array.from(weekdaysEl.querySelectorAll('[data-weekday]')).forEach(function (btn) {
+          var wd = Number(btn.getAttribute('data-weekday'));
+          var active = repeatDays.indexOf(wd) >= 0;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-pressed', String(active));
+        });
+        Array.from(weekdaysEl.querySelectorAll('[data-weekday-preset]')).forEach(function (btn) {
+          var p = btn.getAttribute('data-weekday-preset');
+          var isMatch = (p === 'weekdays' && isSameWeekdaySet(repeatDays, [1, 2, 3, 4, 5])) ||
+            (p === 'weekend' && isSameWeekdaySet(repeatDays, [0, 6]));
+          btn.classList.toggle('is-active', isMatch);
+        });
+      }
+
+      if (dueWrapEl) {
+        dueWrapEl.hidden = repeatType !== 'once';
+      }
+
+      if (isOb) updateObRewardPreview();
+      else updateTodoRewardPreview();
+    }
+
     function updateTodoRewardPreview() {
       var previewEl = $('tv6-todo-reward-preview');
       if (!previewEl) return;
       var durEl = $('tv6-todo-duration');
       var dueEl = $('tv6-todo-due');
       var mins = durEl ? Number(durEl.value) || 60 : 60;
-      var due = dueEl ? dueEl.value.trim() : '';
+      var due = (uiState.todoRepeatType === 'once' && dueEl) ? dueEl.value.trim() : '';
       var reward = computeTodoRewardPreview(sim, mins, due);
       previewEl.textContent = formatTodoRewardSummary(reward, true);
     }
@@ -1252,9 +1425,67 @@
       var durEl = $('tv6-ob-todo-duration');
       var dueEl = $('tv6-ob-todo-due');
       var mins = durEl ? Number(durEl.value) || 60 : 60;
-      var due = dueEl ? dueEl.value.trim() : '';
+      var due = (uiState.obRepeatType === 'once' && dueEl) ? dueEl.value.trim() : '';
       var reward = computeTodoRewardPreview(sim, mins, due);
       previewEl.textContent = formatTodoRewardSummary(reward, true);
+    }
+
+    function updateEventRewardPreview() {
+      var previewEl = $('tv6-event-reward-preview');
+      if (!previewEl) return;
+      var catEl = $('tv6-event-category');
+      var dateEl = $('tv6-event-date');
+      var cat = catEl ? catEl.value : 'event';
+      var dateStr = dateEl ? dateEl.value.trim() : getTodayIso();
+      var rw = computeEventRewardPreview(sim, cat, dateStr);
+      var resSummary = formatEventRewardResources(rw);
+      var specialHtml = rw && rw.specialLabel ? (' · <strong>' + escapeHtml(rw.specialLabel) + '</strong>') : '';
+      var onTimeHtml = rw && rw.onTimeLabel ? (' <span class="tv6-event-ontime-pill">' + escapeHtml(rw.onTimeLabel) + '</span>') : '';
+      previewEl.innerHTML = '예상 보상: ' + escapeHtml(resSummary || '🪙140 🪵35 🪨25') + specialHtml + onTimeHtml;
+    }
+
+    function renderTodoCardHtml(t, isOtherDay) {
+      var isDone = !!(t.done || t.completed);
+      var title = t.title || t.text || '';
+      var hasDuration = t.durationMinutes != null && Number(t.durationMinutes) > 0;
+      var mins = hasDuration ? Number(t.durationMinutes) : (t.difficulty === 'easy' ? 15 : t.difficulty === 'hard' ? 120 : 60);
+      var durLabel = formatDurationLabel(mins);
+      var rType = t.repeatType || 'once';
+      var dday = (rType === 'once' && t.dueDate) ? getTodoDDayBadge(t.dueDate, isDone) : null;
+      var rewardObj = t.reward || (hasDuration || t.dueDate ? computeTodoRewardPreview(sim, mins, rType === 'once' ? t.dueDate : '') : null);
+      var rewardText = rewardObj
+        ? formatTodoRewardSummary(rewardObj, false)
+        : getDifficultyRewardText(t.difficulty || 'medium');
+      var repeatBadges = renderTodoRepeatBadge(t);
+
+      return (
+        '<div class="tv6-item-card tv6-todo-card' +
+        (isDone ? ' is-done' : '') +
+        (isOtherDay ? ' is-other-day' : '') +
+        '" data-todo-id="' +
+        escapeHtml(t.id) +
+        '" role="button" tabindex="0">' +
+        '<span class="tv6-check">' +
+        (isDone ? '✓' : '') +
+        '</span>' +
+        '<div class="tv6-item-main">' +
+        '<div class="tv6-item-title">' +
+        escapeHtml(title) +
+        '</div>' +
+        '<div class="tv6-todo-badges">' +
+        '<span class="tv6-duration-badge">⏱️ ' + escapeHtml(durLabel) + '</span>' +
+        repeatBadges +
+        (dday ? '<span class="tv6-dday-badge ' + dday.cls + '" title="목표 날짜: ' + escapeHtml(t.dueDate) + '">' + escapeHtml(dday.text) + '</span>' : '') +
+        '</div>' +
+        '<div class="tv6-item-meta">' +
+        escapeHtml(rewardText) +
+        '</div>' +
+        '</div>' +
+        '<button type="button" class="tv6-icon-del-btn" data-todo-delete="' +
+        escapeHtml(t.id) +
+        '" title="할 일 삭제" aria-label="할 일 삭제">×</button>' +
+        '</div>'
+      );
     }
 
     function renderTodos(state) {
@@ -1263,64 +1494,63 @@
       var todos = state.todos || [];
       var sig = getTodayIso() + '|' + todos
         .map(function (t) {
-          return t.id + ':' + (t.done || t.completed ? 1 : 0) + ':' + (t.title || t.text || '') + ':' + (t.durationMinutes || '') + ':' + (t.dueDate || '');
+          var rDays = Array.isArray(t.repeatDays) ? t.repeatDays.join(',') : '';
+          return t.id + ':' + (t.done || t.completed ? 1 : 0) + ':' + (t.title || t.text || '') + ':' +
+            (t.durationMinutes || '') + ':' + (t.dueDate || '') + ':' +
+            (t.repeatType || 'once') + ':' + rDays + ':' + (t.repeatCount || 0) + ':' +
+            (t.isScheduledToday === false ? 0 : 1);
         })
         .join('|');
       if (uiState.lastRenderSigs.todos === sig) return;
       uiState.lastRenderSigs.todos = sig;
 
       if (!todos.length) {
-        container.innerHTML = '<div class="tv6-empty">아직 등록된 할 일이 없어요. 위에서 소요 시간과 목표 날짜를 정해 첫 할 일을 추가해보세요!</div>';
+        container.innerHTML = '<div class="tv6-empty">아직 등록된 할 일이 없어요. 위에서 반복 주기·소요 시간을 정해 첫 할 일을 추가해보세요!</div>';
         return;
       }
 
-      container.innerHTML = todos
-        .map(function (t) {
-          var isDone = !!(t.done || t.completed);
-          var title = t.title || t.text || '';
-          var hasDuration = t.durationMinutes != null && Number(t.durationMinutes) > 0;
-          var mins = hasDuration ? Number(t.durationMinutes) : (t.difficulty === 'easy' ? 15 : t.difficulty === 'hard' ? 120 : 60);
-          var durLabel = formatDurationLabel(mins);
-          var dday = t.dueDate ? getTodoDDayBadge(t.dueDate, isDone) : null;
-          var rewardObj = t.reward || (hasDuration || t.dueDate ? computeTodoRewardPreview(sim, mins, t.dueDate) : null);
-          var rewardText = rewardObj
-            ? formatTodoRewardSummary(rewardObj, false)
-            : getDifficultyRewardText(t.difficulty || 'medium');
+      var prevDetails = container.querySelector('.tv6-otherday-details');
+      var keepOtherOpen = Boolean(prevDetails && prevDetails.open);
 
-          return (
-            '<div class="tv6-item-card tv6-todo-card' +
-            (isDone ? ' is-done' : '') +
-            '" data-todo-id="' +
-            escapeHtml(t.id) +
-            '" role="button" tabindex="0">' +
-            '<span class="tv6-check">' +
-            (isDone ? '✓' : '') +
-            '</span>' +
-            '<div class="tv6-item-main">' +
-            '<div class="tv6-item-title">' +
-            escapeHtml(title) +
+      var todayTodos = [];
+      var otherDayTodos = [];
+      for (var i = 0; i < todos.length; i++) {
+        if (todos[i] && todos[i].isScheduledToday === false) {
+          otherDayTodos.push(todos[i]);
+        } else if (todos[i]) {
+          todayTodos.push(todos[i]);
+        }
+      }
+
+      var htmlParts = [];
+      if (todayTodos.length === 0 && otherDayTodos.length > 0) {
+        htmlParts.push(
+          '<div class="tv6-empty tv6-empty-today">오늘 예정된 할 일은 모두 비어있어요! (아래 다른 요일 예정 ' +
+          otherDayTodos.length + '개)</div>'
+        );
+      } else {
+        htmlParts.push(todayTodos.map(function (t) { return renderTodoCardHtml(t, false); }).join(''));
+      }
+
+      if (otherDayTodos.length > 0) {
+        htmlParts.push(
+          '<details class="tv6-otherday-details"' + (keepOtherOpen ? ' open' : '') + '>' +
+            '<summary>📅 다른 요일 예정 (' + otherDayTodos.length + ')</summary>' +
+            '<div class="tv6-otherday-list">' +
+              otherDayTodos.map(function (t) { return renderTodoCardHtml(t, true); }).join('') +
             '</div>' +
-            '<div class="tv6-todo-badges">' +
-            '<span class="tv6-duration-badge">⏱️ ' + escapeHtml(durLabel) + '</span>' +
-            (dday ? '<span class="tv6-dday-badge ' + dday.cls + '" title="목표 날짜: ' + escapeHtml(t.dueDate) + '">' + escapeHtml(dday.text) + '</span>' : '') +
-            '</div>' +
-            '<div class="tv6-item-meta">' +
-            escapeHtml(rewardText) +
-            '</div>' +
-            '</div>' +
-            '<button type="button" class="tv6-icon-del-btn" data-todo-delete="' +
-            escapeHtml(t.id) +
-            '" title="할 일 삭제" aria-label="할 일 삭제">×</button>' +
-            '</div>'
-          );
-        })
-        .join('');
+          '</details>'
+        );
+      }
+
+      container.innerHTML = htmlParts.join('');
     }
 
     function renderEvents(state) {
       var container = $('tv6-events-list');
       if (!container || !state) return;
       var events = Array.isArray(state.events) ? state.events : [];
+      var curEra = Number(state.era || 1);
 
       // Count today + upcoming undone events for tab badge
       var upcomingUndone = 0;
@@ -1341,8 +1571,10 @@
         mEventsBadge.hidden = upcomingUndone <= 0;
       }
 
-      var sig = getTodayIso() + '|' + JSON.stringify(events.map(function (e) {
-        return [e.id, e.title, e.date, e.time, e.category, e.memo, e.done ? 1 : 0];
+      var sig = getTodayIso() + '|' + curEra + '|' + JSON.stringify(events.map(function (e) {
+        var rp = e.rewardPreview;
+        var rpKey = rp ? [rp.gold, rp.wood, rp.stone, rp.food, rp.specialLabel, rp.onTimeLabel] : null;
+        return [e.id, e.title, e.date, e.time, e.category, e.memo, e.done ? 1 : 0, e.rewardClaimed ? 1 : 0, rpKey];
       }));
       if (uiState.lastRenderSigs.events === sig) return;
       uiState.lastRenderSigs.events = sig;
@@ -1367,6 +1599,23 @@
         var dateLabel = ev.date || '';
         if (ev.time) dateLabel += ' · ' + ev.time;
 
+        var rw = (ev.rewardPreview && typeof ev.rewardPreview === 'object')
+          ? ev.rewardPreview
+          : computeEventRewardPreview(sim, ev.category, ev.date);
+        var specialLabel = rw && rw.specialLabel ? String(rw.specialLabel) : '';
+        var rewardRowHtml = '';
+        if (isDone) {
+          rewardRowHtml = '<div class="tv6-event-reward-row is-claimed">✅ 보상 수령 완료' +
+            (specialLabel ? ' (' + escapeHtml(specialLabel) + ')' : '') + '</div>';
+        } else {
+          var resSummary = formatEventRewardResources(rw);
+          rewardRowHtml = '<div class="tv6-event-reward-row">🎁 ' +
+            escapeHtml(resSummary) +
+            (specialLabel ? ' · <strong>' + escapeHtml(specialLabel) + '</strong>' : '') +
+            (rw && rw.onTimeLabel ? ' <span class="tv6-event-ontime-pill">' + escapeHtml(rw.onTimeLabel) + '</span>' : '') +
+            '</div>';
+        }
+
         return '<div class="tv6-event-card' + (isDone ? ' is-done' : '') + (isToday ? ' is-today' : '') + '" data-event-id="' + escapeHtml(ev.id) + '">' +
           '<button type="button" class="tv6-event-check-btn" data-event-toggle="' + escapeHtml(ev.id) + '" aria-pressed="' + isDone + '" aria-label="일정 완료 전환">' +
             '<span class="tv6-check">' + (isDone ? '✓' : '') + '</span>' +
@@ -1378,6 +1627,7 @@
             '</div>' +
             '<div class="tv6-item-meta">' + escapeHtml(dateLabel) + ' · ' + escapeHtml(cat.label) + '</div>' +
             (ev.memo ? '<div class="tv6-event-memo-text">' + escapeHtml(ev.memo) + '</div>' : '') +
+            rewardRowHtml +
           '</div>' +
           '<button type="button" class="tv6-icon-del-btn" data-event-delete="' + escapeHtml(ev.id) + '" title="일정 삭제" aria-label="일정 삭제">×</button>' +
         '</div>';
@@ -2403,6 +2653,11 @@
         uiState.onboardingOpen = false;
         obModal.hidden = true;
       }
+      var offlineModal = $('tv6-offline-modal');
+      if (offlineModal) {
+        uiState.offlineReportOpen = false;
+        offlineModal.hidden = true;
+      }
 
       var pwEl = $('tv6-auth-pw');
       var pw2El = $('tv6-auth-pw2');
@@ -2436,6 +2691,7 @@
     function resetRenderCaches() {
       lastDockSig = '';
       uiState.lastSavedAtSeen = null;
+      uiState.lastOfflineReportSig = '';
       Object.keys(uiState.lastRenderSigs).forEach(function (k) {
         uiState.lastRenderSigs[k] = '';
       });
@@ -2511,6 +2767,11 @@
       uiState.onboardingOpen = false;
       if (obModal) obModal.hidden = true;
 
+      var offlineModal = $('tv6-offline-modal');
+      uiState.offlineReportOpen = false;
+      uiState.lastOfflineReportSig = '';
+      if (offlineModal) offlineModal.hidden = true;
+
       updateUserBadge(null);
       var idEl = $('tv6-auth-id');
       if (idEl) idEl.value = '';
@@ -2528,10 +2789,13 @@
         } else {
           todoListEl.innerHTML = todos.map(function (t) {
             var durLabel = formatDurationLabel(t.durationMinutes || 60);
-            var dday = t.dueDate ? getTodoDDayBadge(t.dueDate, false) : null;
+            var rType = t.repeatType || 'once';
+            var dday = (rType === 'once' && t.dueDate) ? getTodoDDayBadge(t.dueDate, false) : null;
+            var repBadge = renderTodoRepeatBadge(t);
             return '<div class="tv6-ob-todo-row">' +
               '<span class="tv6-ob-todo-name">' + escapeHtml(t.title || t.text || '') + '</span>' +
               '<span class="tv6-duration-badge">⏱️ ' + escapeHtml(durLabel) + '</span>' +
+              repBadge +
               (dday ? '<span class="tv6-dday-badge ' + dday.cls + '">' + escapeHtml(dday.text) + '</span>' : '') +
               '<button type="button" class="tv6-icon-del-btn" data-ob-todo-del="' + escapeHtml(t.id) + '" title="삭제" aria-label="할 일 삭제">×</button>' +
             '</div>';
@@ -2585,8 +2849,10 @@
 
       if (!uiState.onboardingOpen && !uiState.onboardingDismissedLocal && isAllEmpty) {
         uiState.onboardingOpen = true;
+        uiState.obRepeatType = 'once';
+        uiState.obRepeatDays = [1, 2, 3, 4, 5];
         modal.hidden = false;
-        updateObRewardPreview();
+        syncRepeatFormUi('ob');
       }
 
       if (uiState.onboardingOpen) {
@@ -2613,6 +2879,199 @@
       if (!skipped) {
         playSfx('playEraAdvance');
         showToast('🏘️ 나만의 영지가 시작되었습니다! 할 일을 완료해 영지를 키워보세요!', 'success');
+      }
+      if (sim && typeof sim.getState === 'function') {
+        syncOfflineReportModal(sim.getState());
+      }
+    }
+
+    // ==================== Welcome Back Offline Report Modal ====================
+    function syncOfflineReportModal(state) {
+      var modal = $('tv6-offline-modal');
+      if (!modal) return;
+
+      var authModal = $('tv6-auth-modal');
+      var obModal = $('tv6-onboarding-modal');
+      var auth = getAuth();
+      var isLoggedOut = Boolean(auth && typeof auth.getCurrentUser === 'function' && !auth.getCurrentUser());
+      var isBlocked = uiState.authOpen || isLoggedOut ||
+        Boolean(authModal && !authModal.hidden) ||
+        uiState.onboardingOpen ||
+        Boolean(obModal && !obModal.hidden);
+
+      var report = state && state.pendingOfflineReport && typeof state.pendingOfflineReport === 'object'
+        ? state.pendingOfflineReport
+        : null;
+
+      if (isBlocked || !report) {
+        if (!modal.hidden || uiState.offlineReportOpen) {
+          modal.hidden = true;
+          uiState.offlineReportOpen = false;
+        }
+        if (!report) {
+          uiState.lastOfflineReportSig = '';
+        }
+        return;
+      }
+
+      var sig = JSON.stringify(report);
+      if (uiState.lastOfflineReportSig === sig && !modal.hidden) {
+        return;
+      }
+      uiState.lastOfflineReportSig = sig;
+
+      var durationEl = $('tv6-offline-duration');
+      if (durationEl) {
+        var shownSec = report.wasCapped
+          ? (report.cappedSec != null ? report.cappedSec : report.elapsedSec)
+          : (report.elapsedSec != null ? report.elapsedSec : report.cappedSec);
+        var durText = formatOfflineDuration(shownSec);
+        durationEl.innerHTML =
+          '⏳ <strong>' + escapeHtml(durText) + '</strong> 동안 영지가 스스로 자랐습니다' +
+          (report.wasCapped ? ' <span class="tv6-offline-cap-pill">(최대 72시간 누적 적용)</span>' : '');
+      }
+
+      var effEl = $('tv6-offline-eff-pill');
+      if (effEl) {
+        var effNum = Number(report.efficiency);
+        var effPct = Math.round((isFinite(effNum) && effNum > 0 ? effNum : 0.7) * 100);
+        effEl.textContent = '오프라인 효율 ' + effPct + '%';
+      }
+
+      var resEl = $('tv6-offline-resources');
+      if (resEl) {
+        var produced = (report.produced && typeof report.produced === 'object') ? report.produced : {};
+        var seenRes = {};
+        var chips = [];
+        var allRes = getResourceList();
+        for (var i = 0; i < allRes.length; i++) {
+          var meta = allRes[i];
+          var val = Math.floor(Number(produced[meta.id]) || 0);
+          if (val > 0) {
+            seenRes[meta.id] = true;
+            chips.push(
+              '<span class="tv6-offline-res-chip" title="' + escapeHtml(meta.name + ' +' + val.toLocaleString()) + '">' +
+                '<span class="tv6-offline-res-icon">' + escapeHtml(meta.icon || '') + '</span>' +
+                '<span class="tv6-offline-res-name">' + escapeHtml(meta.name || meta.id) + '</span>' +
+                '<strong>+' + val.toLocaleString() + '</strong>' +
+              '</span>'
+            );
+          }
+        }
+        Object.keys(produced).forEach(function (k) {
+          if (seenRes[k]) return;
+          var extraVal = Math.floor(Number(produced[k]) || 0);
+          if (extraVal > 0) {
+            var em = getResourceMeta(k);
+            chips.push(
+              '<span class="tv6-offline-res-chip" title="' + escapeHtml((em.name || k) + ' +' + extraVal.toLocaleString()) + '">' +
+                '<span class="tv6-offline-res-icon">' + escapeHtml(em.icon || '') + '</span>' +
+                '<span class="tv6-offline-res-name">' + escapeHtml(em.name || k) + '</span>' +
+                '<strong>+' + extraVal.toLocaleString() + '</strong>' +
+              '</span>'
+            );
+          }
+        });
+        resEl.innerHTML = chips.length
+          ? chips.join('')
+          : '<div class="tv6-offline-growth-note">부재 중 생산된 자원이 아직 없습니다.</div>';
+      }
+
+      var growthEl = $('tv6-offline-growth');
+      if (growthEl) {
+        var gItems = [];
+        if (report.territoryExpanded && typeof report.territoryExpanded === 'object') {
+          var te = report.territoryExpanded;
+          gItems.push(
+            '<div class="tv6-offline-growth-item is-territory">' +
+              '<span class="tv6-offline-growth-ico">🗺️</span>' +
+              '<span class="tv6-offline-growth-text"><strong>영토 확장: ' + escapeHtml(te.name || '새 영토') + '</strong></span>' +
+              '<span class="tv6-offline-tag is-gold">' + escapeHtml(String(te.fromStage || 1)) + ' → ' + escapeHtml(String(te.toStage || 2)) + '단계</span>' +
+            '</div>'
+          );
+        }
+
+        var builtList = Array.isArray(report.built) ? report.built : [];
+        for (var bi = 0; bi < builtList.length; bi++) {
+          var b = builtList[bi];
+          if (!b) continue;
+          var isLm = !!b.isLandmark;
+          gItems.push(
+            '<div class="tv6-offline-growth-item' + (isLm ? ' is-landmark' : '') + '">' +
+              '<span class="tv6-offline-growth-ico">' + escapeHtml(b.emoji || (isLm ? '🏛️' : '🏠')) + '</span>' +
+              '<span class="tv6-offline-growth-text">' + escapeHtml(b.name || b.id || '건물') + '</span>' +
+              '<span class="tv6-offline-tag' + (isLm ? ' is-gold' : '') + '">' + (isLm ? '🏛️ 랜드마크' : '신축') + '</span>' +
+            '</div>'
+          );
+        }
+
+        var upgList = Array.isArray(report.upgraded) ? report.upgraded : [];
+        for (var ui = 0; ui < upgList.length; ui++) {
+          var u = upgList[ui];
+          if (!u) continue;
+          gItems.push(
+            '<div class="tv6-offline-growth-item is-upgrade">' +
+              '<span class="tv6-offline-growth-ico">' + escapeHtml(u.emoji || '⬆️') + '</span>' +
+              '<span class="tv6-offline-growth-text">' + escapeHtml(u.name || u.id || '건물') + '</span>' +
+              '<span class="tv6-offline-tag is-green">Lv.' + escapeHtml(String(u.level || 2)) + ' 증축</span>' +
+            '</div>'
+          );
+        }
+
+        var popDelta = Math.floor(Number(report.populationDelta) || 0);
+        if (popDelta > 0) {
+          gItems.push(
+            '<div class="tv6-offline-growth-item is-pop">' +
+              '<span class="tv6-offline-growth-ico">👥</span>' +
+              '<span class="tv6-offline-growth-text">새 주민이 영지에 정착했습니다</span>' +
+              '<span class="tv6-offline-tag is-green">+' + popDelta.toLocaleString() + ' 인구</span>' +
+            '</div>'
+          );
+        }
+
+        if (!gItems.length) {
+          if (report.autoBuildActive === false) {
+            growthEl.innerHTML = '<div class="tv6-offline-growth-note">🤖 자율 발전이 꺼져 있어 새 건물 대신 자원을 안전하게 모아두었습니다.</div>';
+          } else {
+            growthEl.innerHTML = '<div class="tv6-offline-growth-note">🧱 다음 건설·확장 프로젝트를 위해 자원을 차곡차곡 모으고 있습니다!</div>';
+          }
+        } else {
+          growthEl.innerHTML = gItems.join('');
+        }
+      }
+
+      var eraHintEl = $('tv6-offline-era-hint');
+      if (eraHintEl) {
+        eraHintEl.hidden = !report.eraAdvanceReady;
+      }
+
+      modal.hidden = false;
+      uiState.offlineReportOpen = true;
+    }
+
+    function dismissOfflineModal(playCelebration) {
+      var modal = $('tv6-offline-modal');
+      var curReport = (sim && typeof sim.getState === 'function')
+        ? (sim.getState() || {}).pendingOfflineReport
+        : null;
+
+      if (modal) modal.hidden = true;
+      uiState.offlineReportOpen = false;
+      uiState.lastOfflineReportSig = '';
+
+      if (sim && typeof sim.dismissOfflineReport === 'function') {
+        runUserAction(function () { return sim.dismissOfflineReport(); });
+      }
+
+      if (playCelebration) {
+        var hasMilestone = Boolean(
+          curReport && (
+            curReport.eraAdvanceReady ||
+            curReport.territoryExpanded ||
+            (Array.isArray(curReport.built) && curReport.built.length > 0)
+          )
+        );
+        playSfx(hasMilestone ? 'playEraUp' : 'playTaskDone');
       }
     }
 
@@ -2702,6 +3161,7 @@
         if (audio && typeof audio.setEra === 'function') {
           try { audio.setEra(curEra); } catch (e) { /* ignore */ }
         }
+        updateEventRewardPreview();
       }
       if (renderer && typeof renderer.setState === 'function') {
         renderer.setState(state);
@@ -2720,6 +3180,7 @@
       renderProjects(state);
       renderShop(state);
       syncOnboardingModal(state);
+      syncOfflineReportModal(state);
     }
 
     function handleSimEvent(evt) {
@@ -3343,7 +3804,61 @@
         else if (targetId === 'tv6-ob-todo-due') updateObRewardPreview();
       });
 
-      // Todo form (Duration + Target Date + Live Reward Preview)
+      // Recurring Todo Controls (shared binder for Main Todo Form & Onboarding Form)
+      function bindRepeatControls(kind) {
+        var isOb = kind === 'ob';
+        var groupEl = $(isOb ? 'tv6-ob-repeat-group' : 'tv6-todo-repeat-group');
+        var weekdaysEl = $(isOb ? 'tv6-ob-weekdays' : 'tv6-todo-weekdays');
+
+        if (groupEl) {
+          groupEl.addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-repeat-type]');
+            if (!btn) return;
+            var nextType = btn.getAttribute('data-repeat-type') || 'once';
+            if (isOb) uiState.obRepeatType = nextType;
+            else uiState.todoRepeatType = nextType;
+            syncRepeatFormUi(kind);
+          });
+        }
+
+        if (weekdaysEl) {
+          weekdaysEl.addEventListener('click', function (e) {
+            var presetBtn = e.target.closest('[data-weekday-preset]');
+            if (presetBtn) {
+              var preset = presetBtn.getAttribute('data-weekday-preset');
+              var nextPresetDays = preset === 'weekend' ? [6, 0] : [1, 2, 3, 4, 5];
+              if (isOb) uiState.obRepeatDays = nextPresetDays;
+              else uiState.todoRepeatDays = nextPresetDays;
+              syncRepeatFormUi(kind);
+              return;
+            }
+            var dayBtn = e.target.closest('[data-weekday]');
+            if (!dayBtn) return;
+            var wd = Number(dayBtn.getAttribute('data-weekday'));
+            if (!isFinite(wd) || wd < 0 || wd > 6) return;
+            var cur = normalizeWeekdays(isOb ? uiState.obRepeatDays : uiState.todoRepeatDays);
+            var idx = cur.indexOf(wd);
+            if (idx >= 0) {
+              if (cur.length <= 1) {
+                showToast('최소 1개 이상의 요일을 선택해주세요.', 'warn');
+                return;
+              }
+              cur.splice(idx, 1);
+            } else {
+              cur.push(wd);
+            }
+            var sorted = normalizeWeekdays(cur);
+            if (isOb) uiState.obRepeatDays = sorted;
+            else uiState.todoRepeatDays = sorted;
+            syncRepeatFormUi(kind);
+          });
+        }
+      }
+
+      bindRepeatControls('todo');
+      bindRepeatControls('ob');
+
+      // Todo form (Duration + Repeat + Target Date + Live Reward Preview)
       var todoDurationEl = $('tv6-todo-duration');
       var todoDueEl = $('tv6-todo-due');
       if (todoDurationEl) {
@@ -3365,15 +3880,27 @@
           var title = input.value.trim();
           if (!title) return;
           var durationMinutes = durSelect ? (Number(durSelect.value) || 60) : 60;
-          var dueDate = dueInput ? dueInput.value.trim() : '';
+          var repeatType = uiState.todoRepeatType || 'once';
+          var repeatDays = repeatType === 'weekly' ? normalizeWeekdays(uiState.todoRepeatDays) : [];
+          if (repeatType === 'weekly' && !repeatDays.length) {
+            repeatDays = [1, 2, 3, 4, 5];
+          }
+          var dueDate = repeatType === 'once' && dueInput ? dueInput.value.trim() : '';
           if (sim && typeof sim.addTodo === 'function') {
             runUserAction(function () {
-              return sim.addTodo(title, { durationMinutes: durationMinutes, dueDate: dueDate });
+              return sim.addTodo(title, {
+                durationMinutes: durationMinutes,
+                dueDate: dueDate,
+                repeatType: repeatType,
+                repeatDays: repeatDays
+              });
             });
           }
           input.value = '';
           if (dueInput) dueInput.value = '';
-          updateTodoRewardPreview();
+          uiState.todoRepeatType = 'once';
+          uiState.todoRepeatDays = [1, 2, 3, 4, 5];
+          syncRepeatFormUi('todo');
         });
       }
 
@@ -3418,10 +3945,20 @@
           var title = titleEl ? titleEl.value.trim() : '';
           if (!title) return;
           var durationMinutes = durEl ? (Number(durEl.value) || 60) : 60;
-          var dueDate = dueEl ? dueEl.value.trim() : '';
+          var repeatType = uiState.obRepeatType || 'once';
+          var repeatDays = repeatType === 'weekly' ? normalizeWeekdays(uiState.obRepeatDays) : [];
+          if (repeatType === 'weekly' && !repeatDays.length) {
+            repeatDays = [1, 2, 3, 4, 5];
+          }
+          var dueDate = repeatType === 'once' && dueEl ? dueEl.value.trim() : '';
           if (sim && typeof sim.addTodo === 'function') {
             runUserAction(function () {
-              return sim.addTodo(title, { durationMinutes: durationMinutes, dueDate: dueDate });
+              return sim.addTodo(title, {
+                durationMinutes: durationMinutes,
+                dueDate: dueDate,
+                repeatType: repeatType,
+                repeatDays: repeatDays
+              });
             });
           }
           if (titleEl) {
@@ -3429,7 +3966,9 @@
             titleEl.focus();
           }
           if (dueEl) dueEl.value = '';
-          updateObRewardPreview();
+          uiState.obRepeatType = 'once';
+          uiState.obRepeatDays = [1, 2, 3, 4, 5];
+          syncRepeatFormUi('ob');
         });
       }
 
@@ -3487,6 +4026,30 @@
           finishOnboarding(true);
         });
       }
+
+      // Welcome Back Offline Report Modal Listeners
+      var offlineOkBtn = $('tv6-offline-ok-btn');
+      if (offlineOkBtn) {
+        offlineOkBtn.addEventListener('click', function () {
+          dismissOfflineModal(true);
+        });
+      }
+
+      var offlineModalEl = $('tv6-offline-modal');
+      if (offlineModalEl) {
+        offlineModalEl.addEventListener('click', function (e) {
+          if (e.target === offlineModalEl) {
+            dismissOfflineModal(false);
+          }
+        });
+      }
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && uiState.offlineReportOpen) {
+          e.preventDefault();
+          dismissOfflineModal(false);
+        }
+      });
 
       // Local Account Auth Modal & Logout Listeners
       var authTabSignup = $('tv6-auth-tab-signup');
@@ -3580,8 +4143,16 @@
 
       // Events Tab form & list
       var eventDateInput = $('tv6-event-date');
+      var eventCatSelect = $('tv6-event-category');
       if (eventDateInput && !eventDateInput.value) {
         eventDateInput.value = getTodayIso();
+      }
+      if (eventDateInput) {
+        eventDateInput.addEventListener('change', updateEventRewardPreview);
+        eventDateInput.addEventListener('input', updateEventRewardPreview);
+      }
+      if (eventCatSelect) {
+        eventCatSelect.addEventListener('change', updateEventRewardPreview);
       }
       var eventForm = $('tv6-event-form');
       if (eventForm) {
@@ -3609,6 +4180,7 @@
               if (timeEl) timeEl.value = '';
               if (memoEl) memoEl.value = '';
               if (dateEl && !dateEl.value) dateEl.value = getTodayIso();
+              updateEventRewardPreview();
               showToast('📅 일정 "' + title + '"이(가) 추가되었습니다!', 'success');
             }
           }
@@ -3631,7 +4203,9 @@
             var eid = togBtn.getAttribute('data-event-toggle');
             if (sim && typeof sim.toggleEventDone === 'function' && eid) {
               var res = runUserAction(function () { return sim.toggleEventDone(eid); });
-              if (res && res.ok && res.event && res.event.done) playSfx('playTaskDone');
+              if (res && res.ok && res.event && res.event.done) {
+                playSfx(res.event.category === 'anniversary' ? 'playEraUp' : 'playTaskDone');
+              }
             }
           }
         });
@@ -4032,8 +4606,9 @@
     syncBgmUi();
     syncMobileNavUi();
     syncFullscreenButtonUi();
-    updateTodoRewardPreview();
-    updateObRewardPreview();
+    syncRepeatFormUi('todo');
+    syncRepeatFormUi('ob');
+    updateEventRewardPreview();
     renderFocusPanel();
 
     // Register Offline PWA Service Worker cleanly
