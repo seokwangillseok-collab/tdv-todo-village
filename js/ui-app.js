@@ -5872,20 +5872,30 @@
       startFallbackSimLoop();
     }
 
-    // Defer heavy WebGL mount by one frame so first paint & UI interaction happen immediately
+    // Defer heavy WebGL mount by one frame so first paint & UI interaction happen immediately,
+    // with a 120ms safety fallback so mobile/PWA rAF throttling can never leave the loader stuck.
+    var mountStarted = false;
+    function runMountOnce() {
+      if (mountStarted || isDestroyed) return;
+      mountStarted = true;
+      if (mountRafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(mountRafId);
+        mountRafId = null;
+      }
+      if (mountTimerId !== null) {
+        clearTimeout(mountTimerId);
+        mountTimerId = null;
+      }
+      mountRenderer();
+    }
     if (typeof requestAnimationFrame === 'function') {
       mountRafId = requestAnimationFrame(function () {
         mountRafId = null;
-        mountTimerId = setTimeout(function () {
-          mountTimerId = null;
-          mountRenderer();
-        }, 0);
+        setTimeout(runMountOnce, 0);
       });
+      mountTimerId = setTimeout(runMountOnce, 120);
     } else {
-      mountTimerId = setTimeout(function () {
-        mountTimerId = null;
-        mountRenderer();
-      }, 0);
+      mountTimerId = setTimeout(runMountOnce, 16);
     }
 
     // Drag-to-scroll support on non-3D/non-input surfaces (mouse drag up/down to scroll page or scrollable panels)
