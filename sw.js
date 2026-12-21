@@ -1,4 +1,4 @@
-const APP_CACHE_NAME = 'todo-village-pwa-v14';
+const APP_CACHE_NAME = 'todo-village-pwa-v15';
 const CACHE_NAME = APP_CACHE_NAME;
 const STATIC_ASSETS_CACHE = 'tdv-static-assets-v1';
 const APP_FETCH_TIMEOUT_MS = 2500;
@@ -78,7 +78,15 @@ function fetchWithTimeout(req, timeoutMs) {
 self.addEventListener('install', (event) => {
   event.waitUntil(
     Promise.all([
-      caches.open(APP_CACHE_NAME).then((cache) => cache.addAll(APP_SHELL_URLS)),
+      caches.open(APP_CACHE_NAME).then((cache) =>
+        Promise.all(
+          APP_SHELL_URLS.map((url) =>
+            fetch(new Request(url, { cache: 'reload' }))
+              .then((res) => (res && res.ok ? cache.put(url, res) : null))
+              .catch(() => cache.add(url).catch(() => null))
+          )
+        )
+      ),
       caches.open(STATIC_ASSETS_CACHE).then((cache) =>
         Promise.all(
           STATIC_ASSET_URLS.map((url) =>
