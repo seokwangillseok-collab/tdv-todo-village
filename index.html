@@ -73,13 +73,13 @@
 
       <div class="tv6-hud-row tv6-hud-resources-row">
         <div class="tv6-resources" aria-label="영지 자원">
-          <span class="tv6-res-pill is-core-res" title="골드">🪙 <span class="tv6-res-label">골드</span> <strong id="tv6-res-gold">0</strong></span>
-          <span class="tv6-res-pill is-core-res" title="목재">🪵 <span class="tv6-res-label">목재</span> <strong id="tv6-res-wood">0</strong></span>
-          <span class="tv6-res-pill is-core-res" title="석재">🪨 <span class="tv6-res-label">석재</span> <strong id="tv6-res-stone">0</strong></span>
+          <span class="tv6-res-pill is-core-res is-clickable" id="tv6-pill-gold" role="button" tabindex="0" data-res-key="gold" title="클릭해 골드 생산·소비 내역 보기">🪙 <span class="tv6-res-label">골드</span> <strong id="tv6-res-gold">0</strong></span>
+          <span class="tv6-res-pill is-core-res is-clickable" id="tv6-pill-wood" role="button" tabindex="0" data-res-key="wood" title="클릭해 목재 생산·소비 내역 보기">🪵 <span class="tv6-res-label">목재</span> <strong id="tv6-res-wood">0</strong></span>
+          <span class="tv6-res-pill is-core-res is-clickable" id="tv6-pill-stone" role="button" tabindex="0" data-res-key="stone" title="클릭해 석재 생산·소비 내역 보기">🪨 <span class="tv6-res-label">석재</span> <strong id="tv6-res-stone">0</strong></span>
           <span class="tv6-res-pill is-core-res" title="인구">👥 <span class="tv6-res-label">인구</span> <strong id="tv6-res-pop">0</strong></span>
-          <span class="tv6-res-pill is-extra-res" title="분당 수익">📈 <span class="tv6-res-label">수익</span> <strong id="tv6-res-income">+0 G/분</strong></span>
+          <span class="tv6-res-pill is-extra-res is-clickable" id="tv6-pill-income" role="button" tabindex="0" data-res-key="gold" title="클릭해 골드 순수익·소비 내역 보기">📈 <span class="tv6-res-label">수익</span> <strong id="tv6-res-income">+0 G/분</strong></span>
           <span class="tv6-res-pill is-vibe is-extra-res" title="연속 습관 활기 보너스">🔥 <span class="tv6-res-label">활기</span> <strong id="tv6-res-vibe">100%</strong></span>
-          <span class="tv6-buff-pill is-festival" id="tv6-buff-festival" hidden title="30분 영지 대축제 진행 중 (모든 보상 2배)">🎆 축제 2× (<span id="tv6-buff-festival-time">00:00</span>)</span>
+          <span class="tv6-buff-pill is-festival" id="tv6-buff-festival" hidden title="영지 축제 진행 중 — 할 일·습관·집중·일정 보상 2배 (건물 방치 수익 제외)">🎆 축제 2× (<span id="tv6-buff-festival-time">00:00</span>)</span>
           <span class="tv6-buff-pill is-focus-contract" id="tv6-buff-focus-contract" hidden title="황금 집중 계약 체결됨 — 다음 집중 타이머 완주 시 보상 2.5배">⏳ 집중 2.5×</span>
         </div>
 
@@ -89,10 +89,23 @@
             <span id="tv6-territory-next-label">🗺️ 영토 확장: 강변 영지</span>
             <span class="tv6-territory-cost" id="tv6-territory-cost">🪙90 🪵55 🪨40</span>
           </button>
+          <button type="button" class="tv6-util-btn tv6-compact-res-btn tv6-desktop-only" id="tv6-btn-compact-hud" aria-pressed="false" title="특산 자원 바 접기/펼치기">📦 자원 접기</button>
         </div>
       </div>
 
       <div class="tv6-specialty-bar" id="tv6-specialty-bar" aria-label="시대 특산 창고"></div>
+
+      <!-- Resource Flow Breakdown Popover -->
+      <div class="tv6-flow-popover" id="tv6-flow-popover" role="dialog" aria-label="자원 생산·소비 내역" hidden>
+        <div class="tv6-flow-head">
+          <div class="tv6-flow-title-wrap">
+            <strong class="tv6-flow-title" id="tv6-flow-title">🪙 골드 수급 내역</strong>
+            <span class="tv6-flow-net" id="tv6-flow-net">+0/분</span>
+          </div>
+          <button type="button" class="tv6-flow-close" id="tv6-flow-close" aria-label="수급 내역 닫기">×</button>
+        </div>
+        <div class="tv6-flow-body" id="tv6-flow-body"></div>
+      </div>
     </header>
 
     <!-- Main Workspace: 3D Foundation Stage + Productivity Panel -->
@@ -118,14 +131,24 @@
             <button type="button" class="tv6-float-btn is-icon" id="tv6-btn-zoom-in" aria-label="확대" title="확대">＋</button>
             <button type="button" class="tv6-float-btn is-icon" id="tv6-btn-zoom-out" aria-label="축소" title="축소">－</button>
             <button type="button" class="tv6-float-btn is-icon tv6-fs-only" id="tv6-btn-fs-orient" aria-pressed="false" aria-label="가로 화면으로 전환" title="가로 / 세로 화면 전환">↻</button>
+            <button type="button" class="tv6-float-btn is-icon tv6-desktop-only" id="tv6-btn-toggle-panel" aria-pressed="false" aria-label="생산성 패널 접기/열기" title="생산성 패널 접기 (마을 넓게 보기)">◧</button>
             <button type="button" class="tv6-float-btn is-icon" id="tv6-btn-fullscreen" aria-pressed="false" aria-label="전체 화면 마을 보기" title="전체 화면 마을 보기">⛶</button>
+          </div>
+
+          <!-- Pure Visual Era Preview Mode Banner -->
+          <div class="tv6-preview-banner" id="tv6-preview-banner" hidden>
+            <span id="tv6-preview-banner-text">👁️ 외형 미리보기 중 (수익·해금·저장 미반영)</span>
+            <button type="button" class="tv6-preview-exit-btn" id="tv6-btn-exit-preview">현재 시대로 돌아가기</button>
           </div>
 
           <!-- Contextual Build Mode Banner -->
           <div class="tv6-build-banner" id="tv6-build-banner" hidden>
-            <span id="tv6-build-banner-text">📍 초원 어디든 클릭해 배치</span>
+            <span id="tv6-build-banner-text">📍 영토 경계 안의 빈 땅에 배치 (도로·다른 건물 피해서 클릭)</span>
             <button type="button" class="tv6-build-cancel" id="tv6-btn-cancel-build">취소</button>
           </div>
+
+          <!-- Live Ghost Placement Reason Badge -->
+          <div class="tv6-ghost-reason" id="tv6-ghost-reason" hidden aria-live="polite"></div>
 
           <!-- Subtle Bottom-Right Camera Hint -->
           <div class="tv6-stage-hint">
@@ -153,7 +176,7 @@
         <!-- Compact Era-Unlocked Free-Form Build Dock -->
         <div class="tv6-build-dock">
           <div class="tv6-dock-head">
-            <span class="tv6-dock-title">자유 배치 — 초원 어디든 클릭</span>
+            <span class="tv6-dock-title">자유 배치 — 영토 안의 빈 땅 클릭</span>
             <div class="tv6-dock-meta">
               <button type="button" class="tv6-road-mode-btn" id="tv6-road-mode-btn" aria-pressed="false" title="원하는 스타일의 도로·광장 타일을 직접 이어 붙이기">🛤️ 도로 놓기</button>
               <span class="tv6-dock-unlock-badge" id="tv6-dock-unlock-badge">해금 36/100종</span>
@@ -175,6 +198,19 @@
 
       <!-- Right Productivity Panel (6 Tabs) -->
       <aside class="tv6-panel" aria-label="생산성 패널">
+        <!-- 3-Step Starter Tutorial Bar -->
+        <div class="tv6-tutorial-bar" id="tv6-tutorial-bar" hidden aria-label="영지 시작 가이드">
+          <div class="tv6-tutorial-head">
+            <span class="tv6-tutorial-intro">🌿 작은 개간지 영지의 영주로 부임했어요! 현실 할 일을 완료하면 영지가 자랍니다.</span>
+            <button type="button" class="tv6-tutorial-skip" id="tv6-btn-skip-tutorial">건너뛰기</button>
+          </div>
+          <div class="tv6-tutorial-steps" id="tv6-tutorial-steps">
+            <button type="button" class="tv6-tut-step" id="tv6-tut-step-1" data-tut-step="1">1. 할 일 추가</button>
+            <button type="button" class="tv6-tut-step" id="tv6-tut-step-2" data-tut-step="2">2. 완료 체크</button>
+            <button type="button" class="tv6-tut-step" id="tv6-tut-step-3" data-tut-step="3">3. 건물 배치·구경</button>
+          </div>
+        </div>
+
         <div class="tv6-tabs" role="tablist">
           <button type="button" class="tv6-tab-btn is-active" role="tab" aria-selected="true" data-tab="todos" id="tv6-tab-todos" aria-controls="tv6-pane-todos" tabindex="0">할 일</button>
           <button type="button" class="tv6-tab-btn" role="tab" aria-selected="false" data-tab="events" id="tv6-tab-events" aria-controls="tv6-pane-events" tabindex="-1">📅 일정 <span class="tv6-tab-badge is-events" id="tv6-events-badge" hidden>0</span></button>
@@ -222,6 +258,7 @@
             </div>
             <form class="tv6-todo-form" id="tv6-todo-form">
               <input type="text" class="tv6-todo-input" id="tv6-todo-title" placeholder="할 일을 입력하고 영지를 키워보세요..." maxlength="60" autocomplete="off" />
+              <div class="tv6-todo-error" id="tv6-todo-error" role="alert" hidden>✏️ 먼저 할 일을 입력해 주세요!</div>
               <div class="tv6-repeat-group" id="tv6-todo-repeat-group" role="group" aria-label="반복 주기">
                 <button type="button" class="tv6-repeat-btn is-active" data-repeat-type="once" aria-pressed="true">📌 일회성</button>
                 <button type="button" class="tv6-repeat-btn" data-repeat-type="daily" aria-pressed="false">🔁 매일</button>
@@ -320,6 +357,13 @@
                 <button type="button" class="tv6-btn-secondary" id="tv6-btn-focus-reset">초기화</button>
               </div>
               <div class="tv6-focus-reward" id="tv6-focus-reward">완료 시 골드·목재·석재와 영지 XP를 획득합니다</div>
+            </div>
+            <div class="tv6-focus-history" id="tv6-focus-history">
+              <div class="tv6-focus-history-head">
+                <span>📜 최근 집중 완료 기록</span>
+                <span id="tv6-focus-history-count">0회</span>
+              </div>
+              <div class="tv6-focus-history-list" id="tv6-focus-history-list"></div>
             </div>
           </div>
 
@@ -509,10 +553,12 @@
     <!-- Local Account Login / Sign-Up Screen -->
     <div class="tv6-auth-backdrop" id="tv6-auth-modal" role="dialog" aria-modal="true" aria-labelledby="tv6-auth-heading" hidden>
       <div class="tv6-auth-card">
+        <button type="button" class="tv6-auth-close" id="tv6-auth-close" aria-label="닫기" hidden>×</button>
         <header class="tv6-auth-head">
           <img class="tv6-auth-icon" src="icons/icon-192.png" alt="TDV" width="64" height="64" />
           <h2 class="tv6-auth-title" id="tv6-auth-heading">TDV</h2>
-          <p class="tv6-auth-sub">아이디와 비밀번호로 나만의 영지를 시작하세요 (기기 내 안전 저장)</p>
+          <p class="tv6-auth-sub">아이디와 비밀번호로 나만의 영지를 시작하거나, 게스트로 바로 둘러보세요</p>
+          <div class="tv6-auth-local-pill">🔒 기기 내 브라우저에만 저장 · 서버 전송 및 개인정보 수집 없음</div>
         </header>
 
         <div class="tv6-auth-tabs" role="tablist" aria-label="계정 모드 선택">
@@ -546,6 +592,8 @@
           <div class="tv6-auth-error" id="tv6-auth-error" role="alert" hidden></div>
 
           <button type="submit" class="tv6-btn-primary tv6-auth-submit" id="tv6-auth-submit">✨ 새 계정 만들고 시작하기</button>
+          <div class="tv6-auth-divider" id="tv6-auth-guest-divider"><span>또는</span></div>
+          <button type="button" class="tv6-btn-secondary tv6-auth-guest-btn" id="tv6-auth-guest-btn">👤 로그인 없이 게스트로 바로 시작</button>
         </form>
       </div>
     </div>

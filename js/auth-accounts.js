@@ -4,6 +4,7 @@
 
   var REGISTRY_KEY = 'tdv_accounts_registry_v1';
   var LEGACY_SAVE_KEY = 'todo_village_euro_save_v1';
+  var GUEST_SAVE_KEY = 'todo_village_euro_save_v1__guest';
   var SAVE_KEY_PREFIX = 'todo_village_euro_save_v1__';
 
   // ---- Synchronous UTF-8 SHA-256 -> hex ----
@@ -71,7 +72,7 @@
 
   function loadRegistry() {
     var ls = store();
-    var reg = { accounts: {}, currentUser: null };
+    var reg = { accounts: {}, currentUser: null, guestMode: false };
     if (!ls) return reg;
     try {
       var raw = ls.getItem(REGISTRY_KEY);
@@ -80,6 +81,7 @@
         if (p && typeof p === 'object') {
           if (p.accounts && typeof p.accounts === 'object') reg.accounts = p.accounts;
           if (typeof p.currentUser === 'string' && reg.accounts[p.currentUser]) reg.currentUser = p.currentUser;
+          reg.guestMode = reg.currentUser ? false : !!p.guestMode;
         }
       }
     } catch (_) { /* corrupt registry: start empty */ }
@@ -117,10 +119,14 @@
     return len >= 2 && len <= 20 && !/[\u0000-\u001f\u007f-\u009f]/.test(name);
   }
 
+  function guestView() {
+    return { id: '__guest__', displayName: '게스트', storageKey: GUEST_SAVE_KEY, isGuest: true, createdAt: null };
+  }
+
   function userView(reg, id) {
     var a = reg.accounts[id];
     if (!a) return null;
-    return { id: a.id, displayName: a.displayName, storageKey: SAVE_KEY_PREFIX + a.id, createdAt: a.createdAt };
+    return { id: a.id, displayName: a.displayName, storageKey: SAVE_KEY_PREFIX + a.id, isGuest: false, createdAt: a.createdAt };
   }
 
   var ERR_BAD_NAME = '아이디는 2~20자로 입력하세요 (제어 문자 불가).';
@@ -136,10 +142,32 @@
     return { id: n.id, acct: acct };
   }
 
+  function hasAdoptableSaveImpl() {
+    var ls = store();
+    try { return !!(ls && (ls.getItem(GUEST_SAVE_KEY) || ls.getItem(LEGACY_SAVE_KEY))); } catch (_) { return false; }
+  }
+
   var TDVAuth = {
+    GUEST_STORAGE_KEY: GUEST_SAVE_KEY,
+
+    enterGuestMode: function () {
+      var reg = loadRegistry();
+      reg.currentUser = null;
+      reg.guestMode = true;
+      saveRegistry(reg);
+      return { ok: true, user: guestView() };
+    },
+
+    isGuest: function () {
+      var reg = loadRegistry();
+      return reg.guestMode === true && !reg.currentUser;
+    },
+
     getCurrentUser: function () {
       var reg = loadRegistry();
-      return reg.currentUser ? userView(reg, reg.currentUser) : null;
+      if (reg.currentUser) return userView(reg, reg.currentUser);
+      if (reg.guestMode === true) return guestView();
+      return null;
     },
 
     listAccounts: function () {
@@ -150,10 +178,8 @@
       }).sort(function (x, y) { return x.createdAt < y.createdAt ? -1 : x.createdAt > y.createdAt ? 1 : 0; });
     },
 
-    hasLegacySave: function () {
-      var ls = store();
-      try { return !!(ls && ls.getItem(LEGACY_SAVE_KEY)); } catch (_) { return false; }
-    },
+    hasLegacySave: hasAdoptableSaveImpl,
+    hasAdoptableSave: hasAdoptableSaveImpl,
 
     register: function (username, password, options) {
       var n = normalize(username);
@@ -170,13 +196,18 @@
         createdAt: new Date().toISOString()
       };
       reg.currentUser = n.id;
+      reg.guestMode = false;
       var ls = store();
       var target = SAVE_KEY_PREFIX + n.id;
       try {
         if (ls) {
-          var legacy = options && options.adoptLegacy ? ls.getItem(LEGACY_SAVE_KEY) : null;
-          if (legacy) {
-            ls.setItem(target, legacy);
+          var adopt = !!(options && options.adoptLegacy);
+          var guestSave = adopt ? ls.getItem(GUEST_SAVE_KEY) : null;
+          var legacySave = adopt && !guestSave ? ls.getItem(LEGACY_SAVE_KEY) : null;
+          if (guestSave) {
+            ls.setItem(target, guestSave);
+          } else if (legacySave) {
+            ls.setItem(target, legacySave);
             ls.removeItem(LEGACY_SAVE_KEY);
           } else {
             ls.removeItem(target);
@@ -194,6 +225,7 @@
       var v = verify(reg, username, password);
       if (v.error) return { ok: false, error: v.error };
       reg.currentUser = v.id;
+      reg.guestMode = false;
       saveRegistry(reg);
       return { ok: true, user: userView(reg, v.id) };
     },
@@ -201,6 +233,7 @@
     logout: function () {
       var reg = loadRegistry();
       reg.currentUser = null;
+      reg.guestMode = false;
       saveRegistry(reg);
       return { ok: true };
     },

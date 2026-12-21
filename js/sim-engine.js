@@ -97,8 +97,8 @@
         name: '중세 목가 영지',
         icon: '🏰',
         desc: '초원 위 반목조 가옥과 시장 가판대, 자연 오솔길로 시작하는 영지',
-        nextCost: { gold: 1800, wood: 360, stone: 320, food: 180, cloth: 110 },
-        minLevel: 2
+        nextCost: { gold: 2400, wood: 440, stone: 380, food: 220, cloth: 130 },
+        minLevel: 3
       },
       2: {
         id: 2,
@@ -122,7 +122,7 @@
 
     TERRITORY_TIERS: [
       { stage: 1, name: '작은 개간지', radius: 10, cost: null },
-      { stage: 2, name: '강변 영지', radius: 15, cost: { gold: 450, wood: 160, stone: 130, food: 80 } },
+      { stage: 2, name: '강변 영지', radius: 15, cost: { gold: 520, wood: 190, stone: 150, food: 95 } },
       { stage: 3, name: '언덕 장원', radius: 21, cost: { gold: 1100, wood: 320, stone: 280, cloth: 90 } },
       { stage: 4, name: '백작령 도시', radius: 28, cost: { gold: 2400, wood: 560, stone: 480, craft: 110, wine: 90 } },
       { stage: 5, name: '대공국 중심지', radius: 35, cost: { gold: 4600, wood: 880, stone: 760, knowledge: 160, steel: 120 } },
@@ -1293,7 +1293,7 @@
     },
 
     FOCUS_PRESETS: {
-      demo: { id: 'demo', label: '10초 체험 (통계 미포함)', seconds: 10, minutes: 0, isDemo: true, gold: 60, wood: 25, stone: 20, xp: 20, reward: { gold: 60, wood: 25, stone: 20, xp: 20 } },
+      demo: { id: 'demo', label: '10초 체험 (보상·통계 미포함)', seconds: 10, minutes: 0, isDemo: true, gold: 0, wood: 0, stone: 0, xp: 0, reward: { gold: 0, wood: 0, stone: 0, xp: 0 } },
       quick15: { id: 'quick15', label: '15분 짧은 집중', seconds: 900, minutes: 15, isDemo: false, gold: 95, wood: 45, stone: 32, xp: 75, reward: { gold: 95, wood: 45, stone: 32, xp: 75 } },
       pomodoro: { id: 'pomodoro', label: '25분 뽀모도로', seconds: 1500, minutes: 25, isDemo: false, gold: 180, wood: 60, stone: 48, xp: 55, reward: { gold: 180, wood: 60, stone: 48, xp: 55 } },
       deep: { id: 'deep', label: '50분 딥워크', seconds: 3000, minutes: 50, isDemo: false, gold: 380, wood: 120, stone: 96, xp: 110, reward: { gold: 380, wood: 120, stone: 96, xp: 110 } }
@@ -1301,7 +1301,7 @@
 
     // Gold sinks & productivity boosters
     BOOSTERS: {
-      festival: { id: 'festival', name: '30분 영지 대축제', icon: '🎆', costGold: 1200, durationSec: 1800, desc: '30분 동안 마을에 축제가 열리고 모든 할 일·습관·집중의 XP와 특산품 보상이 2배!' },
+      festival: { id: 'festival', name: '30분 영지 대축제', icon: '🎆', costGold: 1200, durationSec: 1800, desc: '30분 동안 마을에 축제가 열려 할 일·습관·집중·일정 보상이 2배가 됩니다! (건물 방치 수익 제외)' },
       focus_contract: { id: 'focus_contract', name: '황금 집중 계약', icon: '⏳', costGold: 600, desc: '다음 집중 타이머를 완주하면 보상 2.5배! (미루기 방지 약속 장치)' },
       streak_shield: { id: 'streak_shield', name: '습관 스트릭 방패', icon: '🛡️', costGold: 900, maxOwned: 5, desc: '바쁜 날 하루 습관을 놓쳐도 연속 기록을 1회 자동으로 지켜줍니다.' }
     },
@@ -1619,8 +1619,10 @@
     3: '🎩 19세기 근대 유럽 도달! 신규 근대 유럽 건축물 ' + countBuildingsOfEra(3) + '종 해금!'
   };
 
-  var AUTO_BUILD_INTERVAL = 42.0;
-  var PASSIVE_PACE = 0.35; // idle income is ~35% of the old mockup speed
+  var AUTO_BUILD_INTERVAL = 60.0;
+  var PASSIVE_PACE = 0.20; // gentle idle background ambience; real-life tasks drive 70%+ of growth
+  GAME_DATA_V6.AUTO_BUILD_INTERVAL = AUTO_BUILD_INTERVAL;
+  GAME_DATA_V6.PASSIVE_PACE = PASSIVE_PACE;
   var HARBOR_BANK_OFFSET = 3.6;
   var SHIP_RIVER_END = 48;
   var SHIP_DOCK_RANGE = 0.6;
@@ -1890,6 +1892,9 @@
     this._roadGraphVersion = 0;
     this._roadGraph = null;
     this._vehicleRoadVersion = 0;
+    this._lastAutoBuild = null;
+    this.focusHistory = [];
+    this.tutorialStep = 0;
   };
 
   FoundationSimV6.prototype._resetBoostState = function () {
@@ -1945,15 +1950,18 @@
     this.territoryRadius = GAME_DATA_V6.TERRITORY_TIERS[0].radius;
     this.territoryName = GAME_DATA_V6.TERRITORY_TIERS[0].name;
 
-    this.level = 2;
-    this.xp = 25;
-    this.xpToNext = xpRequiredForLevel(this.level);
+    this.level = 1;
+    this.xp = 0;
+    this.xpToNext = xpRequiredForLevel(1);
     this.resources = {
-      gold: 380, wood: 160, stone: 120, food: 70, livestock: 25, cloth: 40, ore: 15, coal: 0,
+      gold: 220, wood: 110, stone: 85, food: 45, livestock: 20, cloth: 20, ore: 10, coal: 0,
       craft: 0, wine: 0, knowledge: 0, steel: 0, steam: 0, culture: 0
     };
     this.streakBonus = 1.0;
     this.autoBuild = true;
+    this.tutorialStep = 0;
+    this.focusHistory = [];
+    this._lastAutoBuild = null;
     this._resetBoostState();
 
     this.buildings = [];
@@ -2163,7 +2171,9 @@
       upgrades: this.upgrades,
       unlockedSeasons: this.unlockedSeasons,
       activeSeason: this.activeSeason,
-      territoryExpandQueued: this.territoryExpandQueued
+      territoryExpandQueued: this.territoryExpandQueued,
+      focusHistory: this.focusHistory,
+      tutorialStep: this.tutorialStep
     };
   };
 
@@ -2250,14 +2260,47 @@
     this._loadStats(save);
 
     // Resume the shared ID sequence before spawning movers or accepting new work.
+    var focusHistoryIds = Array.isArray(save.focusHistory)
+      ? save.focusHistory.map(function (row) { return row && typeof row.id === 'string' ? row.id : ''; }).filter(Boolean)
+      : [];
     var ids = this.buildings.map(b => b.uid).concat(
       this.roadTiles.map(tile => tile.id), this.todos.map(todo => todo.id), this.habits.map(habit => habit.id),
       this.projects.concat(this.customProjects).flatMap(project => [project.id, ...project.steps.map(step => step.id)]),
-      this.events.map(event => event.id)
+      this.events.map(event => event.id),
+      focusHistoryIds
     );
     for (var id of ids) {
       var suffix = /_(\d{1,12})$/.exec(id);
       if (suffix) this._uidCounter = Math.max(this._uidCounter, Number(suffix[1]));
+    }
+
+    // Restore focusHistory gently (legacy saves default to []).
+    this.focusHistory = [];
+    if (Array.isArray(save.focusHistory)) {
+      for (var fh = 0; fh < save.focusHistory.length && this.focusHistory.length < 20; fh++) {
+        var fhRow = save.focusHistory[fh];
+        if (!fhRow || typeof fhRow !== 'object') continue;
+        this.focusHistory.push({
+          id: typeof fhRow.id === 'string' && fhRow.id ? fhRow.id : this._nextUid('focus'),
+          presetId: typeof fhRow.presetId === 'string' ? fhRow.presetId : 'pomodoro',
+          label: typeof fhRow.label === 'string' ? fhRow.label : '',
+          minutes: Number.isFinite(Number(fhRow.minutes)) ? Math.max(0, Math.round(Number(fhRow.minutes))) : 0,
+          isDemo: !!fhRow.isDemo,
+          gold: Number.isFinite(Number(fhRow.gold)) ? Math.max(0, Math.round(Number(fhRow.gold))) : 0,
+          wood: Number.isFinite(Number(fhRow.wood)) ? Math.max(0, Math.round(Number(fhRow.wood))) : 0,
+          stone: Number.isFinite(Number(fhRow.stone)) ? Math.max(0, Math.round(Number(fhRow.stone))) : 0,
+          xp: Number.isFinite(Number(fhRow.xp)) ? Math.max(0, Math.round(Number(fhRow.xp))) : 0,
+          completedAt: typeof fhRow.completedAt === 'string' ? fhRow.completedAt : ''
+        });
+      }
+    }
+
+    // Restore tutorialStep (legacy saves without tutorialStep default to 3 = completed).
+    if (save.tutorialStep === undefined || save.tutorialStep === null) {
+      this.tutorialStep = 3;
+    } else {
+      var parsedStep = Math.floor(Number(save.tutorialStep));
+      this.tutorialStep = Number.isFinite(parsedStep) ? clamp(parsedStep, 0, 3) : 3;
     }
 
     // Existing saved villages skip onboarding unless the save explicitly says it is unfinished.
@@ -3200,11 +3243,10 @@
   FoundationSimV6.prototype._initStarterWorld = function () {
     this._initRoadNetwork();
     var starters = [
-      // Place Centrale, the northern frontage, and the sweep south of Rue du Marché.
-      ['market', -3.9, -0.9], ['well', -1.2, 2.4], ['chapel', 3.6, -0.75], ['bakery', 1.5, 2.7], ['tavern', -3.45, 3.6],
-      ['cottage', -6.45, -6.75], ['cottage', -4.5, -7.8], ['cottage', -2.25, -8.4], ['cottage', 0, -8.4], ['weaver', 2.1, -8.4],
-      ['cottage', -4.95, 7.95], ['cottage', -2.85, 8.4], ['cottage', -0.75, 8.1], ['blacksmith', 1.35, 8.25], ['bakery', 3.45, 7.65],
-      ['farm', -10.2, -3.75], ['dairy', 7.05, -6.3], ['lumber', -10.05, 3.75], ['harbor', 0, 3.7]
+      // Cozy A-plan 8-building Lv.1 hamlet with open grass plots and zero livestock deficit.
+      ['market', -3.9, -0.9], ['well', -1.2, 2.4], ['bakery', 1.5, 2.7],
+      ['cottage', -4.5, -7.8], ['cottage', -2.85, 8.4],
+      ['farm', -10.2, -3.75], ['lumber', -10.05, 3.75], ['harbor', 0, 3.7]
     ];
     for (var [id, x, z] of starters) {
       var road = this._nearestRoad(x, z);
@@ -3679,6 +3721,132 @@
     rates.gold *= eraMult;
     for (var key in rates) rates[key] = Number((rates[key] * this.streakBonus).toFixed(key === 'gold' ? 0 : 2));
     return rates;
+  };
+
+  FoundationSimV6.prototype.getResourceFlow = function () {
+    var flow = {};
+    var producerGroups = {};
+    GAME_DATA_V6.RESOURCES.forEach(function (r) {
+      flow[r.id] = {
+        id: r.id,
+        name: r.name,
+        icon: r.icon,
+        grossPerMin: 0,
+        consumePerMin: 0,
+        netPerMin: 0,
+        producers: [],
+        consumers: []
+      };
+      producerGroups[r.id] = {};
+    });
+
+    var era = this.era;
+    var eraMult = 1 + (era - 1) * 0.35;
+    var paceStreak = PASSIVE_PACE * this.streakBonus;
+
+    for (var i = 0; i < this.buildings.length; i++) {
+      var b = this.buildings[i];
+      if (b.buildProgress < 1 || b.level <= 0) continue;
+      var def = GAME_DATA_V6.BUILDINGS[b.id] || GAME_DATA_V6.LANDMARKS[b.id];
+      if (!def) continue;
+      var levelMult = b.isLandmark ? 1 : 1 + (b.level - 1) * 0.65;
+      var bName = b.isLandmark ? def.name : ((def.eraNames && def.eraNames[era]) || def.name || b.id);
+      var bIcon = def.emoji || '🏗️';
+
+      var contrib = {};
+      if (def.incomeGold > 0) {
+        contrib.gold = (contrib.gold || 0) + def.incomeGold * levelMult * eraMult * paceStreak;
+      }
+      var primary = def.produces;
+      if (primary && (b.isLandmark || RESOURCE_ERAS[primary.key] <= era) && primary.ratePerMin > 0) {
+        contrib[primary.key] = (contrib[primary.key] || 0) + primary.ratePerMin * levelMult * paceStreak;
+      }
+      var secondary = def.alsoProduces;
+      if (secondary && RESOURCE_ERAS[secondary.key] <= era && era >= (secondary.minEra || 1) && secondary.ratePerMin > 0) {
+        contrib[secondary.key] = (contrib[secondary.key] || 0) + secondary.ratePerMin * levelMult * paceStreak;
+      }
+      var bonus = def.eraBonusProduces;
+      if (bonus && RESOURCE_ERAS[bonus.key] <= era && era >= (bonus.minEra || 1) && bonus.ratePerMin > 0) {
+        contrib[bonus.key] = (contrib[bonus.key] || 0) + bonus.ratePerMin * levelMult * paceStreak;
+      }
+
+      for (var rk in contrib) {
+        if (!flow[rk]) continue;
+        var amt = contrib[rk];
+        flow[rk].grossPerMin += amt;
+        if (!producerGroups[rk][b.id]) {
+          producerGroups[rk][b.id] = { id: b.id, name: bName, icon: bIcon, count: 0, perMin: 0 };
+        }
+        producerGroups[rk][b.id].count += 1;
+        producerGroups[rk][b.id].perMin += amt;
+      }
+    }
+
+    for (var resKey in producerGroups) {
+      var groups = producerGroups[resKey];
+      for (var bid in groups) {
+        var entry = groups[bid];
+        entry.perMin = Number(entry.perMin.toFixed(2));
+        flow[resKey].producers.push(entry);
+      }
+    }
+
+    var runsPerMin = 60 / CHAIN_INTERVAL;
+    for (var ci = 0; ci < GAME_DATA_V6.PRODUCTION_CHAINS.length; ci++) {
+      var chain = GAME_DATA_V6.PRODUCTION_CHAINS[ci];
+      if (era < chain.era) continue;
+      var count = 0;
+      var bNameSet = new Set();
+      for (var bi = 0; bi < this.buildings.length; bi++) {
+        var cb = this.buildings[bi];
+        if (cb.buildProgress >= 1 && cb.level > 0 && !cb.isLandmark && chain.buildingIds.indexOf(cb.id) >= 0) {
+          count += 1;
+          var cDef = GAME_DATA_V6.BUILDINGS[cb.id];
+          if (cDef) bNameSet.add((cDef.eraNames && cDef.eraNames[era]) || cDef.name || cb.id);
+        }
+      }
+      if (count < 1) continue;
+      var scale = Math.min(3, count);
+      var buildingNames = Array.from(bNameSet);
+      var chainActive = this._canAfford(chain.input);
+
+      for (var inKey in chain.input) {
+        if (!flow[inKey]) continue;
+        var inPerMin = chain.input[inKey] * scale * runsPerMin;
+        flow[inKey].consumePerMin += inPerMin;
+        flow[inKey].consumers.push({
+          chainId: chain.id,
+          label: chain.label,
+          buildingNames: buildingNames,
+          perMin: Number(inPerMin.toFixed(2))
+        });
+      }
+
+      for (var outKey in chain.output) {
+        if (!flow[outKey]) continue;
+        var outPerMin = chain.output[outKey] * scale * runsPerMin;
+        flow[outKey].producers.push({
+          id: 'chain_' + chain.id,
+          name: chain.label + ' (가공)',
+          icon: '⚙️',
+          count: count,
+          perMin: Number(outPerMin.toFixed(2)),
+          isChain: true,
+          active: chainActive
+        });
+        if (chainActive) {
+          flow[outKey].grossPerMin += outPerMin;
+        }
+      }
+    }
+
+    for (var fk in flow) {
+      var f = flow[fk];
+      f.grossPerMin = Number(f.grossPerMin.toFixed(2));
+      f.consumePerMin = Number(f.consumePerMin.toFixed(2));
+      f.netPerMin = Number((f.grossPerMin - f.consumePerMin).toFixed(2));
+    }
+    return flow;
   };
 
   FoundationSimV6.prototype._recalcStreakBonus = function () {
@@ -4738,9 +4906,12 @@
     }
   };
 
-  FoundationSimV6.prototype.setEra = function (eraNumber) {
+  FoundationSimV6.prototype.setEra = function (eraNumber, options) {
     var target = clamp(Math.floor(Number(eraNumber) || 1), 1, 3);
     if (this.era === target) return { ok: true, era: this.era };
+    if (!(options && options.force === true)) {
+      return { ok: false, reason: 'preview_only', era: this.era };
+    }
     var advancing = target > this.era;
     var giftFrom = Math.min(this.era + 1, target);
     this.era = target;
@@ -5281,11 +5452,22 @@
     if (def.riversideOnly) this._syncTradingShips();
     this._grantXp(def.xp, quiet);
 
-    var eraName = def.eraNames[this.era];
+    var eraName = (def.eraNames && def.eraNames[this.era]) || def.name || def.id;
+    if (!this._suppressEmits) {
+      this._lastAutoBuild = {
+        uid: building.uid,
+        id: building.id,
+        name: eraName,
+        costPaid: Object.assign({}, def.cost),
+        placedAt: Date.now()
+      };
+    }
     if (!quiet) {
       this._emit({ type: 'burst', x: building.x, z: building.z, color: '#60a5fa' });
       this._emit({ type: 'float', x: building.x, z: building.z, text: def.emoji + ' ' + eraName + ' 착공', color: '#38bdf8' });
-      this._emit({ type: 'toast', text: '✨ 주민들이 ' + eraName + ' 건설을 시작했습니다!', tone: 'success' });
+      this._emit({ type: 'toast', text: '🏗️ 주민들이 ' + eraName + ' 건설을 시작했습니다.', tone: 'success', undoUid: building.uid });
+    } else {
+      this._emit({ type: 'toast', text: '🏗️ 주민들이 ' + eraName + ' 건설을 시작했습니다.', tone: 'info', undoUid: building.uid });
     }
     this._emit({ type: 'log', icon: '🤖', text: '주민들이 스스로 "' + eraName + '" 부지를 정해 건설을 시작했습니다.' });
 
@@ -5301,7 +5483,154 @@
     }
 
     this._notify();
-    return { ok: true, building: building };
+    return { ok: true, building: building, undoUid: building.uid };
+  };
+
+  FoundationSimV6.prototype.undoAutoBuild = function (uid) {
+    if (!this._lastAutoBuild || String(this._lastAutoBuild.uid) !== String(uid) ||
+        Date.now() - this._lastAutoBuild.placedAt > 30000) {
+      return { ok: false, reason: '취소할 수 없는 건설입니다.' };
+    }
+    var idx = -1;
+    for (var i = 0; i < this.buildings.length; i++) {
+      if (this.buildings[i].uid === this._lastAutoBuild.uid) {
+        idx = i;
+        break;
+      }
+    }
+    if (idx < 0) {
+      this._lastAutoBuild = null;
+      return { ok: false, reason: '취소할 수 없는 건설입니다.' };
+    }
+    var removed = this.buildings[idx];
+    var refunded = {};
+    var costPaid = this._lastAutoBuild.costPaid || {};
+    Object.keys(costPaid).forEach(function (k) {
+      var amt = Number(costPaid[k]) || 0;
+      if (amt > 0) {
+        refunded[k] = amt;
+        this.resources[k] = (this.resources[k] || 0) + amt;
+      }
+    }, this);
+    this.buildings.splice(idx, 1);
+    this._lastAutoBuild = null;
+    this._buildingVersion += 1;
+    this._structDirty = true;
+    this._pruneOrphanRoads(removed.x, removed.z);
+    this._syncVillagerPopulation();
+    this._rerouteVillagers(removed.uid);
+    this._syncTradingShips();
+    this._syncVehicles(true);
+    this._emit({ type: 'toast', text: '↩️ 자동 건설을 취소하고 자원을 전액 환불했습니다.', tone: 'info' });
+    this._emit({ type: 'log', icon: '↩️', text: '자동 건설을 취소하고 자원을 전액 환불했습니다.' });
+    this._notify();
+    return { ok: true, refunded: refunded };
+  };
+
+  FoundationSimV6.prototype.previewNextAutoBuild = function () {
+    // 1. Queued landmark has top priority
+    if (this.autoBuildQueue.length > 0) {
+      var lmId = this.autoBuildQueue[0].id;
+      var lmDef = GAME_DATA_V6.LANDMARKS[lmId];
+      if (lmDef) {
+        return {
+          ok: true,
+          action: 'landmark',
+          label: lmDef.name + ' 착공',
+          buildingId: lmId,
+          cost: Object.assign({}, lmDef.cost),
+          affordable: this._canAfford(lmDef.cost)
+        };
+      }
+    }
+
+    // 2. Queued or immediately affordable territory expansion
+    var tiers = GAME_DATA_V6.TERRITORY_TIERS;
+    if (this.territoryStage < tiers.length) {
+      var nextTier = tiers[this.territoryStage];
+      var canExpand = !!(nextTier && this._canAfford(nextTier.cost));
+      if (this.territoryExpandQueued || (this.autoBuild && canExpand)) {
+        return {
+          ok: true,
+          action: 'expand',
+          label: nextTier.name + ' 영토 확장',
+          buildingId: null,
+          cost: Object.assign({}, nextTier.cost),
+          affordable: canExpand
+        };
+      }
+    }
+
+    // 3. Top affordable new building candidate that has an open organic spot
+    var candidates = this._autoBuildingCandidates();
+    var firstFitting = null;
+    for (var c = 0; c < candidates.length; c++) {
+      var candId = candidates[c];
+      var cDef = GAME_DATA_V6.BUILDINGS[candId];
+      if (!cDef) continue;
+      var canAffordCand = this._canAfford(cDef.cost);
+      if (canAffordCand && this._findOrganicSpot(candId)) {
+        var cName = (cDef.eraNames && cDef.eraNames[this.era]) || cDef.id;
+        return {
+          ok: true,
+          action: 'build',
+          label: cName + ' 건설',
+          buildingId: cDef.id,
+          cost: Object.assign({}, cDef.cost),
+          affordable: true
+        };
+      }
+      if (!firstFitting && this._findOrganicSpot(candId)) {
+        firstFitting = cDef;
+      }
+    }
+
+    // 4. Affordable upgrade candidate if no new building fits/is affordable
+    var upgradable = this._autoUpgradeCandidates();
+    if (upgradable.length > 0) {
+      var uTarget = upgradable[0];
+      var uDef = GAME_DATA_V6.BUILDINGS[uTarget.id];
+      var uName = (uDef && uDef.eraNames && uDef.eraNames[this.era]) || uTarget.id;
+      return {
+        ok: true,
+        action: 'upgrade',
+        label: uName + ' Lv.' + (uTarget.level + 1) + ' 증축',
+        buildingId: uTarget.id,
+        cost: this.getBuildingUpgradeCost(uTarget),
+        affordable: true
+      };
+    }
+
+    // 5. Next planned build/upgrade saving target (not yet affordable)
+    if (firstFitting) {
+      var fName = (firstFitting.eraNames && firstFitting.eraNames[this.era]) || firstFitting.id;
+      return {
+        ok: true,
+        action: 'build',
+        label: fName + ' 건설',
+        buildingId: firstFitting.id,
+        cost: Object.assign({}, firstFitting.cost),
+        affordable: false
+      };
+    }
+
+    for (var bi = 0; bi < this.buildings.length; bi++) {
+      var b = this.buildings[bi];
+      var bDef = !b.isLandmark && GAME_DATA_V6.BUILDINGS[b.id];
+      if (bDef && b.buildProgress >= 1 && b.level < bDef.maxLevel) {
+        var bName = (bDef.eraNames && bDef.eraNames[this.era]) || b.id;
+        return {
+          ok: true,
+          action: 'upgrade',
+          label: bName + ' Lv.' + (b.level + 1) + ' 증축',
+          buildingId: b.id,
+          cost: this.getBuildingUpgradeCost(b),
+          affordable: false
+        };
+      }
+    }
+
+    return { ok: true, action: 'none', label: '건설 가능한 부지 없음', buildingId: null, cost: null, affordable: false };
   };
 
   FoundationSimV6.prototype.buildAt = function (x, z, buildingId) {
@@ -5383,6 +5712,10 @@
     this._emit({ type: 'burst', x: building.x, z: building.z, color: '#34d399' });
     this._emit({ type: 'float', x: building.x, z: building.z, text: def.emoji + ' ' + eraName + ' 착공!', color: '#10b981' });
     this._emit({ type: 'log', icon: def.emoji, text: '초원 위에 "' + eraName + '" 건설을 시작했습니다.' });
+    if (this.tutorialStep === 2) {
+      this.tutorialStep = 3;
+      this._emit({ type: 'toast', text: '🎉 영지 운영 기초 완료! 이제 할 일과 함께 영지를 키워보세요.', tone: 'success' });
+    }
     this._notify();
 
     return { ok: true, building: building };
@@ -5497,6 +5830,9 @@
       this._emit({ type: 'toast', text: '할 일 완료! 🪙+' + gold + ' 🪵+' + wood + ' 🪨+' + stone + ' ✨+' + xp + 'XP' +
         (earnedBonus ? ' · 기한 달성 보너스! (' + reward.bonusLabel + ')' : ''), tone: 'success' });
     }
+    if (todo.done && this.tutorialStep < 2) {
+      this.tutorialStep = 2;
+    }
     this._notify();
     return { ok: true, todo: todo, reward: earned };
   };
@@ -5550,6 +5886,7 @@
       repeatCount: 0
     };
     this.todos.unshift(item);
+    if (this.tutorialStep === 0) this.tutorialStep = 1;
     this._recordActiveToday();
     this._notify();
     return item;
@@ -5860,7 +6197,23 @@
     }
     this.onboardingCompleted = true;
     this._notify();
+    this.saveToStorage();
     return { ok: true, villageName: this.villageName, onboardingCompleted: true };
+  };
+
+  FoundationSimV6.prototype.advanceTutorialStep = function (step) {
+    var target = Math.max(this.tutorialStep, Math.min(3, Math.max(0, Math.floor(Number(step) || 0))));
+    this.tutorialStep = target;
+    this._notify();
+    this.saveToStorage();
+    return { ok: true, tutorialStep: this.tutorialStep };
+  };
+
+  FoundationSimV6.prototype.skipTutorial = function () {
+    this.tutorialStep = 3;
+    this._notify();
+    this.saveToStorage();
+    return { ok: true, tutorialStep: this.tutorialStep };
   };
 
   FoundationSimV6.prototype.toggleHabit = function (id) {
@@ -5912,6 +6265,25 @@
   FoundationSimV6.prototype.completeFocus = function (presetId) {
     var preset = GAME_DATA_V6.FOCUS_PRESETS[presetId] || GAME_DATA_V6.FOCUS_PRESETS.pomodoro;
     this.focusActive = false;
+    if (preset.isDemo) {
+      var demoReward = { gold: 0, wood: 0, stone: 0, xp: 0 };
+      this.focusHistory.unshift({
+        id: this._nextUid('focus'),
+        presetId: preset.id,
+        label: preset.label,
+        minutes: 0,
+        isDemo: true,
+        gold: 0,
+        wood: 0,
+        stone: 0,
+        xp: 0,
+        completedAt: new Date().toISOString()
+      });
+      if (this.focusHistory.length > 20) this.focusHistory.length = 20;
+      this._emit({ type: 'toast', text: '⏱️ 10초 집중 체험 완료! 실제 보상은 15분 이상 집중에서 지급됩니다.', tone: 'info' });
+      this._notify();
+      return { ok: true, isDemo: true, reward: demoReward };
+    }
     var contract = this.focusBoostReady;
     var baseMult = (contract ? 2.5 : 1) * (1 + 0.25 * this.upgrades.focus_academy);
     var specMult = baseMult * this._festivalMult();
@@ -5933,10 +6305,24 @@
       this.resources.steam += reward.steam;
     }
     this.completedTaskCount += 1;
+    var sessionMinutes = preset.minutes || Math.round((preset.seconds || 0) / 60);
     if (!preset.isDemo && preset.seconds >= 60) {
       this.stats.focusCount += 1;
-      this.stats.focusTotalMinutes += Math.round(preset.seconds / 60);
+      this.stats.focusTotalMinutes += sessionMinutes;
     }
+    this.focusHistory.unshift({
+      id: this._nextUid('focus'),
+      presetId: preset.id,
+      label: preset.label,
+      minutes: sessionMinutes,
+      isDemo: false,
+      gold: gold,
+      wood: wood,
+      stone: stone,
+      xp: xp,
+      completedAt: new Date().toISOString()
+    });
+    if (this.focusHistory.length > 20) this.focusHistory.length = 20;
     this._recordActiveToday();
     this._grantXp(xp);
 
@@ -5949,7 +6335,7 @@
     this._emit({ type: 'log', icon: '⏱️', text: preset.label + ' 완주! 마을이 풍요로워졌습니다.' });
     this._emit({ type: 'toast', text: '⏱️ ' + preset.label + ' 완료! 🪙+' + gold + ' 🪵+' + wood + ' 🪨+' + stone, tone: 'success' });
     this._notify();
-    return { ok: true, reward: reward };
+    return { ok: true, isDemo: false, reward: reward };
   };
 
   FoundationSimV6.prototype.toggleProjectStep = function (projectId, stepId) {
@@ -6112,6 +6498,10 @@
       this._emit({ type: 'burst', x: x, z: z, color: '#fbbf24' });
       this._emit({ type: 'float', x: x, z: z, text: '🏛️ ' + def.name + ' 착공!', color: '#f59e0b' });
     }
+    if (this.tutorialStep === 2) {
+      this.tutorialStep = 3;
+      this._emit({ type: 'toast', text: '🎉 영지 운영 기초 완료! 이제 할 일과 함께 영지를 키워보세요.', tone: 'success' });
+    }
     this._notify();
     return { ok: true, uid: building.uid, building: building };
   };
@@ -6232,7 +6622,14 @@
 
   FoundationSimV6.prototype.getState = function () {
     var era = this.era;
-    var resourceRates = this._computeResourceRates();
+    var resourceFlow = this.getResourceFlow();
+    var rates = {};
+    var grossRates = {};
+    GAME_DATA_V6.RESOURCES.forEach(function (r) {
+      var f = resourceFlow[r.id];
+      rates[r.id] = r.id === 'gold' ? Math.round(f.netPerMin) : Number(f.netPerMin.toFixed(1));
+      grossRates[r.id] = r.id === 'gold' ? Math.round(f.grossPerMin) : Number(f.grossPerMin.toFixed(1));
+    });
     var projects = this.projects.map(project => ({
       ...project,
       steps: project.steps.map(step => ({ ...step }))
@@ -6256,6 +6653,8 @@
       territoryExpandQueued: this.territoryExpandQueued,
       villageName: this.villageName,
       onboardingCompleted: this.onboardingCompleted,
+      tutorialStep: this.tutorialStep,
+      focusHistory: this.focusHistory.map(function (entry) { return Object.assign({}, entry); }),
       eraAdvanceReady: this._isEraAdvanceReady(),
       activeChains: this.getActiveChains(),
       lastSavedAt: this.lastSavedAt,
@@ -6271,9 +6670,12 @@
       xp: this.xp,
       xpToNext: this.xpToNext,
       population: this._computePopulation(),
-      incomePerMin: resourceRates.gold,
+      incomePerMin: rates.gold,
       resources: Object.assign({}, this.resources),
-      resourceRates: resourceRates,
+      rates: rates,
+      grossRates: grossRates,
+      resourceRates: rates,
+      resourceFlow: resourceFlow,
       streakBonus: this.streakBonus,
       autoBuild: this.autoBuild,
       completedTaskCount: this.completedTaskCount,

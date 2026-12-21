@@ -562,8 +562,21 @@
       { id: 'night', icon: '🌙', label: '밤' }
     ];
 
+    var DESKTOP_COMPACT_HUD_KEY = 'tdv_desktop_compact_hud';
+    var savedCompactHud = false;
+    try {
+      savedCompactHud = Boolean(window.localStorage && window.localStorage.getItem(DESKTOP_COMPACT_HUD_KEY) === '1');
+    } catch (_) { /* ignore storage errors */ }
+
     var uiState = {
       activeTab: 'todos',
+      previewEra: null,
+      flowPopoverKey: null,
+      desktopCompactHud: savedCompactHud,
+      desktopPanelCollapsed: false,
+      tutorialSkippedLocal: false,
+      todoShakeTimer: null,
+      toastEmitSeq: 0,
       selectedBuildId: null,
       selectedLandmarkId: null,
       selectedBuildingUid: null,
@@ -606,11 +619,14 @@
       mobileBuildView: false,
       deferredInstallPrompt: null,
       lastAudioEra: null,
+      lastRealEra: null,
       lastHudEraHtml: '',
       lastHudTerrCostHtml: '',
       lastRenderSigs: {
         dock: '',
         specialty: '',
+        flowPopover: '',
+        focusHistory: '',
         customProjects: '',
         todos: '',
         events: '',
@@ -628,19 +644,371 @@
     var lastFrameTime = 0;
 
     // ==================== Toast Notifications ====================
-    function showToast(text, tone) {
+    function showToast(text, tone, options) {
       var stack = $('tv6-toast-stack');
       if (!stack || !text) return;
+      uiState.toastEmitSeq += 1;
+      var undoUid = options && options.undoUid ? String(options.undoUid) : '';
       var el = document.createElement('div');
-      el.className = 'tv6-toast' + (tone ? ' is-' + tone : '');
-      el.textContent = text;
+      el.className = 'tv6-toast' + (tone ? ' is-' + tone : '') + (undoUid ? ' has-action' : '');
+      if (undoUid) {
+        var msgSpan = document.createElement('span');
+        msgSpan.textContent = text;
+        el.appendChild(msgSpan);
+        var undoBtn = document.createElement('button');
+        undoBtn.type = 'button';
+        undoBtn.className = 'tv6-toast-undo';
+        undoBtn.textContent = '↩️ 취소';
+        undoBtn.addEventListener('click', function () {
+          if (el.parentNode) el.parentNode.removeChild(el);
+          if (sim && typeof sim.undoAutoBuild === 'function') {
+            var beforeSeq = uiState.toastEmitSeq;
+            var res = runUserAction(function () { return sim.undoAutoBuild(undoUid); });
+            if (res && res.ok) {
+              playSfx('playTaskDone');
+              if (uiState.toastEmitSeq === beforeSeq) {
+                showToast('↩️ 자동 건설을 취소하고 자원을 환급했습니다.', 'info');
+              }
+            } else if (uiState.toastEmitSeq === beforeSeq) {
+              showToast('이미 취소되었거나 되돌릴 수 없는 건설입니다.', 'warn');
+            }
+          }
+        });
+        el.appendChild(undoBtn);
+      } else {
+        el.textContent = text;
+      }
       stack.appendChild(el);
       while (stack.children.length > 3) {
         stack.removeChild(stack.firstChild);
       }
+      var durationMs = undoUid ? 6500 : 3000;
       setTimeout(function () {
         if (el.parentNode) el.parentNode.removeChild(el);
-      }, 3000);
+      }, durationMs);
+    }
+
+    // ==================== Pure Visual Era Preview & Ghost Reason Helpers ====================
+    function getEffectiveVisualEra(state) {
+      var actualEra = Number((state && state.era) || 1);
+      if (uiState.previewEra && Number(uiState.previewEra) !== actualEra) {
+        return Number(uiState.previewEra);
+      }
+      return actualEra;
+    }
+
+    function syncVisualEraToStageAndAudio(state) {
+      if (!state) return;
+      var actualEra = Number(state.era || 1);
+      if (uiState.previewEra && Number(uiState.previewEra) === actualEra) {
+        uiState.previewEra = null;
+      }
+      var displayEra = getEffectiveVisualEra(state);
+      if (uiState.lastAudioEra !== displayEra) {
+        uiState.lastAudioEra = displayEra;
+        var audio = getAudio();
+        if (audio && typeof audio.setEra === 'function') {
+          try { audio.setEra(displayEra); } catch (e) { /* ignore */ }
+        }
+      }
+      if (renderer && typeof renderer.setState === 'function') {
+        var visualState = uiState.previewEra ? Object.assign({}, state, { era: displayEra }) : state;
+        try { renderer.setState(visualState); } catch (_) {}
+      }
+    }
+
+    function syncPreviewBannerUi(state) {
+      var banner = $('tv6-preview-banner');
+      var textEl = $('tv6-preview-banner-text');
+      if (!banner || !textEl) return;
+      var actualEra = Number((state && state.era) || 1);
+      var isPreview = Boolean(uiState.previewEra && Number(uiState.previewEra) !== actualEra);
+      banner.hidden = !isPreview;
+      if (isPreview) {
+        var prevInfo = getEraInfo(uiState.previewEra);
+        var realInfo = getEraInfo(actualEra);
+        var prevName = prevInfo ? ((prevInfo.icon || '') + ' ' + prevInfo.name) : (uiState.previewEra + '시대');
+        var realName = realInfo ? realInfo.name : (actualEra + '시대');
+        setTextIfChanged(
+          textEl,
+          '👁️ ' + prevName + ' 외형 미리보기 중 · 실제: ' + realName + ' (수익·해금·저장 미반영)'
+        );
+      }
+    }
+
+    function setPreviewEra(eraNum) {
+      var st = sim && typeof sim.getState === 'function' ? sim.getState() : null;
+      var actualEra = Number((st && st.era) || 1);
+      var target = eraNum ? Number(eraNum) : null;
+      if (!target || target === actualEra) {
+        uiState.previewEra = null;
+      } else {
+        uiState.previewEra = target;
+      }
+      syncPreviewBannerUi(st);
+      if (st) {
+        renderHud(st);
+        syncVisualEraToStageAndAudio(st);
+      }
+    }
+
+    function exitPreviewForAction(toastText) {
+      if (!uiState.previewEra) return false;
+      uiState.previewEra = null;
+      var st = sim && typeof sim.getState === 'function' ? sim.getState() : null;
+      syncPreviewBannerUi(st);
+      if (st) {
+        renderHud(st);
+        syncVisualEraToStageAndAudio(st);
+      }
+      if (toastText) showToast(toastText, 'info');
+      return true;
+    }
+
+    function hideGhostReasonBadge() {
+      var badge = $('tv6-ghost-reason');
+      if (badge) badge.hidden = true;
+    }
+
+    function updateGhostReasonBadge(info) {
+      var badge = $('tv6-ghost-reason');
+      var vp = $('tv6-stage-viewport');
+      if (!badge || !vp || !info || !info.visible) {
+        hideGhostReasonBadge();
+        return;
+      }
+      badge.classList.remove('is-valid', 'is-invalid');
+      if (info.valid) {
+        badge.classList.add('is-valid');
+        if (info.isRoadErase) {
+          setTextIfChanged(badge, '🧹 클릭하여 도로 지우기');
+        } else if (info.isRoadPaint) {
+          setTextIfChanged(badge, '✅ 클릭하여 도로 놓기');
+        } else {
+          setTextIfChanged(badge, '✅ 클릭하여 배치');
+        }
+      } else {
+        badge.classList.add('is-invalid');
+        var reason = info.reason ? String(info.reason) : '배치할 수 없는 위치입니다';
+        setTextIfChanged(badge, '🚫 ' + reason);
+      }
+      badge.hidden = false;
+      var rect = vp.getBoundingClientRect();
+      var bw = badge.offsetWidth || 130;
+      var bh = badge.offsetHeight || 26;
+      var relX = (Number(info.clientX) || 0) - rect.left;
+      var relY = (Number(info.clientY) || 0) - rect.top;
+      var left = relX + 14;
+      var top = relY - bh - 12;
+      if (left + bw > rect.width - 8) left = relX - bw - 14;
+      if (top < 8) top = relY + 18;
+      left = Math.max(8, Math.min(Math.max(8, rect.width - bw - 8), left));
+      top = Math.max(8, Math.min(Math.max(8, rect.height - bh - 8), top));
+      badge.style.left = Math.round(left) + 'px';
+      badge.style.top = Math.round(top) + 'px';
+    }
+
+    function syncDesktopDensityUi() {
+      if (root) {
+        root.classList.toggle('is-hud-compact', !!uiState.desktopCompactHud);
+        root.classList.toggle('is-panel-collapsed', !!uiState.desktopPanelCollapsed);
+      }
+      var compactBtn = $('tv6-btn-compact-hud');
+      if (compactBtn) {
+        var compact = !!uiState.desktopCompactHud;
+        compactBtn.classList.toggle('is-active', compact);
+        compactBtn.setAttribute('aria-pressed', String(compact));
+        setTextIfChanged(compactBtn, compact ? '📦 자원 펼치기' : '📦 자원 접기');
+      }
+      var panelBtn = $('tv6-btn-toggle-panel');
+      if (panelBtn) {
+        var collapsed = !!uiState.desktopPanelCollapsed;
+        panelBtn.classList.toggle('is-active', collapsed);
+        panelBtn.setAttribute('aria-pressed', String(collapsed));
+        setTextIfChanged(panelBtn, collapsed ? '◨' : '◧');
+        panelBtn.title = collapsed ? '생산성 패널 열기' : '생산성 패널 접기 (마을 넓게 보기)';
+      }
+    }
+
+    // ==================== Resource Net Rate & Flow Popover ====================
+    function getNetRate(state, key) {
+      if (state && state.resourceFlow && state.resourceFlow[key] && typeof state.resourceFlow[key].netPerMin === 'number') {
+        return state.resourceFlow[key].netPerMin;
+      }
+      if (state && state.rates && typeof state.rates[key] === 'number') {
+        return state.rates[key];
+      }
+      if (state && state.resourceRates && typeof state.resourceRates[key] === 'number') {
+        return state.resourceRates[key];
+      }
+      if (key === 'gold' && state && typeof state.incomePerMin === 'number') {
+        return state.incomePerMin;
+      }
+      return 0;
+    }
+
+    function renderFlowPopover(state) {
+      var pop = $('tv6-flow-popover');
+      if (!pop) return;
+      if (!uiState.flowPopoverKey || !state) {
+        pop.hidden = true;
+        return;
+      }
+      var key = uiState.flowPopoverKey;
+      var meta = getResourceMeta(key);
+      var flow = (state.resourceFlow && state.resourceFlow[key]) ? state.resourceFlow[key] : null;
+      var icon = (flow && flow.icon) || meta.icon || '';
+      var name = (flow && flow.name) || meta.name || key;
+      var net = flow && typeof flow.netPerMin === 'number' ? flow.netPerMin : getNetRate(state, key);
+      var gross = flow && typeof flow.grossPerMin === 'number'
+        ? flow.grossPerMin
+        : ((state.grossRates && typeof state.grossRates[key] === 'number') ? state.grossRates[key] : Math.max(0, net));
+      var consume = flow && typeof flow.consumePerMin === 'number' ? flow.consumePerMin : Math.max(0, gross - net);
+      var producers = flow && Array.isArray(flow.producers) ? flow.producers : [];
+      var consumers = flow && Array.isArray(flow.consumers) ? flow.consumers : [];
+
+      var sig = JSON.stringify([
+        key,
+        Math.round(net * 10),
+        Math.round(gross * 10),
+        Math.round(consume * 10),
+        producers.map(function (p) { return [p.id, p.name, p.count, Math.round((Number(p.perMin) || 0) * 10), p.active !== false ? 1 : 0]; }),
+        consumers.map(function (c) { return [c.chainId, c.label, c.buildingNames, Math.round((Number(c.perMin) || 0) * 10)]; })
+      ]);
+      if (uiState.lastRenderSigs.flowPopover === sig && !pop.hidden) return;
+      uiState.lastRenderSigs.flowPopover = sig;
+
+      var titleEl = $('tv6-flow-title');
+      var netEl = $('tv6-flow-net');
+      var bodyEl = $('tv6-flow-body');
+
+      if (titleEl) setTextIfChanged(titleEl, (icon ? icon + ' ' : '') + name + ' 수급 내역');
+      if (netEl) {
+        netEl.classList.remove('is-positive', 'is-deficit');
+        if (net < -0.04) {
+          netEl.classList.add('is-deficit');
+          setTextIfChanged(netEl, '▼ -' + formatRate(Math.abs(net)) + '/분');
+        } else if (net > 0.04) {
+          netEl.classList.add('is-positive');
+          setTextIfChanged(netEl, '+' + formatRate(net) + '/분');
+        } else {
+          setTextIfChanged(netEl, '0/분');
+        }
+      }
+
+      if (bodyEl) {
+        var html = [];
+        html.push(
+          '<div class="tv6-flow-summary">' +
+            '<span>총 생산 <strong style="color:var(--tv6-green-dark)">+' + escapeHtml(formatRate(gross)) + '/분</strong></span>' +
+            '<span>가공 소비 <strong style="color:' + (consume > 0.04 ? '#b42318' : 'var(--tv6-ink-muted)') + '">-' + escapeHtml(formatRate(consume)) + '/분</strong></span>' +
+          '</div>'
+        );
+
+        var prodRows = producers.map(function (p) {
+          var pRate = Number(p.perMin) || 0;
+          var cnt = Number(p.count) || 0;
+          var countLabel = cnt > 1 ? (' ×' + cnt) : '';
+          var inactiveTag = p.active === false ? ' (원료 대기)' : '';
+          return '<div class="tv6-flow-row">' +
+            '<div class="tv6-flow-row-main">' +
+              '<span class="tv6-flow-row-name">' + escapeHtml((p.icon ? p.icon + ' ' : '') + (p.name || p.id || '생산처') + countLabel) + '</span>' +
+              (p.isChain ? '<span class="tv6-flow-row-sub">♻️ 가공 체인 생산' + escapeHtml(inactiveTag) + '</span>' : '') +
+            '</div>' +
+            '<span class="tv6-flow-val is-pos">+' + escapeHtml(formatRate(pRate)) + '/분</span>' +
+          '</div>';
+        }).join('');
+
+        html.push(
+          '<div class="tv6-flow-section">' +
+            '<div class="tv6-flow-section-title">📈 생산처</div>' +
+            '<div class="tv6-flow-list">' + (prodRows || '<div class="tv6-flow-empty">현재 자동 생산 건물 없음</div>') + '</div>' +
+          '</div>'
+        );
+
+        var consRows = consumers.map(function (c) {
+          var cRate = Number(c.perMin) || 0;
+          var bNames = Array.isArray(c.buildingNames)
+            ? c.buildingNames.filter(Boolean).join(', ')
+            : (c.buildingNames ? String(c.buildingNames) : '');
+          return '<div class="tv6-flow-row">' +
+            '<div class="tv6-flow-row-main">' +
+              '<span class="tv6-flow-row-name">' + escapeHtml(c.label || c.chainId || '가공 소비') + '</span>' +
+              (bNames ? '<span class="tv6-flow-row-sub">건물: ' + escapeHtml(bNames) + '</span>' : '') +
+            '</div>' +
+            '<span class="tv6-flow-val is-neg">-' + escapeHtml(formatRate(cRate)) + '/분</span>' +
+          '</div>';
+        }).join('');
+
+        html.push(
+          '<div class="tv6-flow-section">' +
+            '<div class="tv6-flow-section-title">📉 소비처 (가공 체인)</div>' +
+            '<div class="tv6-flow-list">' + (consRows || '<div class="tv6-flow-empty">현재 자동 소비 없음</div>') + '</div>' +
+          '</div>'
+        );
+
+        if (net < -0.04) {
+          html.push(
+            '<div class="tv6-flow-warning">⚠️ 가공 건물의 소비량이 생산량보다 많아 보유량이 빠르게 소모됩니다. 생산 건물을 늘리거나 상회에서 교환해 보세요.</div>'
+          );
+        }
+
+        bodyEl.innerHTML = html.join('');
+      }
+      pop.hidden = false;
+    }
+
+    function openFlowPopover(resKey) {
+      if (!resKey) return;
+      if (uiState.flowPopoverKey === resKey) {
+        closeFlowPopover();
+        return;
+      }
+      uiState.flowPopoverKey = resKey;
+      uiState.lastRenderSigs.flowPopover = '';
+      uiState.lastRenderSigs.specialty = '';
+      if (sim && typeof sim.getState === 'function') {
+        var st = sim.getState();
+        renderHud(st);
+        renderFlowPopover(st);
+      }
+    }
+
+    function closeFlowPopover() {
+      if (!uiState.flowPopoverKey) return;
+      uiState.flowPopoverKey = null;
+      uiState.lastRenderSigs.flowPopover = '';
+      uiState.lastRenderSigs.specialty = '';
+      var pop = $('tv6-flow-popover');
+      if (pop) pop.hidden = true;
+      if (sim && typeof sim.getState === 'function') {
+        renderHud(sim.getState());
+      }
+    }
+
+    function renderTutorialBar(state) {
+      var bar = $('tv6-tutorial-bar');
+      if (!bar) return;
+      var step = (state && typeof state.tutorialStep === 'number') ? state.tutorialStep : 3;
+      if (uiState.tutorialSkippedLocal || step >= 3) {
+        bar.hidden = true;
+        return;
+      }
+      bar.hidden = false;
+      var defs = [
+        { id: 'tv6-tut-step-1', idx: 0, label: '1. 할 일 추가' },
+        { id: 'tv6-tut-step-2', idx: 1, label: '2. 완료 체크' },
+        { id: 'tv6-tut-step-3', idx: 2, label: '3. 건물 배치·구경' }
+      ];
+      for (var i = 0; i < defs.length; i++) {
+        var el = $(defs[i].id);
+        if (!el) continue;
+        var isDone = step > defs[i].idx;
+        var isCur = step === defs[i].idx;
+        el.classList.toggle('is-done', isDone);
+        el.classList.toggle('is-current', isCur);
+        setTextIfChanged(el, (isDone ? '✅ ' : '') + defs[i].label);
+      }
     }
 
     // Simulation ticks and direct controls share an event stream.
@@ -687,10 +1055,13 @@
       }
       uiState.roadMode = !!active;
       if (uiState.roadMode) {
+        exitPreviewForAction('실제 시대로 돌아가 건설을 진행합니다.');
         uiState.selectedBuildId = null;
         uiState.selectedLandmarkId = null;
         setSelectedBuilding(null);
         scrollToStageOnMobile();
+      } else {
+        hideGhostReasonBadge();
       }
       if (renderer && typeof renderer.setBuildMode === 'function') {
         renderer.setBuildMode(
@@ -712,8 +1083,11 @@
       uiState.selectedBuildId = buildingId || null;
       uiState.selectedLandmarkId = null;
       if (uiState.selectedBuildId) {
+        exitPreviewForAction('실제 시대로 돌아가 건설을 진행합니다.');
         setSelectedBuilding(null);
         scrollToStageOnMobile();
+      } else {
+        hideGhostReasonBadge();
       }
       if (renderer && typeof renderer.setBuildMode === 'function') {
         renderer.setBuildMode(uiState.selectedBuildId);
@@ -735,8 +1109,11 @@
       uiState.selectedBuildId = null;
       uiState.selectedLandmarkId = landmarkId || null;
       if (uiState.selectedLandmarkId) {
+        exitPreviewForAction('실제 시대로 돌아가 건설을 진행합니다.');
         setSelectedBuilding(null);
         scrollToStageOnMobile();
+      } else {
+        hideGhostReasonBadge();
       }
       if (renderer && typeof renderer.setBuildMode === 'function') {
         renderer.setBuildMode(uiState.selectedLandmarkId ? 'landmark:' + uiState.selectedLandmarkId : null);
@@ -795,7 +1172,7 @@
       var def = getBuildingDef(uiState.selectedBuildId);
       var name = getBuildingEraName(def, era);
       var emoji = def && def.emoji ? def.emoji + ' ' : '';
-      var placeHint = def && (
+      var isRiverside = Boolean(def && (
         def.riversideOnly ||
         def.id === 'harbor' ||
         def.id === 'shipyard' ||
@@ -803,10 +1180,10 @@
         def.id === 'customs_house' ||
         def.id === 'venetian_pier' ||
         def.id === 'steam_dock'
-      )
-        ? '📍 강변 근처를 클릭해 ['
-        : '📍 초원 어디든 클릭해 [';
-      textEl.textContent = placeHint + emoji + name + '] 배치';
+      ));
+      textEl.textContent = isRiverside
+        ? ('⚓ 강변(강둑)을 따라 [' + emoji + name + '] 배치')
+        : ('📍 영토 경계 안의 빈 땅에 [' + emoji + name + '] 배치 (도로·다른 건물 피해서 클릭)');
       banner.hidden = false;
     }
 
@@ -869,15 +1246,22 @@
       var xpText = $('tv6-xp-text');
       setTextIfChanged(xpText, xp + ' / ' + xpToNext + ' XP');
 
-      // Era stepper
+      // Era stepper (real era marked .is-active; visual preview marked .is-previewing)
       var curEra = Number(state.era || 1);
+      if (uiState.previewEra && Number(uiState.previewEra) === curEra) {
+        uiState.previewEra = null;
+      }
       [1, 2, 3].forEach(function (eraNum) {
         var btn = $('tv6-era-btn-' + eraNum);
         if (btn) {
-          btn.classList.toggle('is-active', curEra === eraNum);
-          btn.setAttribute('aria-pressed', String(curEra === eraNum));
+          var isReal = curEra === eraNum;
+          var isPreview = Boolean(uiState.previewEra && Number(uiState.previewEra) === eraNum && !isReal);
+          btn.classList.toggle('is-active', isReal);
+          btn.classList.toggle('is-previewing', isPreview);
+          btn.setAttribute('aria-pressed', String(isReal || isPreview));
         }
       });
+      syncPreviewBannerUi(state);
 
       var res = state.resources || {};
       var eraBtn = $('tv6-btn-advance-era');
@@ -909,7 +1293,7 @@
         }
       }
 
-      // Resources
+      // Resources & Honest Net Rates
       var goldEl = $('tv6-res-gold');
       var woodEl = $('tv6-res-wood');
       var stoneEl = $('tv6-res-stone');
@@ -921,7 +1305,40 @@
       setTextIfChanged(woodEl, Math.floor(res.wood || 0).toLocaleString());
       setTextIfChanged(stoneEl, Math.floor(res.stone || 0).toLocaleString());
       setTextIfChanged(popEl, Math.floor(state.population || 0).toLocaleString());
-      setTextIfChanged(incEl, '+' + Math.round(state.incomePerMin || 0) + ' G/분');
+
+      var goldNet = getNetRate(state, 'gold');
+      var woodNet = getNetRate(state, 'wood');
+      var stoneNet = getNetRate(state, 'stone');
+      if (goldNet < -0.04) {
+        setTextIfChanged(incEl, '▼ -' + formatRate(Math.abs(goldNet)) + ' G/분');
+      } else {
+        setTextIfChanged(incEl, '+' + formatRate(Math.max(0, goldNet)) + ' G/분');
+      }
+
+      var pillGold = $('tv6-pill-gold');
+      var pillWood = $('tv6-pill-wood');
+      var pillStone = $('tv6-pill-stone');
+      var pillIncome = $('tv6-pill-income');
+      if (pillGold) {
+        pillGold.classList.toggle('is-deficit', goldNet < -0.04);
+        pillGold.classList.toggle('is-flow-active', uiState.flowPopoverKey === 'gold');
+        pillGold.title = '골드 ' + (goldNet < -0.04 ? '▼ -' + formatRate(Math.abs(goldNet)) : '+' + formatRate(Math.max(0, goldNet))) + '/분 · 클릭해 생산·소비 내역 보기';
+      }
+      if (pillWood) {
+        pillWood.classList.toggle('is-deficit', woodNet < -0.04);
+        pillWood.classList.toggle('is-flow-active', uiState.flowPopoverKey === 'wood');
+        pillWood.title = '목재 ' + (woodNet < -0.04 ? '▼ -' + formatRate(Math.abs(woodNet)) : '+' + formatRate(Math.max(0, woodNet))) + '/분 · 클릭해 생산·소비 내역 보기';
+      }
+      if (pillStone) {
+        pillStone.classList.toggle('is-deficit', stoneNet < -0.04);
+        pillStone.classList.toggle('is-flow-active', uiState.flowPopoverKey === 'stone');
+        pillStone.title = '석재 ' + (stoneNet < -0.04 ? '▼ -' + formatRate(Math.abs(stoneNet)) : '+' + formatRate(Math.max(0, stoneNet))) + '/분 · 클릭해 생산·소비 내역 보기';
+      }
+      if (pillIncome) {
+        pillIncome.classList.toggle('is-deficit', goldNet < -0.04);
+        pillIncome.classList.toggle('is-flow-active', uiState.flowPopoverKey === 'gold');
+      }
+
       if (vibeEl) {
         var bonus = state.streakBonus != null ? state.streakBonus : 1;
         var pct = bonus <= 5 ? Math.round(bonus * 100) : Math.round(bonus);
@@ -994,6 +1411,24 @@
         }
       }
 
+      // Auto-build next candidate preview tooltip
+      var autoNowBtn = $('tv6-btn-autobuild-now');
+      if (autoNowBtn && sim && typeof sim.previewNextAutoBuild === 'function') {
+        try {
+          var nextAuto = sim.previewNextAutoBuild();
+          if (nextAuto && nextAuto.ok && nextAuto.label) {
+            var nextCostStr = nextAuto.cost ? formatCost(nextAuto.cost) : '';
+            autoNowBtn.title = '지금 자동 건설 · 다음 후보: ' + nextAuto.label +
+              (nextCostStr ? ' (' + nextCostStr + ')' : '') +
+              (nextAuto.affordable === false ? ' [자원 부족]' : '');
+          } else {
+            autoNowBtn.title = '지금 자동 건설 실행';
+          }
+        } catch (_) {
+          autoNowBtn.title = '지금 자동 건설 실행';
+        }
+      }
+
       renderSpecialtyBar(state);
     }
 
@@ -1002,15 +1437,15 @@
       if (!bar || !state) return;
       var curEra = Number(state.era || 1);
       var res = state.resources || {};
-      var rates = state.resourceRates || {};
       var allRes = getResourceList();
       var unlocked = allRes.filter(function (r) {
         return !r.core && Number(r.unlockEra || 1) <= curEra;
       });
-      var sigParts = [curEra];
+      var sigParts = [curEra, uiState.flowPopoverKey || ''];
       for (var i = 0; i < unlocked.length; i++) {
         var r = unlocked[i];
-        sigParts.push(r.id + ':' + Math.floor(Number(res[r.id]) || 0) + ':' + formatRate(rates[r.id]));
+        var netRate = getNetRate(state, r.id);
+        sigParts.push(r.id + ':' + Math.floor(Number(res[r.id]) || 0) + ':' + Math.round(netRate * 10));
       }
       var sig = sigParts.join('|');
       if (uiState.lastRenderSigs.specialty === sig) return;
@@ -1018,13 +1453,19 @@
 
       var chipsHtml = unlocked.map(function (r) {
         var val = Math.floor(Number(res[r.id]) || 0);
-        var rate = Number(rates[r.id]) || 0;
-        var rateStr = rate > 0 ? '+' + formatRate(rate) + '/분' : '';
-        var title = r.name + ' ' + val.toLocaleString() + (rateStr ? ' (' + rateStr + ')' : '');
-        return '<span class="tv6-spec-chip" title="' + escapeHtml(title) + '">' +
+        var rate = getNetRate(state, r.id);
+        var isDeficit = rate < -0.04;
+        var rateStr = isDeficit
+          ? ('▼ -' + formatRate(Math.abs(rate)) + '/분')
+          : (rate > 0.04 ? ('+' + formatRate(rate) + '/분') : '');
+        var isFlowAct = uiState.flowPopoverKey === r.id;
+        var title = r.name + ' ' + val.toLocaleString() + (rateStr ? ' (' + rateStr + ')' : '') + ' · 클릭해 생산·소비 내역 보기';
+        return '<span class="tv6-spec-chip is-clickable' + (isDeficit ? ' is-deficit' : '') + (isFlowAct ? ' is-flow-active' : '') +
+          '" role="button" tabindex="0" data-res-key="' + escapeHtml(r.id) +
+          '" title="' + escapeHtml(title) + '">' +
           escapeHtml(r.icon) + ' <span class="tv6-spec-name">' + escapeHtml(r.name) + '</span> <strong>' +
           val.toLocaleString() + '</strong>' +
-          (rateStr ? '<span class="tv6-spec-rate">' + escapeHtml(rateStr) + '</span>' : '') +
+          (rateStr ? '<span class="tv6-spec-rate' + (isDeficit ? ' is-deficit' : '') + '">' + escapeHtml(rateStr) + '</span>' : '') +
           '</span>';
       }).join('');
 
@@ -1131,6 +1572,9 @@
           return a.idx - b.idx;
         });
 
+      var passivePace = Number(getGameData().PASSIVE_PACE);
+      if (!isFinite(passivePace) || passivePace <= 0) passivePace = 0.35;
+
       grid.innerHTML = visible.map(function (item) {
         var building = item.building;
         var unlockEra = item.unlockEra;
@@ -1149,6 +1593,34 @@
         } else if (unlockEra === 3) {
           badgeHtml = '<span class="tv6-build-era-badge">🎩 3시대</span>';
         }
+
+        // Core effects summary directly visible on building card (up to 3 compact items)
+        var fxItems = [];
+        var popVal = Number(building.pop) || 0;
+        if (popVal > 0) {
+          fxItems.push('<span class="tv6-bcard-fx-item is-pop">👥+' + popVal + '</span>');
+        }
+        var baseGold = Number(building.goldPerMin != null ? building.goldPerMin : building.incomeGold) || 0;
+        if (baseGold > 0) {
+          var effGold = formatRate(baseGold * passivePace);
+          fxItems.push('<span class="tv6-bcard-fx-item is-gold">🪙+' + effGold + '/분</span>');
+        }
+        if (building.produces && fxItems.length < 3) {
+          var prodKey = null;
+          if (Array.isArray(building.produces) && building.produces[0] && building.produces[0].key) {
+            prodKey = building.produces[0].key;
+          } else if (building.produces.key) {
+            prodKey = building.produces.key;
+          } else if (typeof building.produces === 'object') {
+            var pKeys = Object.keys(building.produces);
+            if (pKeys.length) prodKey = pKeys[0];
+          }
+          if (prodKey) {
+            var pMeta = getResourceMeta(prodKey);
+            fxItems.push('<span class="tv6-bcard-fx-item is-prod">' + escapeHtml((pMeta.icon || '') + (pMeta.name || prodKey)) + '</span>');
+          }
+        }
+        var fxHtml = fxItems.length ? '<span class="tv6-bcard-fx">' + fxItems.slice(0, 3).join('') + '</span>' : '';
 
         var affordable = !isLocked && canAfford(res, building.cost);
         var chips = isLocked ? '' : renderCostChips(building.cost, res);
@@ -1171,6 +1643,7 @@
           badgeHtml +
           '<span class="tv6-build-emoji">' + escapeHtml(building.emoji || '🏠') + '</span>' +
           '<span class="tv6-build-name">' + escapeHtml(name) + '</span>' +
+          fxHtml +
           (chips ? '<span class="tv6-build-cost">' + chips + '</span>' : '') +
           '</button>';
       }).join('');
@@ -2207,15 +2680,78 @@
         toggleBtn.textContent = uiState.focusRunning ? '일시 정지' : '집중 시작';
       }
       if (rewardEl && activePreset) {
+        var isDemoPreset = Boolean(activePreset.isDemo || activePreset.id === 'demo' || activePreset.countsForStats === false);
         var rParts = [];
         if (activePreset.gold) rParts.push('🪙' + activePreset.gold);
         if (activePreset.wood) rParts.push('🪵' + activePreset.wood);
         if (activePreset.stone) rParts.push('🪨' + activePreset.stone);
         if (activePreset.xp) rParts.push('+' + activePreset.xp + 'XP');
-        rewardEl.textContent = rParts.length
-          ? '완료 보상: ' + rParts.join(' ')
-          : '완료 시 골드·목재·석재와 영지 XP를 획득합니다';
+        if (isDemoPreset && !rParts.length) {
+          rewardEl.textContent = '🧪 타이머 체험 전용 · 자원 보상 및 누적 통계 미반영';
+        } else if (rParts.length) {
+          rewardEl.textContent = '완료 보상: ' + rParts.join(' ') + (isDemoPreset ? ' (체험 · 통계 미포함)' : '');
+        } else {
+          rewardEl.textContent = '완료 시 골드·목재·석재와 영지 XP를 획득합니다';
+        }
       }
+    }
+
+    function formatFocusTimeLabel(ts) {
+      if (!ts) return '';
+      var d = new Date(ts);
+      if (isNaN(d.getTime())) return '';
+      var now = new Date();
+      var hh = String(d.getHours()).padStart(2, '0');
+      var mm = String(d.getMinutes()).padStart(2, '0');
+      if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) {
+        return hh + ':' + mm;
+      }
+      return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + hh + ':' + mm;
+    }
+
+    function renderFocusHistory(state) {
+      var listEl = $('tv6-focus-history-list');
+      var countEl = $('tv6-focus-history-count');
+      if (!listEl || !state) return;
+      var history = Array.isArray(state.focusHistory) ? state.focusHistory : [];
+      var sig = history.length + '|' + history.slice(0, 15).map(function (h) {
+        return [h.id || '', h.presetId || '', h.completedAt || '', h.gold || 0, h.isDemo ? 1 : 0].join(':');
+      }).join('|');
+      if (uiState.lastRenderSigs.focusHistory === sig) return;
+      uiState.lastRenderSigs.focusHistory = sig;
+
+      if (countEl) setTextIfChanged(countEl, history.length + '회');
+      if (!history.length) {
+        listEl.innerHTML = '<div class="tv6-focus-history-empty">아직 완료한 집중 기록이 없어요. 위에서 집중 타이머를 완주해 보세요!</div>';
+        return;
+      }
+
+      var sorted = history.slice().sort(function (a, b) {
+        var ta = a && a.completedAt ? new Date(a.completedAt).getTime() : 0;
+        var tb = b && b.completedAt ? new Date(b.completedAt).getTime() : 0;
+        return tb - ta;
+      }).slice(0, 12);
+
+      listEl.innerHTML = sorted.map(function (item) {
+        var label = item.label || (item.minutes ? (item.minutes + '분 집중') : '집중 완료');
+        var timeStr = formatFocusTimeLabel(item.completedAt);
+        var isDemo = Boolean(item.isDemo || item.presetId === 'demo');
+        var rwParts = [];
+        if (Number(item.gold) > 0) rwParts.push('🪙+' + Math.round(Number(item.gold)));
+        if (Number(item.wood) > 0) rwParts.push('🪵+' + Math.round(Number(item.wood)));
+        if (Number(item.stone) > 0) rwParts.push('🪨+' + Math.round(Number(item.stone)));
+        if (Number(item.xp) > 0) rwParts.push('+' + Math.round(Number(item.xp)) + 'XP');
+        var rwHtml = (isDemo && !rwParts.length)
+          ? '<span class="tv6-fh-reward is-demo">체험 (보상 없음)</span>'
+          : '<span class="tv6-fh-reward">' + escapeHtml(rwParts.join(' ') || '완료') + (isDemo ? ' · 체험' : '') + '</span>';
+        return '<div class="tv6-fh-item">' +
+          '<div class="tv6-fh-main">' +
+            '<span class="tv6-fh-label">' + escapeHtml(label) + '</span>' +
+            rwHtml +
+          '</div>' +
+          (timeStr ? '<span class="tv6-fh-time">' + escapeHtml(timeStr) + '</span>' : '') +
+        '</div>';
+      }).join('');
     }
 
     function setFocusRunning(running) {
@@ -2276,14 +2812,20 @@
       var timeEl = $('tv6-buff-festival-time');
       var wasVisible = pill ? !pill.hidden : false;
       if (pill) pill.hidden = rem <= 0;
-      if (timeEl && rem > 0) timeEl.textContent = formatClock(rem);
+      if (rem > 0) {
+        var mmss = formatClock(rem);
+        if (timeEl) timeEl.textContent = mmss;
+        if (pill) {
+          pill.title = '🎆 영지 축제 진행 중 (남은 시간 ' + mmss + ') · 할 일·습관·집중·일정 보상 2배 (건물 방치 수익 제외)';
+        }
+      }
       var shopStatusEl = $('tv6-shop-festival-status');
       if (shopStatusEl) {
         if (rem > 0) {
-          shopStatusEl.textContent = '진행 중! ' + formatClock(rem) + ' 남음 (보상 2배)';
+          shopStatusEl.textContent = '진행 중! ' + formatClock(rem) + ' 남음 (할 일·습관·집중·일정 보상 2배 · 방치 제외)';
           shopStatusEl.classList.add('is-live');
         } else {
-          shopStatusEl.textContent = '30분간 모든 할 일·습관·집중 보상 2배';
+          shopStatusEl.textContent = '30분간 할 일·습관·집중·일정 보상 2배 (건물 방치 수익 제외)';
           shopStatusEl.classList.remove('is-live');
         }
       }
@@ -2291,9 +2833,7 @@
         var fresh = sim.getState();
         uiState.lastRenderSigs.shop = '';
         renderShop(fresh);
-        if (renderer && typeof renderer.setState === 'function') {
-          try { renderer.setState(fresh); } catch (_) {}
-        }
+        syncVisualEraToStageAndAudio(fresh);
       }
     }
 
@@ -2384,7 +2924,7 @@
 
       // 1. Boosters & Streak Shield
       if (f === 'all' || f === 'boosters') {
-        var festDef = boosters.festival || { name: '30분 영지 대축제', icon: '🎆', costGold: 1200, desc: '30분간 모든 할 일·습관·집중 보상 2배!' };
+        var festDef = boosters.festival || { name: '30분 영지 대축제', icon: '🎆', costGold: 1200, desc: '30분간 할 일·습관·집중·일정 보상 2배 (건물 방치 수익 제외)' };
         var fcDef = boosters.focus_contract || { name: '황금 집중 계약', icon: '⏳', costGold: 600, desc: '다음 집중 타이머 완주 시 보상 2.5배!' };
         var shDef = boosters.streak_shield || { name: '습관 스트릭 방패', icon: '🛡️', costGold: 900, maxOwned: 5, desc: '하루 습관을 놓쳐도 연속 기록을 1회 보호합니다.' };
         var maxShields = shDef.maxOwned || 5;
@@ -2399,7 +2939,7 @@
                   (festActive ? '연장 ' : '개막 ') + festDef.costGold.toLocaleString() + 'G</button>' +
               '</div>' +
               '<div class="tv6-shop-status' + (festActive ? ' is-live' : '') + '" id="tv6-shop-festival-status">' +
-                (festActive ? ('진행 중! ' + formatClock(festRem) + ' 남음 (보상 2배)') : '30분간 모든 할 일·습관·집중 보상 2배') +
+                (festActive ? ('진행 중! ' + formatClock(festRem) + ' 남음 (할 일·습관·집중·일정 보상 2배 · 방치 제외)') : '30분간 할 일·습관·집중·일정 보상 2배 (건물 방치 수익 제외)') +
               '</div>' +
             '</div>' +
             '<div class="tv6-booster-card' + (focusReady ? ' is-active' : '') + '">' +
@@ -2650,12 +3190,49 @@
     }
 
     // ==================== Local Account Auth Modal ====================
+    function isGuestSession(user) {
+      if (user && (user.isGuest || user.id === '__guest__')) return true;
+      var auth = getAuth();
+      if (!user && auth && typeof auth.isGuest === 'function') {
+        try { return Boolean(auth.isGuest()); } catch (_) { return false; }
+      }
+      return false;
+    }
+
+    function canCloseAuthModal() {
+      var auth = getAuth();
+      return Boolean(auth && typeof auth.getCurrentUser === 'function' && auth.getCurrentUser());
+    }
+
     function updateUserBadge(user) {
       var badge = $('tv6-user-badge');
-      if (!badge) return;
-      var label = user ? (user.displayName || user.id || '영주') : '게스트';
-      badge.textContent = '👤 ' + label;
-      badge.title = user ? ('로그인된 계정: ' + label) : '현재 로그인된 계정 없음';
+      var logoutBtn = $('tv6-btn-logout');
+      var guest = isGuestSession(user);
+      if (badge) {
+        if (guest) {
+          badge.textContent = '👤 게스트 (계정 연결)';
+          badge.title = '클릭하여 계정을 만들고 현재 게스트 영지를 이어받기';
+          badge.setAttribute('role', 'button');
+          badge.setAttribute('tabindex', '0');
+          badge.classList.add('is-guest-link');
+        } else {
+          var label = user ? (user.displayName || user.id || '영주') : '게스트';
+          badge.textContent = '👤 ' + label;
+          badge.title = user ? ('로그인된 계정: ' + label) : '현재 로그인된 계정 없음';
+          badge.removeAttribute('role');
+          badge.removeAttribute('tabindex');
+          badge.classList.remove('is-guest-link');
+        }
+      }
+      if (logoutBtn) {
+        if (guest) {
+          logoutBtn.textContent = '🔑 계정 만들기';
+          logoutBtn.title = '계정을 만들어 현재 게스트 영지를 안전하게 연결하기';
+        } else {
+          logoutBtn.textContent = '🚪 로그아웃';
+          logoutBtn.title = '로그아웃 / 계정 전환';
+        }
+      }
     }
 
     function setAuthError(msg) {
@@ -2693,7 +3270,7 @@
       listEl.hidden = false;
     }
 
-    function setAuthMode(mode) {
+    function setAuthMode(mode, options) {
       var nextMode = mode === 'login' ? 'login' : 'signup';
       uiState.authMode = nextMode;
       var isLogin = nextMode === 'login';
@@ -2720,20 +3297,45 @@
       var legacyWrap = $('tv6-auth-legacy-wrap');
       var legacyCheck = $('tv6-auth-adopt-legacy');
       var auth = getAuth();
-      var hasLegacy = Boolean(auth && typeof auth.hasLegacySave === 'function' && auth.hasLegacySave());
-      if (legacyCheck) legacyCheck.checked = false;
-      if (legacyWrap) legacyWrap.hidden = isLogin || !hasLegacy;
+      var curUser = (auth && typeof auth.getCurrentUser === 'function') ? auth.getCurrentUser() : null;
+      var hasAdoptable = Boolean(
+        auth && (
+          (typeof auth.hasAdoptableSave === 'function' && auth.hasAdoptableSave()) ||
+          (typeof auth.hasLegacySave === 'function' && auth.hasLegacySave()) ||
+          isGuestSession(curUser)
+        )
+      );
+      var shouldPrecheck = Boolean(
+        hasAdoptable && (
+          (options && options.precheckAdopt) ||
+          isGuestSession(curUser)
+        )
+      );
+      if (legacyCheck) legacyCheck.checked = !isLogin && shouldPrecheck;
+      if (legacyWrap) legacyWrap.hidden = isLogin || !hasAdoptable;
 
       var submitBtn = $('tv6-auth-submit');
       if (submitBtn) {
         submitBtn.textContent = isLogin ? '🔑 로그인' : '✨ 새 계정 만들고 시작하기';
       }
 
+      var closeBtn = $('tv6-auth-close');
+      if (closeBtn) closeBtn.hidden = !canCloseAuthModal();
+
+      var guestBtn = $('tv6-auth-guest-btn');
+      var guestDiv = $('tv6-auth-guest-divider');
+      var alreadyGuest = isGuestSession(curUser);
+      if (guestBtn) {
+        guestBtn.hidden = false;
+        guestBtn.textContent = alreadyGuest ? '👤 게스트로 계속 둘러보기' : '👤 로그인 없이 게스트로 바로 시작';
+      }
+      if (guestDiv) guestDiv.hidden = false;
+
       setAuthError('');
       renderAuthQuickAccounts();
     }
 
-    function openAuthModal(preferredMode) {
+    function openAuthModal(preferredMode, options) {
       var modal = $('tv6-auth-modal');
       if (!modal) return;
       var auth = getAuth();
@@ -2761,7 +3363,7 @@
       if (pw2El) pw2El.value = '';
       if (legacyCheck) legacyCheck.checked = false;
 
-      setAuthMode(targetMode);
+      setAuthMode(targetMode, options);
       modal.hidden = false;
 
       var idEl = $('tv6-auth-id');
@@ -2792,13 +3394,17 @@
       });
     }
 
-    function onAuthSuccess(user) {
+    function onAuthSuccess(user, opts) {
       if (!user) return;
+      var isGuestEntry = Boolean((opts && opts.isGuestEntry) || isGuestSession(user));
       closeAuthModal();
+      uiState.previewEra = null;
+      uiState.tutorialSkippedLocal = false;
+      closeFlowPopover();
       setBuildMode(null);
       setSelectedBuilding(null);
       setFocusRunning(false);
-      uiState.onboardingDismissedLocal = false;
+      uiState.onboardingDismissedLocal = isGuestEntry;
       uiState.onboardingOpen = false;
       var obNameInput = $('tv6-ob-village-name');
       if (obNameInput) obNameInput.value = '';
@@ -2811,6 +3417,10 @@
       }
       if (!nextState && sim && typeof sim.getState === 'function') {
         nextState = sim.getState();
+      }
+      if (isGuestEntry && nextState && !nextState.onboardingCompleted && sim && typeof sim.completeOnboarding === 'function') {
+        runUserAction(function () { return sim.completeOnboarding(); });
+        nextState = typeof sim.getState === 'function' ? sim.getState() : nextState;
       }
       if (nextState) {
         if (
@@ -2825,11 +3435,15 @@
           });
         }
         handleStateChange(nextState);
-        syncOnboardingModal(nextState);
+        if (!isGuestEntry) syncOnboardingModal(nextState);
       }
 
       playSfx('playTaskDone');
-      showToast('👋 ' + (user.displayName || user.id) + '님, 환영합니다!', 'success');
+      if (isGuestEntry) {
+        showToast('👤 게스트로 영지에 입장했습니다! 언제든 우측 상단에서 계정을 연결할 수 있어요.', 'success');
+      } else {
+        showToast('👋 ' + (user.displayName || user.id) + '님, 환영합니다!', 'success');
+      }
     }
 
     function handleLogout() {
@@ -2843,6 +3457,8 @@
       if (sim && typeof sim.switchAccountStorage === 'function') {
         sim.switchAccountStorage(null);
       }
+      uiState.previewEra = null;
+      closeFlowPopover();
       setFocusRunning(false);
       setBuildMode(null);
       setSelectedBuilding(null);
@@ -3376,19 +3992,16 @@
 
     function handleStateChange(state) {
       if (!state) return;
-      var curEra = Number(state.era || 1);
-      if (uiState.lastAudioEra !== curEra) {
-        uiState.lastAudioEra = curEra;
-        var audio = getAudio();
-        if (audio && typeof audio.setEra === 'function') {
-          try { audio.setEra(curEra); } catch (e) { /* ignore */ }
-        }
+      var prevRealEra = uiState.lastRealEra;
+      var curRealEra = Number(state.era || 1);
+      if (prevRealEra !== curRealEra) {
+        uiState.lastRealEra = curRealEra;
         updateEventRewardPreview();
       }
-      if (renderer && typeof renderer.setState === 'function') {
-        try { renderer.setState(state); } catch (_) {}
-      }
+      syncVisualEraToStageAndAudio(state);
       renderHud(state);
+      renderFlowPopover(state);
+      renderTutorialBar(state);
       var dockSig = computeDockSig(state);
       if (dockSig !== lastDockSig) {
         lastDockSig = dockSig;
@@ -3399,6 +4012,7 @@
       renderTodos(state);
       renderEvents(state);
       renderHabits(state);
+      renderFocusHistory(state);
       renderProjects(state);
       renderShop(state);
       syncOnboardingModal(state);
@@ -3411,6 +4025,10 @@
         if (renderer && typeof renderer.stampPath === 'function') {
           try { renderer.stampPath(evt.x, evt.z, evt.strength); } catch (_) {}
         }
+        return;
+      }
+      if (evt.type === 'toast' && evt.undoUid) {
+        showToast(evt.text, evt.tone || 'info', { undoUid: evt.undoUid });
         return;
       }
       if (!uiState.actionDepth) return;
@@ -3429,17 +4047,116 @@
 
     // ==================== Event Listeners ====================
     function bindEvents() {
-      // Era Stepper pills (preview / switch era)
+      // Era Stepper pills (PURE visual preview ONLY — never calls sim.setEra!)
       [1, 2, 3].forEach(function (eraNum) {
         var btn = $('tv6-era-btn-' + eraNum);
         if (btn) {
           btn.addEventListener('click', function () {
-            if (sim && typeof sim.setEra === 'function') {
-              runUserAction(function () { return sim.setEra(eraNum); });
-            }
+            setPreviewEra(eraNum);
           });
         }
       });
+
+      var exitPreviewBtn = $('tv6-btn-exit-preview');
+      if (exitPreviewBtn) {
+        exitPreviewBtn.addEventListener('click', function () {
+          setPreviewEra(null);
+        });
+      }
+
+      // Interactive Resource Flow Breakdown Popover
+      var hudContainer = $('tv6-hud');
+      if (hudContainer) {
+        hudContainer.addEventListener('click', function (e) {
+          var pill = e.target.closest('[data-res-key]');
+          if (!pill) return;
+          var rKey = pill.getAttribute('data-res-key');
+          if (rKey) openFlowPopover(rKey);
+        });
+        hudContainer.addEventListener('keydown', function (e) {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          var pill = e.target.closest('[data-res-key]');
+          if (!pill) return;
+          e.preventDefault();
+          var rKey = pill.getAttribute('data-res-key');
+          if (rKey) openFlowPopover(rKey);
+        });
+      }
+
+      var flowCloseBtn = $('tv6-flow-close');
+      if (flowCloseBtn) {
+        flowCloseBtn.addEventListener('click', closeFlowPopover);
+      }
+
+      document.addEventListener('click', function (e) {
+        if (!uiState.flowPopoverKey) return;
+        var pop = $('tv6-flow-popover');
+        if (pop && pop.contains(e.target)) return;
+        if (e.target && e.target.closest && e.target.closest('[data-res-key]')) return;
+        closeFlowPopover();
+      });
+
+      // Desktop Density Controls (Compact Resource Bar & Panel Toggle)
+      var compactHudBtn = $('tv6-btn-compact-hud');
+      if (compactHudBtn) {
+        compactHudBtn.addEventListener('click', function () {
+          uiState.desktopCompactHud = !uiState.desktopCompactHud;
+          try {
+            if (window.localStorage) {
+              window.localStorage.setItem(DESKTOP_COMPACT_HUD_KEY, uiState.desktopCompactHud ? '1' : '0');
+            }
+          } catch (_) { /* ignore */ }
+          syncDesktopDensityUi();
+        });
+      }
+
+      var togglePanelBtn = $('tv6-btn-toggle-panel');
+      if (togglePanelBtn) {
+        togglePanelBtn.addEventListener('click', function () {
+          uiState.desktopPanelCollapsed = !uiState.desktopPanelCollapsed;
+          syncDesktopDensityUi();
+          scheduleRendererResize();
+        });
+      }
+
+      // 3-Step Starter Tutorial Bar Controls
+      var skipTutBtn = $('tv6-btn-skip-tutorial');
+      if (skipTutBtn) {
+        skipTutBtn.addEventListener('click', function () {
+          uiState.tutorialSkippedLocal = true;
+          if (sim && typeof sim.skipTutorial === 'function') {
+            runUserAction(function () { return sim.skipTutorial(); });
+          }
+          var bar = $('tv6-tutorial-bar');
+          if (bar) bar.hidden = true;
+        });
+      }
+
+      var tutStepsWrap = $('tv6-tutorial-steps');
+      if (tutStepsWrap) {
+        tutStepsWrap.addEventListener('click', function (e) {
+          var stepBtn = e.target.closest('[data-tut-step]');
+          if (!stepBtn) return;
+          var sNum = Number(stepBtn.getAttribute('data-tut-step'));
+          if (sNum === 1) {
+            switchTab('todos');
+            var tInput = $('tv6-todo-title');
+            if (tInput) tInput.focus();
+          } else if (sNum === 2) {
+            switchTab('todos');
+          } else if (sNum === 3) {
+            if (window.innerWidth <= 820) {
+              uiState.mobileBuildView = true;
+              syncMobileNavUi();
+            } else {
+              var dockEl = document.querySelector('.tv6-build-dock');
+              if (dockEl && typeof dockEl.scrollIntoView === 'function') {
+                dockEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              }
+            }
+          }
+        });
+      }
 
       // Advance Era button
       var advEraBtn = $('tv6-btn-advance-era');
@@ -3447,7 +4164,10 @@
         advEraBtn.addEventListener('click', function () {
           if (sim && typeof sim.advanceEra === 'function') {
             var res = runUserAction(function () { return sim.advanceEra(false); });
-            if (res && res.ok) playSfx('playEraAdvance');
+            if (res && res.ok) {
+              uiState.previewEra = null;
+              playSfx('playEraAdvance');
+            }
           }
         });
       }
@@ -3458,7 +4178,7 @@
         if (audio && typeof audio.toggle === 'function') {
           audio.toggle();
           if (sim && typeof sim.getState === 'function' && typeof audio.setEra === 'function') {
-            audio.setEra(Number(sim.getState().era || 1));
+            audio.setEra(getEffectiveVisualEra(sim.getState()));
           }
           syncBgmUi();
         }
@@ -3616,6 +4336,7 @@
       var autoNowBtn = $('tv6-btn-autobuild-now');
       if (autoNowBtn) {
         autoNowBtn.addEventListener('click', function () {
+          exitPreviewForAction('실제 시대로 돌아가 건설을 진행합니다.');
           if (sim && typeof sim.triggerAutoBuildOnce === 'function') {
             var res = runUserAction(function () { return sim.triggerAutoBuildOnce(); });
             if (res && res.ok) playSfx('playBuild');
@@ -3755,7 +4476,7 @@
             var def = getBuildingDef(bid);
             var bName = getBuildingEraName(def, unlockEra);
             var eraLabel = eraInfo ? (eraInfo.icon + ' ' + unlockEra + '시대(' + eraInfo.name + ')') : (unlockEra + '시대');
-            showToast('🔒 [' + bName + ']은 ' + eraLabel + '에 해금됩니다 · 상단 시대 버튼이나 ⏳ 시대 진화를 눌러보세요!', 'era');
+            showToast('🔒 [' + bName + ']은 ' + eraLabel + '에 해금됩니다 · ⏳ 시대 진화로 해금해 보세요!', 'era');
             return;
           }
           setBuildMode(uiState.selectedBuildId === bid ? null : bid);
@@ -3956,6 +4677,9 @@
             return;
           }
           if (!window.confirm('정말 새 영지를 처음부터 시작할까요?')) return;
+          uiState.previewEra = null;
+          uiState.tutorialSkippedLocal = false;
+          closeFlowPopover();
           setBuildMode(null);
           setSelectedBuilding(null);
           setFocusRunning(false);
@@ -4180,16 +4904,43 @@
         todoDueEl.addEventListener('input', updateTodoRewardPreview);
       }
 
+      var todoTitleInput = $('tv6-todo-title');
+      var todoErrorEl = $('tv6-todo-error');
+      if (todoTitleInput && todoErrorEl) {
+        todoTitleInput.addEventListener('input', function () {
+          todoErrorEl.hidden = true;
+          todoTitleInput.classList.remove('is-shake');
+        });
+      }
+
       var todoForm = $('tv6-todo-form');
       if (todoForm) {
         todoForm.addEventListener('submit', function (e) {
           e.preventDefault();
           var input = $('tv6-todo-title');
+          var errEl = $('tv6-todo-error');
           var durSelect = $('tv6-todo-duration');
           var dueInput = $('tv6-todo-due');
           if (!input) return;
           var title = input.value.trim();
-          if (!title) return;
+          if (!title) {
+            if (errEl) {
+              errEl.textContent = '✏️ 먼저 할 일을 입력해 주세요!';
+              errEl.hidden = false;
+            }
+            input.classList.remove('is-shake');
+            void input.offsetWidth;
+            input.classList.add('is-shake');
+            if (uiState.todoShakeTimer) clearTimeout(uiState.todoShakeTimer);
+            uiState.todoShakeTimer = setTimeout(function () {
+              input.classList.remove('is-shake');
+              uiState.todoShakeTimer = null;
+            }, 380);
+            input.focus();
+            return;
+          }
+          if (errEl) errEl.hidden = true;
+          input.classList.remove('is-shake');
           var durationMinutes = durSelect ? (Number(durSelect.value) || 60) : 60;
           var repeatType = uiState.todoRepeatType || 'once';
           var repeatDays = repeatType === 'weekly' ? normalizeWeekdays(uiState.todoRepeatDays) : [];
@@ -4356,9 +5107,16 @@
       }
 
       document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && uiState.offlineReportOpen) {
+        if (e.key !== 'Escape') return;
+        if (uiState.offlineReportOpen) {
           e.preventDefault();
           dismissOfflineModal(false);
+        } else if (uiState.authOpen && canCloseAuthModal()) {
+          e.preventDefault();
+          closeAuthModal();
+        } else if (uiState.flowPopoverKey) {
+          e.preventDefault();
+          closeFlowPopover();
         }
       });
 
@@ -4447,9 +5205,73 @@
         });
       }
 
+      var authCloseBtn = $('tv6-auth-close');
+      if (authCloseBtn) {
+        authCloseBtn.addEventListener('click', function () {
+          if (canCloseAuthModal()) closeAuthModal();
+        });
+      }
+
+      var authModalEl = $('tv6-auth-modal');
+      if (authModalEl) {
+        authModalEl.addEventListener('click', function (e) {
+          if (e.target === authModalEl && canCloseAuthModal()) {
+            closeAuthModal();
+          }
+        });
+      }
+
+      var authGuestBtn = $('tv6-auth-guest-btn');
+      if (authGuestBtn) {
+        authGuestBtn.addEventListener('click', function () {
+          var auth = getAuth();
+          var curUser = (auth && typeof auth.getCurrentUser === 'function') ? auth.getCurrentUser() : null;
+          if (isGuestSession(curUser)) {
+            closeAuthModal();
+            return;
+          }
+          if (!auth || typeof auth.enterGuestMode !== 'function') {
+            setAuthError('게스트 모드를 시작할 수 없습니다. 새로고침 후 다시 시도해주세요.');
+            return;
+          }
+          var res = auth.enterGuestMode();
+          if (!res || !res.ok || !res.user) {
+            setAuthError((res && res.error) || '게스트 모드를 시작하지 못했습니다.');
+            return;
+          }
+          onAuthSuccess(res.user, { isGuestEntry: true });
+        });
+      }
+
+      var userBadgeEl = $('tv6-user-badge');
+      if (userBadgeEl) {
+        var openGuestUpgrade = function () {
+          var auth = getAuth();
+          var curUser = (auth && typeof auth.getCurrentUser === 'function') ? auth.getCurrentUser() : null;
+          if (isGuestSession(curUser)) {
+            openAuthModal('signup', { precheckAdopt: true });
+          }
+        };
+        userBadgeEl.addEventListener('click', openGuestUpgrade);
+        userBadgeEl.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openGuestUpgrade();
+          }
+        });
+      }
+
       var logoutBtn = $('tv6-btn-logout');
       if (logoutBtn) {
-        logoutBtn.addEventListener('click', handleLogout);
+        logoutBtn.addEventListener('click', function () {
+          var auth = getAuth();
+          var curUser = (auth && typeof auth.getCurrentUser === 'function') ? auth.getCurrentUser() : null;
+          if (isGuestSession(curUser)) {
+            openAuthModal('signup', { precheckAdopt: true });
+            return;
+          }
+          handleLogout();
+        });
       }
 
       // Events Tab form & list
@@ -4806,10 +5628,13 @@
           if (nextItem) nextItem.focus({ preventScroll: true });
         }
         if (e.key === 'Escape') {
-          if (uiState.stageFullscreen) setStageFullscreen(false);
+          if (uiState.authOpen && canCloseAuthModal()) closeAuthModal();
+          else if (uiState.flowPopoverKey) closeFlowPopover();
+          else if (uiState.stageFullscreen) setStageFullscreen(false);
           else if (uiState.roadMode) setRoadMode(false);
           else if (uiState.selectedBuildId || uiState.selectedLandmarkId) setBuildMode(null);
           else if (uiState.selectedBuildingUid) setSelectedBuilding(null);
+          else if (uiState.previewEra) setPreviewEra(null);
         }
       });
     }
@@ -4840,6 +5665,7 @@
     }
     syncBgmUi();
     syncGfxQualityUi();
+    syncDesktopDensityUi();
     syncMobileNavUi();
     syncFullscreenButtonUi();
     syncRepeatFormUi('todo');
@@ -4910,6 +5736,9 @@
         try {
           renderer = new RendererCtor(viewport, {
             onGroundClick: function (x, z) {
+              if (uiState.roadMode || uiState.selectedLandmarkId || uiState.selectedBuildId) {
+                exitPreviewForAction('실제 시대로 돌아가 건설을 진행합니다.');
+              }
               if (uiState.roadMode && sim) {
                 if (uiState.selectedRoadStyle === 'erase') {
                   if (typeof sim.removeRoadTileAt === 'function') {
@@ -4938,6 +5767,12 @@
                 if (ok) {
                   playSfx('playBuild');
                   setBuildMode(null);
+                  if (sim && typeof sim.advanceTutorialStep === 'function') {
+                    var postSt = typeof sim.getState === 'function' ? sim.getState() : null;
+                    if (postSt && postSt.tutorialStep === 2) {
+                      runUserAction(function () { return sim.advanceTutorialStep(3); });
+                    }
+                  }
                 }
               } else {
                 setSelectedBuilding(null);
@@ -4948,6 +5783,12 @@
                 setBuildMode(null);
               }
               setSelectedBuilding(uid);
+              if (sim && typeof sim.advanceTutorialStep === 'function' && typeof sim.getState === 'function') {
+                var curTutSt = sim.getState();
+                if (curTutSt && curTutSt.tutorialStep === 2) {
+                  runUserAction(function () { return sim.advanceTutorialStep(3); });
+                }
+              }
             },
             onTick: function (dt) {
               if (sim && typeof sim.step === 'function') {
@@ -4976,6 +5817,10 @@
       }
 
       if (renderer) {
+        renderer.onGhostValidate = updateGhostReasonBadge;
+        if (viewport) {
+          viewport.addEventListener('pointerleave', hideGhostReasonBadge);
+        }
         if (fallbackRaf) {
           cancelAnimationFrame(fallbackRaf);
           fallbackRaf = null;
@@ -5011,9 +5856,7 @@
               }
             });
           }
-          if (typeof renderer.setState === 'function') {
-            try { renderer.setState(currentState); } catch (_) {}
-          }
+          syncVisualEraToStageAndAudio(currentState);
         }
         syncGfxQualityUi();
         return;
@@ -5121,6 +5964,7 @@
         if (uiState.focusTimerHandle) clearInterval(uiState.focusTimerHandle);
         if (uiState.festivalTickHandle) clearInterval(uiState.festivalTickHandle);
         if (uiState.savePulseTimer) clearTimeout(uiState.savePulseTimer);
+        if (uiState.todoShakeTimer) clearTimeout(uiState.todoShakeTimer);
         clearDemolishConfirm();
         if (fallbackRaf) cancelAnimationFrame(fallbackRaf);
         if (resizeObserver) resizeObserver.disconnect();

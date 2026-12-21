@@ -1,4 +1,4 @@
-const APP_CACHE_NAME = 'todo-village-pwa-v12';
+const APP_CACHE_NAME = 'todo-village-pwa-v13';
 const CACHE_NAME = APP_CACHE_NAME;
 const STATIC_ASSETS_CACHE = 'tdv-static-assets-v1';
 const APP_FETCH_TIMEOUT_MS = 2500;
