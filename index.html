@@ -73,9 +73,9 @@
 
       <div class="tv6-hud-row tv6-hud-resources-row">
         <div class="tv6-resources" aria-label="영지 자원">
-          <span class="tv6-res-pill is-core-res is-clickable" id="tv6-pill-gold" role="button" tabindex="0" data-res-key="gold" title="클릭해 골드 생산·소비 내역 보기">🪙 <span class="tv6-res-label">골드</span> <strong id="tv6-res-gold">0</strong></span>
-          <span class="tv6-res-pill is-core-res is-clickable" id="tv6-pill-wood" role="button" tabindex="0" data-res-key="wood" title="클릭해 목재 생산·소비 내역 보기">🪵 <span class="tv6-res-label">목재</span> <strong id="tv6-res-wood">0</strong></span>
-          <span class="tv6-res-pill is-core-res is-clickable" id="tv6-pill-stone" role="button" tabindex="0" data-res-key="stone" title="클릭해 석재 생산·소비 내역 보기">🪨 <span class="tv6-res-label">석재</span> <strong id="tv6-res-stone">0</strong></span>
+          <span class="tv6-res-pill is-core-res is-clickable" id="tv6-pill-gold" role="button" tabindex="0" data-res-key="gold" title="클릭해 골드 생산·소비 내역 보기">🪙 <span class="tv6-res-label">골드</span> <strong id="tv6-res-gold">0</strong> <span class="tv6-res-rate" id="tv6-rate-gold"></span></span>
+          <span class="tv6-res-pill is-core-res is-clickable" id="tv6-pill-wood" role="button" tabindex="0" data-res-key="wood" title="클릭해 목재 생산·소비 내역 보기">🪵 <span class="tv6-res-label">목재</span> <strong id="tv6-res-wood">0</strong> <span class="tv6-res-rate" id="tv6-rate-wood"></span></span>
+          <span class="tv6-res-pill is-core-res is-clickable" id="tv6-pill-stone" role="button" tabindex="0" data-res-key="stone" title="클릭해 석재 생산·소비 내역 보기">🪨 <span class="tv6-res-label">석재</span> <strong id="tv6-res-stone">0</strong> <span class="tv6-res-rate" id="tv6-rate-stone"></span></span>
           <span class="tv6-res-pill is-core-res" title="인구">👥 <span class="tv6-res-label">인구</span> <strong id="tv6-res-pop">0</strong></span>
           <span class="tv6-res-pill is-extra-res is-clickable" id="tv6-pill-income" role="button" tabindex="0" data-res-key="gold" title="클릭해 골드 순수익·소비 내역 보기">📈 <span class="tv6-res-label">수익</span> <strong id="tv6-res-income">+0 G/분</strong></span>
           <span class="tv6-res-pill is-vibe is-extra-res" title="연속 습관 활기 보너스">🔥 <span class="tv6-res-label">활기</span> <strong id="tv6-res-vibe">100%</strong></span>
@@ -122,6 +122,10 @@
               <span class="tv6-label-full">✨ 지금 자동 건설</span>
               <span class="tv6-label-short">✨ 건설</span>
             </button>
+            <button type="button" class="tv6-float-btn" id="tv6-btn-reserve-protect" aria-pressed="false" title="켜두면 다음 영토 확장·시대 진화 비용은 자율 발전이 쓰지 않고 보호합니다">
+              <span class="tv6-label-full">🛡️ 확장·진화 보호: 꺼짐</span>
+              <span class="tv6-label-short">🛡️ 보호</span>
+            </button>
           </div>
 
           <!-- Floating Top-Right: Compact Theme Cycle + Camera + Fullscreen Controls -->
@@ -131,13 +135,13 @@
             <button type="button" class="tv6-float-btn is-icon" id="tv6-btn-zoom-in" aria-label="확대" title="확대">＋</button>
             <button type="button" class="tv6-float-btn is-icon" id="tv6-btn-zoom-out" aria-label="축소" title="축소">－</button>
             <button type="button" class="tv6-float-btn is-icon tv6-fs-only" id="tv6-btn-fs-orient" aria-pressed="false" aria-label="가로 화면으로 전환" title="가로 / 세로 화면 전환">↻</button>
-            <button type="button" class="tv6-float-btn is-icon tv6-desktop-only" id="tv6-btn-toggle-panel" aria-pressed="false" aria-label="생산성 패널 접기/열기" title="생산성 패널 접기 (마을 넓게 보기)">◧</button>
+            <button type="button" class="tv6-float-btn tv6-desktop-only" id="tv6-btn-toggle-panel" aria-pressed="false" aria-label="생산성 패널 접기/열기" title="생산성 패널 접기 (마을 넓게 보기)">◧ 패널 접기</button>
             <button type="button" class="tv6-float-btn is-icon" id="tv6-btn-fullscreen" aria-pressed="false" aria-label="전체 화면 마을 보기" title="전체 화면 마을 보기">⛶</button>
           </div>
 
           <!-- Pure Visual Era Preview Mode Banner -->
           <div class="tv6-preview-banner" id="tv6-preview-banner" hidden>
-            <span id="tv6-preview-banner-text">👁️ 외형 미리보기 중 (수익·해금·저장 미반영)</span>
+            <span id="tv6-preview-banner-text">👁️ 외형 미리보기 중 — 경제·해금에 영향 없음</span>
             <button type="button" class="tv6-preview-exit-btn" id="tv6-btn-exit-preview">현재 시대로 돌아가기</button>
           </div>
 
@@ -174,13 +178,14 @@
         </div>
 
         <!-- Compact Era-Unlocked Free-Form Build Dock -->
-        <div class="tv6-build-dock">
+        <div class="tv6-build-dock" id="tv6-build-dock">
           <div class="tv6-dock-head">
             <span class="tv6-dock-title">자유 배치 — 영토 안의 빈 땅 클릭</span>
             <div class="tv6-dock-meta">
               <button type="button" class="tv6-road-mode-btn" id="tv6-road-mode-btn" aria-pressed="false" title="원하는 스타일의 도로·광장 타일을 직접 이어 붙이기">🛤️ 도로 놓기</button>
               <span class="tv6-dock-unlock-badge" id="tv6-dock-unlock-badge">해금 36/100종</span>
               <span class="tv6-dock-era-tag" id="tv6-dock-era-tag">🏰 중세 목가 영지 양식</span>
+              <button type="button" class="tv6-dock-collapse-btn" id="tv6-btn-collapse-dock" aria-pressed="false" title="건설 카드 목록 접기/펼치기">▼ 건설 접기</button>
             </div>
           </div>
           <div class="tv6-road-style-bar" id="tv6-road-style-bar" role="group" aria-label="도로 스타일 선택" hidden>

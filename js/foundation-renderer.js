@@ -39,20 +39,33 @@
     grand_hotel: 1, post_office: 1, fire_station: 1, city_library: 1, theater: 1
   };
   var HIERARCHY_LANDMARK_IDS = {
-    abbey: 1, manor: 1, clock_tower: 1, observatory: 1, grand_opera: 1
+    abbey: 1, manor: 1, clock_tower: 1, observatory: 1,
+    stone_aqueduct: 1, tournament_arena: 1, duomo_cathedral: 1, royal_palace: 1,
+    grand_colosseum: 1, iron_spire: 1, crystal_palace: 1, grand_opera: 1,
+    fortress_citadel: 1, great_windmill_keep: 1, pilgrim_basilica: 1, round_table_hall: 1,
+    venice_doge_palace: 1, renaissance_bridge_plaza: 1, medici_botanical_villa: 1, grand_bell_campanile: 1,
+    grand_central_terminus: 1, national_pantheon: 1, royal_botanic_dome: 1, world_expo_palace: 1
   };
   var HIERARCHY_CIVIC_IDS = {
-    town_hall: 1, guild_hall: 1, market_hall: 1, university: 1, opera_house: 1,
-    train_station: 1, department_store: 1, bell_palazzo: 1, grand_bazaar: 1,
-    cathedral_school: 1, courthouse: 1, court_house: 1, parliament: 1,
-    concert_hall: 1, music_hall: 1, museum: 1, steam_factory: 1,
-    library: 1, city_library: 1, hospital: 1, theater: 1, chapel: 1,
-    ferris_park: 1, guild_bank: 1, grand_hotel: 1, art_atelier: 1,
-    shipyard: 1, castle_keep: 1, city_gate: 1, gatehouse: 1,
+    town_hall: 1, chapel: 1, guild_hall: 1, market_hall: 1, university: 1,
+    opera_house: 1, train_station: 1, department_store: 1, bell_palazzo: 1,
+    grand_bazaar: 1, cathedral_school: 1, courthouse: 1, court_house: 1,
+    parliament: 1, concert_hall: 1, music_hall: 1, museum: 1, steam_factory: 1,
+    library: 1, city_library: 1, hospital: 1, theater: 1, ferris_park: 1,
+    guild_bank: 1, grand_hotel: 1, art_atelier: 1, shipyard: 1, castle_keep: 1,
+    city_gate: 1, gatehouse: 1, bank: 1, palace: 1,
     stock_exchange: 1, central_bank_annex: 1, merchant_palazzo: 1,
-    academy_music: 1, triumph_arch: 1, tram_depot: 1, textile_mill: 1,
+    academy_music: 1, triumph_arch: 1, tram_depot: 1,
     iron_foundry: 1, locomotive_shed: 1, brewery_hall: 1, public_bath: 1,
     customs_house: 1, steam_dock: 1
+  };
+  var HIERARCHY_MEDIUM_IDS = {
+    market: 1, tavern: 1, blacksmith: 1, lumber: 1, farm: 1, dairy: 1,
+    ranch: 1, hill_mine: 1, quarry: 1, windmill: 1, watermill: 1, harbor: 1,
+    winery: 1, brewery: 1, printing_press: 1, textile_mill: 1, paddy_field: 1,
+    charcoal_kiln: 1, sawmill: 1, tannery: 1, glassworks: 1, foundry: 1,
+    olive_press: 1, marble_yard: 1, gasworks: 1, granary: 1, stable: 1,
+    terracotta_kiln: 1, venetian_pier: 1, bell_foundry: 1
   };
   var HIERARCHY_COMPACT_IDS = {
     well: 1, shrine: 1, apiary: 1, herb_garden: 1, herbalist: 1,
@@ -384,22 +397,25 @@
     var packLM = global.V6_LANDMARK_BUILDERS || {};
     var packLM2 = global.V6_LANDMARK_BUILDERS_2 || {};
     var landmark = !!isLandmark ||
+      (type && String(type).indexOf('landmark:') === 0) ||
       !!HIERARCHY_LANDMARK_IDS[cleanType] ||
       typeof packLM[cleanType] === 'function' ||
       typeof packLM2[cleanType] === 'function' ||
       isLandmarkId(cleanType);
     var baseScale;
     if (landmark) {
-      baseScale = 1.26;
+      baseScale = 1.52;
     } else if (HIERARCHY_CIVIC_IDS[cleanType]) {
-      baseScale = 1.16;
+      baseScale = 1.34;
+    } else if (HIERARCHY_MEDIUM_IDS[cleanType]) {
+      baseScale = 1.08;
     } else if (HIERARCHY_COMPACT_IDS[cleanType]) {
-      baseScale = 0.80;
+      baseScale = 0.68;
     } else {
-      baseScale = 0.98;
+      baseScale = 0.94;
     }
     var e = era || 1;
-    var eraMult = e >= 3 ? 1.08 : (e === 2 ? 1.04 : 1.00);
+    var eraMult = e >= 3 ? 1.12 : (e === 2 ? 1.05 : 1.00);
     return baseScale * eraMult;
   }
 
@@ -3852,7 +3868,7 @@
         return { valid: false, reason: '영토 경계 안쪽에만 건설할 수 있어요' };
       }
     } else {
-      if (Math.hypot(x, z) + newRad * 0.45 > this.territoryRadius) {
+      if (Math.hypot(x, z) + newRad * 0.85 > this.territoryRadius) {
         return { valid: false, reason: '영토 경계 안쪽에만 건설할 수 있어요' };
       }
       if (isWaterAt(x, z) || Math.abs(x - getRiverCenter(z)) < RIVER_HALF_WIDTH + newRad * 1.08) {

@@ -84,10 +84,12 @@
     RESOURCE_VALUES: { gold: 1, wood: 5, stone: 6, food: 5, livestock: 7, cloth: 8, ore: 9, craft: 18, wine: 16, knowledge: 20, coal: 16, steel: 26, steam: 28, culture: 30 },
 
     PRODUCTION_CHAINS: [
-      { id: 'wool_to_cloth', era: 1, buildingIds: ['weaver', 'textile_mill'], input: { livestock: 4 }, output: { cloth: 6, gold: 18 }, label: '🐮 축산 → 🧵 직물 가공' },
-      { id: 'farm_to_wine', era: 2, buildingIds: ['winery', 'tavern', 'bakery'], input: { food: 6, livestock: 2 }, output: { wine: 5, gold: 28 }, label: '🌾 식량·🐮 축산 → 🍷 와인·요리' },
-      { id: 'ore_to_craft', era: 2, buildingIds: ['blacksmith', 'glassworks', 'clockmaker', 'art_atelier'], input: { ore: 4, wood: 4 }, output: { craft: 5, gold: 34 }, label: '⛏️ 철광석·🪵 목재 → 🏺 공예 제작' },
-      { id: 'coal_ore_to_steel', era: 3, buildingIds: ['steam_factory', 'blacksmith', 'shipyard'], input: { ore: 5, coal: 5 }, output: { steel: 6, steam: 4, gold: 55 }, label: '⛏️ 철광석·⛽ 석탄 → ⚙️ 강철·🚂 증기' }
+      { id: 'bakery_feast', era: 1, buildingIds: ['bakery', 'tavern'], input: { food: 0.4 }, output: { gold: 1.5 }, label: '🌾 식량 → 🪙 화덕·선술집 판매' },
+      { id: 'market_tailor', era: 1, buildingIds: ['market', 'tailor_salon'], input: { cloth: 0.3 }, output: { gold: 1.5 }, label: '🧵 직물 → 🪙 시장 의류 거래' },
+      { id: 'wool_to_cloth', era: 1, buildingIds: ['weaver', 'textile_mill'], input: { livestock: 1.5 }, output: { cloth: 2.2, gold: 2.0 }, label: '🐮 축산 → 🧵 직물 가공' },
+      { id: 'farm_to_wine', era: 2, buildingIds: ['winery', 'tavern'], input: { food: 1.5, livestock: 0.5 }, output: { wine: 1.5, gold: 4.0 }, label: '🌾 식량·🐮 축산 → 🍷 와인·요리' },
+      { id: 'ore_to_craft', era: 2, buildingIds: ['blacksmith', 'guild_hall', 'glassworks', 'clockmaker', 'art_atelier'], input: { ore: 1.0, wood: 1.0 }, output: { craft: 1.4, gold: 4.5 }, label: '⛏️ 철광석·🪵 목재 → 🏺 장인 공예' },
+      { id: 'coal_ore_to_steel', era: 3, buildingIds: ['steam_factory', 'blacksmith', 'shipyard'], input: { ore: 1.25, coal: 1.25 }, output: { steel: 1.6, steam: 1.2, gold: 8.0 }, label: '⛏️ 철광석·⛽ 석탄 → ⚙️ 강철·🚂 증기' }
     ],
 
     ERAS: {
@@ -97,7 +99,7 @@
         name: '중세 목가 영지',
         icon: '🏰',
         desc: '초원 위 반목조 가옥과 시장 가판대, 자연 오솔길로 시작하는 영지',
-        nextCost: { gold: 2400, wood: 440, stone: 380, food: 220, cloth: 130 },
+        nextCost: { gold: 2200, wood: 320, stone: 280, food: 180, cloth: 110 },
         minLevel: 3
       },
       2: {
@@ -121,12 +123,12 @@
     },
 
     TERRITORY_TIERS: [
-      { stage: 1, name: '작은 개간지', radius: 10, cost: null },
-      { stage: 2, name: '강변 영지', radius: 15, cost: { gold: 520, wood: 190, stone: 150, food: 95 } },
-      { stage: 3, name: '언덕 장원', radius: 21, cost: { gold: 1100, wood: 320, stone: 280, cloth: 90 } },
-      { stage: 4, name: '백작령 도시', radius: 28, cost: { gold: 2400, wood: 560, stone: 480, craft: 110, wine: 90 } },
-      { stage: 5, name: '대공국 중심지', radius: 35, cost: { gold: 4600, wood: 880, stone: 760, knowledge: 160, steel: 120 } },
-      { stage: 6, name: '대유럽 제국 수도', radius: 44, cost: { gold: 8200, wood: 1300, stone: 1150, steam: 180, culture: 200 } }
+      { stage: 1, name: '작은 개간지', radius: 13.5, cost: null },
+      { stage: 2, name: '강변 영지', radius: 18, cost: { gold: 480, wood: 130, stone: 100, food: 75 } },
+      { stage: 3, name: '언덕 장원', radius: 23.5, cost: { gold: 1050, wood: 260, stone: 230, cloth: 80 } },
+      { stage: 4, name: '백작령 도시', radius: 29.5, cost: { gold: 2200, wood: 460, stone: 400, craft: 100, wine: 85 } },
+      { stage: 5, name: '대공국 중심지', radius: 36.5, cost: { gold: 4200, wood: 740, stone: 650, knowledge: 150, steel: 110 } },
+      { stage: 6, name: '대유럽 제국 수도', radius: 44, cost: { gold: 7600, wood: 1100, stone: 980, steam: 170, culture: 190 } }
     ],
 
     BUILDING_CATEGORIES: [
@@ -149,7 +151,7 @@
           2: '석조 아치 아래 상인들이 모이는 번화한 광장 상회',
           3: '철제 유리 천장이 빛나는 19세기 유럽 중앙 마켓홀'
         },
-        cost: { gold: 180, wood: 70, stone: 45, cloth: 20 },
+        cost: { gold: 180, wood: 48, stone: 45, cloth: 20 },
         pop: 3,
         xp: 30,
         maxLevel: 3,
@@ -168,12 +170,12 @@
           2: '햇살을 머금은 붉은 테라코타 지붕의 석조 주택',
           3: '슬레이트 맨사드 지붕과 발코니가 있는 근대 타운하우스'
         },
-        cost: { gold: 150, wood: 65, stone: 40, food: 20 },
+        cost: { gold: 130, wood: 42, stone: 30, food: 20 },
         pop: 4,
         xp: 20,
         maxLevel: 3,
         upgradeCostMult: 2.0,
-        incomeGold: 3
+        incomeGold: 5
       },
       bakery: {
         id: 'bakery',
@@ -187,12 +189,12 @@
           2: '갓 구운 페이스트리와 향기가 흐르는 광장 베이커리',
           3: '테라스 파라솔과 커피 향이 어우러진 파리풍 노천 카페'
         },
-        cost: { gold: 220, wood: 80, stone: 65, food: 35 },
+        cost: { gold: 180, wood: 52, stone: 45, food: 35 },
         pop: 2,
         xp: 25,
         maxLevel: 3,
         upgradeCostMult: 2.0,
-        incomeGold: 6
+        incomeGold: 7
       },
       lumber: {
         id: 'lumber',
@@ -206,12 +208,13 @@
           2: '정교한 건축 목재를 가공하는 장인의 목공소',
           3: '고효율 톱날로 도시 건설을 뒷받침하는 근대 제재소'
         },
-        cost: { gold: 140, wood: 50, stone: 40, food: 15 },
+        cost: { gold: 120, wood: 32, stone: 32, food: 15 },
         pop: 2,
         xp: 22,
         maxLevel: 3,
         upgradeCostMult: 2.0,
-        incomeGold: 4
+        incomeGold: 4,
+        produces: { key: 'wood', ratePerMin: 10 }
       },
       farm: {
         id: 'farm',
@@ -225,7 +228,7 @@
           2: '따스한 햇빛 아래 풍성하게 영그는 지중해 포도원',
           3: '아름다운 유리 온실과 꽃이 만개한 근대 화훼농원'
         },
-        cost: { gold: 160, wood: 65, stone: 45, cloth: 15 },
+        cost: { gold: 160, wood: 42, stone: 45, cloth: 15 },
         pop: 2,
         xp: 24,
         maxLevel: 3,
@@ -244,12 +247,12 @@
           2: '맑은 물줄기가 반짝이는 조각 대리석 분수대',
           3: '가스등과 분수가 조화를 이루는 우아한 오페라 광장'
         },
-        cost: { gold: 130, wood: 40, stone: 70, food: 10 },
+        cost: { gold: 75, wood: 28, stone: 42, food: 10 },
         pop: 1,
         xp: 20,
         maxLevel: 3,
         upgradeCostMult: 2.0,
-        incomeGold: 2
+        incomeGold: 4
       },
       windmill: {
         id: 'windmill',
@@ -287,7 +290,7 @@
         xp: 40,
         maxLevel: 3,
         upgradeCostMult: 2.0,
-        incomeGold: 8
+        incomeGold: 10
       },
       garden: {
         id: 'garden',
@@ -301,12 +304,12 @@
           2: '사이프러스 나무와 자갈길이 가지런한 이탈리아식 정원',
           3: '철과 유리로 지은 온실에서 낯선 식물을 만나는 식물원'
         },
-        cost: { gold: 150, wood: 55, stone: 45, food: 20 },
+        cost: { gold: 150, wood: 42, stone: 45, food: 20 },
         pop: 1,
         xp: 22,
         maxLevel: 3,
         upgradeCostMult: 2.0,
-        incomeGold: 3
+        incomeGold: 4
       },
       dairy: {
         id: 'dairy',
@@ -320,7 +323,7 @@
           2: '서늘한 석조 저장고에서 치즈를 천천히 숙성하는 공방',
           3: '병에 담은 우유와 갓 만든 버터를 시장에 내다 파는 농가'
         },
-        cost: { gold: 190, wood: 75, stone: 50, food: 30 },
+        cost: { gold: 190, wood: 48, stone: 50, food: 30 },
         pop: 2,
         xp: 26,
         maxLevel: 3,
@@ -341,7 +344,7 @@
           2: '길드 장인들이 장식 철물과 정교한 도구를 제작하는 공방',
           3: '증기 망치로 철제 부품을 다듬는 벽돌 철공소'
         },
-        cost: { gold: 260, wood: 90, stone: 100, food: 25, ore: 12 },
+        cost: { gold: 260, wood: 55, stone: 100, food: 25, ore: 12 },
         pop: 2,
         xp: 30,
         maxLevel: 3,
@@ -360,7 +363,7 @@
           2: '염색한 실과 비단 무늬를 다루는 길드 방직공방',
           3: '넓은 창 아래 직물과 옷감을 설계하는 방직 작업실'
         },
-        cost: { gold: 230, wood: 85, stone: 55, food: 30, livestock: 10 },
+        cost: { gold: 230, wood: 50, stone: 55, food: 30, livestock: 10 },
         pop: 2,
         xp: 26,
         maxLevel: 3,
@@ -417,12 +420,12 @@
           2: '두꺼운 석벽과 둥근 아치가 둘러싼 로마네스크 성당',
           3: '뾰족한 첨탑과 채색 유리창이 하늘을 향한 네오고딕 교회'
         },
-        cost: { gold: 380, wood: 110, stone: 140, cloth: 35 },
+        cost: { gold: 380, wood: 80, stone: 140, cloth: 35 },
         pop: 2,
         xp: 34,
         maxLevel: 3,
         upgradeCostMult: 2.0,
-        incomeGold: 4
+        incomeGold: 8
       },
       theater: {
         id: 'theater',
@@ -455,12 +458,12 @@
           2: '염료와 비단을 실은 상선이 닻을 내리고, 강변 창고에서 상인들이 새 거래를 맺습니다.',
           3: '증기선이 기적을 울리며 들어오고, 부두의 인부들이 밧줄과 도르래로 무거운 화물을 내립니다.'
         },
-        cost: { gold: 320, wood: 140, stone: 110, cloth: 30 },
+        cost: { gold: 260, wood: 75, stone: 60, cloth: 30 },
         pop: 4,
         xp: 35,
         maxLevel: 3,
         upgradeCostMult: 2.0,
-        incomeGold: 18,
+        incomeGold: 10,
         riversideOnly: true
       },
       printing_press: {
@@ -1069,13 +1072,13 @@
           2: '넓어진 방목장에서 가축이 늘고 양털과 우유가 마을 시장으로 실려 갑니다.',
           3: '체계적으로 관리되는 근대 목장에서 우유와 양모가 꾸준히 생산됩니다.'
         },
-        cost: { gold: 240, wood: 90, stone: 55, food: 30 },
+        cost: { gold: 240, wood: 50, stone: 55, food: 30 },
         pop: 4,
         xp: 36,
         maxLevel: 3,
         upgradeCostMult: 2.0,
         incomeGold: 13,
-        produces: { key: 'livestock', ratePerMin: 12 },
+        produces: { key: 'livestock', ratePerMin: 8 },
         alsoProduces: { key: 'food', ratePerMin: 8 }
       },
       hill_mine: {
@@ -1090,14 +1093,14 @@
           2: '목재로 보강한 철광 갱도에서 광차가 레일을 따라 광석을 실어 나릅니다.',
           3: '증기 권양기가 광석을 끌어올리고 벽돌 기관실 굴뚝에서 연기가 피어오릅니다.'
         },
-        cost: { gold: 280, wood: 110, stone: 60, food: 35 },
+        cost: { gold: 280, wood: 48, stone: 60, food: 35 },
         pop: 4,
         xp: 40,
         maxLevel: 3,
         upgradeCostMult: 2.0,
-        incomeGold: 15,
-        produces: { key: 'ore', ratePerMin: 9 },
-        alsoProduces: { key: 'stone', ratePerMin: 7 },
+        incomeGold: 13,
+        produces: { key: 'stone', ratePerMin: 8 },
+        alsoProduces: { key: 'ore', ratePerMin: 6, minEra: 1 },
         eraBonusProduces: { key: 'coal', ratePerMin: 8, minEra: 3 }
       },
       steam_factory: {
@@ -1301,9 +1304,9 @@
 
     // Gold sinks & productivity boosters
     BOOSTERS: {
-      festival: { id: 'festival', name: '30분 영지 대축제', icon: '🎆', costGold: 1200, durationSec: 1800, desc: '30분 동안 마을에 축제가 열려 할 일·습관·집중·일정 보상이 2배가 됩니다! (건물 방치 수익 제외)' },
-      focus_contract: { id: 'focus_contract', name: '황금 집중 계약', icon: '⏳', costGold: 600, desc: '다음 집중 타이머를 완주하면 보상 2.5배! (미루기 방지 약속 장치)' },
-      streak_shield: { id: 'streak_shield', name: '습관 스트릭 방패', icon: '🛡️', costGold: 900, maxOwned: 5, desc: '바쁜 날 하루 습관을 놓쳐도 연속 기록을 1회 자동으로 지켜줍니다.' }
+      festival: { id: 'festival', name: '30분 영지 대축제', icon: '🎆', costGold: 650, durationSec: 1800, desc: '30분 동안 마을에 축제가 열려 할 일·습관·집중·일정의 골드·자원·XP 보상이 모두 2배가 됩니다! (건물 방치 수익 제외)' },
+      focus_contract: { id: 'focus_contract', name: '황금 집중 계약', icon: '⏳', costGold: 320, desc: '다음 집중 타이머를 완주하면 보상 2.5배! (미루기 방지 약속 장치)' },
+      streak_shield: { id: 'streak_shield', name: '습관 스트릭 방패', icon: '🛡️', costGold: 450, maxOwned: 5, desc: '바쁜 날 하루 습관을 놓쳐도 연속 기록을 1회 자동으로 지켜줍니다.' }
     },
 
     TRADE_OFFERS: [
@@ -1323,11 +1326,11 @@
     ],
 
     UPGRADES: {
-      focus_academy: { id: 'focus_academy', icon: '📚', name: '집중 학술원', desc: '집중 타이머 보상 영구 +25%/레벨', baseCost: 1500, costMult: 2.1, maxLevel: 5 },
-      guild_charter: { id: 'guild_charter', icon: '🏆', name: '길드 대헌장', desc: '장기 프로젝트 완료 대보상 영구 +25%/레벨', baseCost: 2200, costMult: 2.2, maxLevel: 5 },
-      vitality_guild: { id: 'vitality_guild', icon: '🔥', name: '활기 장인길드', desc: '단기 할 일·습관 XP 영구 +20%/레벨', baseCost: 1800, costMult: 2.1, maxLevel: 5 },
-      trade_fleet: { id: 'trade_fleet', icon: '⛵', name: '대양 무역선단', desc: '강 위 3D 무역선 +1척 증편 & 항구 무역 수익 +30%', baseCost: 3500, costMult: 2.4, maxLevel: 3 },
-      royal_builders: { id: 'royal_builders', icon: '🏗️', name: '왕립 건축국', desc: '건물 착공 속도 +40% & 자율 발전 주기 단축', baseCost: 2500, costMult: 2.2, maxLevel: 3 }
+      focus_academy: { id: 'focus_academy', icon: '📚', name: '집중 학술원', desc: '집중 타이머 보상 영구 +25%/레벨', baseCost: 900, costMult: 2.1, maxLevel: 5 },
+      guild_charter: { id: 'guild_charter', icon: '🏆', name: '길드 대헌장', desc: '장기 프로젝트 완료 대보상 영구 +25%/레벨', baseCost: 1400, costMult: 2.2, maxLevel: 5 },
+      vitality_guild: { id: 'vitality_guild', icon: '🔥', name: '활기 장인길드', desc: '단기 할 일·습관 XP 영구 +20%/레벨', baseCost: 1100, costMult: 2.1, maxLevel: 5 },
+      trade_fleet: { id: 'trade_fleet', icon: '⛵', name: '대양 무역선단', desc: '강 위 3D 무역선 +1척 증편 & 항구 무역 수익 +30%', baseCost: 1800, costMult: 2.4, maxLevel: 3 },
+      royal_builders: { id: 'royal_builders', icon: '🏗️', name: '왕립 건축국', desc: '건물 착공 속도 +40% & 자율 발전 주기 단축', baseCost: 1500, costMult: 2.2, maxLevel: 3 }
     },
 
     SEASONS: [
@@ -1576,7 +1579,6 @@
 
   // Primary production appears first. Dual-use buildings keep both outputs as new eras unlock.
   [
-    ['wood', 3, 'lumber'],
     ['stone', 3, 'gatehouse'],
     ['food', 4, 'farm bakery dairy windmill watermill garden well'],
     ['cloth', 3, 'weaver market cottage'],
@@ -1590,6 +1592,7 @@
     group[2].split(' ').forEach(function (id) {
       var def = GAME_DATA_V6.BUILDINGS[id];
       if (def.produces && def.alsoProduces) return; // explicit raw-resource production stays untouched
+      if (def.produces && def.produces.key === group[0]) return;
       var output = { key: group[0], ratePerMin: group[1] };
       if (def.produces) def.alsoProduces = output;
       else def.produces = output;
@@ -1620,7 +1623,7 @@
   };
 
   var AUTO_BUILD_INTERVAL = 60.0;
-  var PASSIVE_PACE = 0.20; // gentle idle background ambience; real-life tasks drive 70%+ of growth
+  var PASSIVE_PACE = 0.25; // gentle idle background ambience; real-life tasks drive 70%+ of growth
   GAME_DATA_V6.AUTO_BUILD_INTERVAL = AUTO_BUILD_INTERVAL;
   GAME_DATA_V6.PASSIVE_PACE = PASSIVE_PACE;
   var HARBOR_BANK_OFFSET = 3.6;
@@ -1959,6 +1962,7 @@
     };
     this.streakBonus = 1.0;
     this.autoBuild = true;
+    this.reserveProtection = false;
     this.tutorialStep = 0;
     this.focusHistory = [];
     this._lastAutoBuild = null;
@@ -2052,6 +2056,7 @@
         !Number.isSafeInteger(save.level) || save.level < 1 || !Number.isSafeInteger(save.xpToNext) ||
         !Number.isSafeInteger(save.xp) || save.xp < 0 || save.xp >= save.xpToNext ||
         !Number.isFinite(save.streakBonus) || save.streakBonus < 1 || typeof save.autoBuild !== 'boolean' ||
+        (save.reserveProtection !== undefined && typeof save.reserveProtection !== 'boolean') ||
         !Number.isSafeInteger(save.completedTaskCount) || save.completedTaskCount < 0) {
       return '영지 정보가 올바르지 않습니다.';
     }
@@ -2154,6 +2159,7 @@
       resources: this.resources,
       streakBonus: this.streakBonus,
       autoBuild: this.autoBuild,
+      reserveProtection: !!this.reserveProtection,
       completedTaskCount: this.completedTaskCount,
       buildings: this.buildings,
       roadTiles: this.roadTiles,
@@ -2236,7 +2242,7 @@
     var tiers = GAME_DATA_V6.TERRITORY_TIERS;
     this.territoryStage = clamp(Math.floor(save.territoryStage), 1, tiers.length);
     var tier = tiers[this.territoryStage - 1];
-    this.territoryRadius = this.territoryStage === save.territoryStage ? save.territoryRadius : tier.radius;
+    this.territoryRadius = tier.radius;
     this.territoryName = tier.name;
     this.level = save.level;
     this.xp = save.xp;
@@ -2244,6 +2250,7 @@
     this.resources = Object.fromEntries(GAME_DATA_V6.RESOURCES.map(r => [r.id, save.resources[r.id] === undefined ? 0 : save.resources[r.id]]));
     this.streakBonus = save.streakBonus;
     this.autoBuild = save.autoBuild;
+    this.reserveProtection = save.reserveProtection === true;
     this.completedTaskCount = save.completedTaskCount;
     this.buildings = save.buildings;
     this.roadTiles = save.roadTiles;
@@ -3243,10 +3250,10 @@
   FoundationSimV6.prototype._initStarterWorld = function () {
     this._initRoadNetwork();
     var starters = [
-      // Cozy A-plan 8-building Lv.1 hamlet with open grass plots and zero livestock deficit.
+      // Cozy 8-building Lv.1 hamlet inside Stage-1 radius (13.5) with wood, stone, ore, food & cloth active.
       ['market', -3.9, -0.9], ['well', -1.2, 2.4], ['bakery', 1.5, 2.7],
-      ['cottage', -4.5, -7.8], ['cottage', -2.85, 8.4],
-      ['farm', -10.2, -3.75], ['lumber', -10.05, 3.75], ['harbor', 0, 3.7]
+      ['cottage', -4.5, -7.8], ['hill_mine', 1.5, -9.5],
+      ['farm', -10.2, -3.75], ['lumber', -10.05, 3.75], ['harbor', 0, -4.0]
     ];
     for (var [id, x, z] of starters) {
       var road = this._nearestRoad(x, z);
@@ -3647,8 +3654,6 @@
   };
 
   FoundationSimV6.prototype._completeVillagerArrival = function (v) {
-    var mult = this.focusActive ? 1.5 : 1.0;
-
     if (v._phase === 'building') {
       v.carrying = null;
       v._pauseTimer = 1.6;
@@ -3663,7 +3668,6 @@
         var def = GAME_DATA_V6.BUILDINGS[workplace.id] || GAME_DATA_V6.LANDMARKS[workplace.id];
         var output = workplaceOutput(def, this.era);
         if (output && RESOURCE_ERAS[output.key] <= this.era && output.key !== 'wood' && output.key !== 'stone') {
-          this.resources[output.key] += PASSIVE_PACE;
           v.carrying = output.key === 'food' && v.role === 'farmer' ? 'wheat' : output.key;
         }
       }
@@ -3671,17 +3675,11 @@
       v._pauseTimer = v.role === 'merchant' ? 1.0 : 1.1;
       if (v.role === 'farmer' || v.role === 'builder') v._pauseTimer = 1.2;
     } else {
-      // Villager trades update resource totals without on-screen feedback.
-      var gold = { woodcutter: 2, farmer: 4, baker: 5, blacksmith: 3, merchant: 5 + this.era, builder: 0 };
-      this.resources.gold += Number((gold[v.role] * mult * PASSIVE_PACE).toFixed(3));
-      if (v.role === 'woodcutter') this.resources.wood += Number((2 * mult * PASSIVE_PACE).toFixed(3));
-      if (v.role === 'builder') this.resources.stone += Number((2 * mult * PASSIVE_PACE).toFixed(3));
       v.carrying = null;
       v._phase = 'toWork';
       v._pauseTimer = v.role === 'merchant' || v.role === 'builder' ? 1.0 : 0.9;
     }
 
-    this._resDirty = true;
     this._assignNextTarget(v);
   };
 
@@ -3705,12 +3703,14 @@
     var rates = {};
     GAME_DATA_V6.RESOURCES.forEach(function (r) { rates[r.id] = 0; });
     var eraMult = 1 + (this.era - 1) * 0.35;
+    var fleetBonus = 1 + 0.30 * ((this.upgrades && this.upgrades.trade_fleet) || 0);
     for (var i = 0; i < this.buildings.length; i++) {
       var b = this.buildings[i];
       if (b.buildProgress < 1 || b.level <= 0) continue;
       var def = GAME_DATA_V6.BUILDINGS[b.id] || GAME_DATA_V6.LANDMARKS[b.id];
       var levelMult = b.isLandmark ? 1 : 1 + (b.level - 1) * 0.65;
-      rates.gold += def.incomeGold * levelMult;
+      var fleetMult = (!b.isLandmark && (b.id === 'harbor' || b.id === 'shipyard')) ? fleetBonus : 1;
+      rates.gold += def.incomeGold * levelMult * fleetMult;
       var primary = def.produces;
       var secondary = def.alsoProduces;
       if (primary && (b.isLandmark || RESOURCE_ERAS[primary.key] <= this.era)) rates[primary.key] += primary.ratePerMin * levelMult;
@@ -3719,7 +3719,7 @@
       if (bonus && RESOURCE_ERAS[bonus.key] <= this.era && this.era >= (bonus.minEra || 1)) rates[bonus.key] += bonus.ratePerMin * levelMult;
     }
     rates.gold *= eraMult;
-    for (var key in rates) rates[key] = Number((rates[key] * this.streakBonus).toFixed(key === 'gold' ? 0 : 2));
+    for (var key in rates) rates[key] = Number((rates[key] * this.streakBonus).toFixed(4));
     return rates;
   };
 
@@ -3743,6 +3743,7 @@
     var era = this.era;
     var eraMult = 1 + (era - 1) * 0.35;
     var paceStreak = PASSIVE_PACE * this.streakBonus;
+    var fleetBonus = 1 + 0.30 * ((this.upgrades && this.upgrades.trade_fleet) || 0);
 
     for (var i = 0; i < this.buildings.length; i++) {
       var b = this.buildings[i];
@@ -3750,12 +3751,13 @@
       var def = GAME_DATA_V6.BUILDINGS[b.id] || GAME_DATA_V6.LANDMARKS[b.id];
       if (!def) continue;
       var levelMult = b.isLandmark ? 1 : 1 + (b.level - 1) * 0.65;
+      var fleetMult = (!b.isLandmark && (b.id === 'harbor' || b.id === 'shipyard')) ? fleetBonus : 1;
       var bName = b.isLandmark ? def.name : ((def.eraNames && def.eraNames[era]) || def.name || b.id);
       var bIcon = def.emoji || '🏗️';
 
       var contrib = {};
       if (def.incomeGold > 0) {
-        contrib.gold = (contrib.gold || 0) + def.incomeGold * levelMult * eraMult * paceStreak;
+        contrib.gold = (contrib.gold || 0) + def.incomeGold * levelMult * fleetMult * eraMult * paceStreak;
       }
       var primary = def.produces;
       if (primary && (b.isLandmark || RESOURCE_ERAS[primary.key] <= era) && primary.ratePerMin > 0) {
@@ -3893,12 +3895,51 @@
     return Object.keys(cost || {}).every(function (key) { return (resources[key] || 0) >= cost[key]; });
   };
 
+  FoundationSimV6.prototype._getProtectedReserve = function () {
+    if (!this.reserveProtection) return {};
+    var tiers = GAME_DATA_V6.TERRITORY_TIERS;
+    if (this.territoryStage < tiers.length) {
+      var nextTier = tiers[this.territoryStage];
+      return nextTier && nextTier.cost ? Object.assign({}, nextTier.cost) : {};
+    }
+    if (this.era < 3) {
+      var curEra = GAME_DATA_V6.ERAS[this.era];
+      return curEra && curEra.nextCost ? Object.assign({}, curEra.nextCost) : {};
+    }
+    return {};
+  };
+
+  FoundationSimV6.prototype._canAffordWithReserve = function (cost) {
+    if (!this._canAfford(cost)) return false;
+    if (!this.reserveProtection) return true;
+    var reserve = this._getProtectedReserve();
+    var resources = this.resources;
+    var c = cost || {};
+    return Object.keys(reserve).every(function (k) {
+      return (resources[k] || 0) - (c[k] || 0) >= reserve[k];
+    });
+  };
+
+  FoundationSimV6.prototype.toggleReserveProtection = function () {
+    this.reserveProtection = !this.reserveProtection;
+    this._emit({
+      type: 'toast',
+      text: this.reserveProtection
+        ? '🛡️ 확장·진화 자원 보호 켜짐: 다음 영토 확장·시대 진화 비용은 자율 발전이 쓰지 않습니다.'
+        : '🛡️ 자원 보호 꺼짐: 자율 발전이 모든 자원을 자유롭게 사용합니다.',
+      tone: 'info'
+    });
+    this.saveToStorage();
+    this._notify();
+    return { ok: true, enabled: this.reserveProtection };
+  };
+
   FoundationSimV6.prototype._spendResources = function (cost) { return this._spend(cost); };
 
   FoundationSimV6.prototype._spend = function (cost) {
     var resources = this.resources;
     Object.keys(cost || {}).forEach(function (key) {
-      resources[key] = Math.max(0, (resources[key] || 0) - cost[key]);
+      resources[key] = Math.max(0, Number(((resources[key] || 0) - cost[key]).toFixed(3)));
     });
   };
 
@@ -3907,7 +3948,7 @@
   }
 
   FoundationSimV6.prototype._isValidPlacement = function (x, z, radius, maxR, id) {
-    if (Math.hypot(x, z) + radius * 0.45 > maxR) {
+    if (Math.hypot(x, z) + radius * 0.85 > maxR) {
       return { ok: false, reason: '영토 경계 안쪽에만 건설할 수 있습니다.' };
     }
     var riverside = GAME_DATA_V6.BUILDINGS[id]?.riversideOnly;
@@ -3942,24 +3983,69 @@
       if (!b.isLandmark) counts[b.id] = (counts[b.id] || 0) + 1;
     });
 
-    // Fill out the catalog before adding duplicates, with extra room for housing.
-    var preferred = ['weaver', 'watermill', 'windmill', 'garden', 'manor_house', 'theater', 'cottage'];
     var era = this.era;
+    var flow = this.getResourceFlow();
+    var deficitKeys = {};
+    var bottleneckKeys = {};
+    GAME_DATA_V6.RESOURCES.forEach(function (r) {
+      if (r.id === 'gold' || r.unlockEra > era) return;
+      var f = flow[r.id];
+      if (!f) return;
+      if (f.netPerMin < 0) deficitKeys[r.id] = Math.abs(f.netPerMin);
+    });
+    if (flow.wood && flow.wood.netPerMin < 3.0) bottleneckKeys.wood = 3.0 - flow.wood.netPerMin;
+    if (flow.stone && flow.stone.netPerMin < 2.0) bottleneckKeys.stone = 2.0 - flow.stone.netPerMin;
+
+    function producesNeed(def, needMap) {
+      var score = 0;
+      var outputs = [def.produces, def.alsoProduces, def.eraBonusProduces];
+      for (var i = 0; i < outputs.length; i++) {
+        var o = outputs[i];
+        if (!o || !o.key || o.ratePerMin <= 0) continue;
+        if (RESOURCE_ERAS[o.key] > era || era < (o.minEra || 1)) continue;
+        if (needMap[o.key]) {
+          score += o.ratePerMin * (1 + needMap[o.key]);
+        }
+      }
+      return score;
+    }
+
+    // Prioritize early Era-1 livestock/cloth circular chain & core materials before cosmetic duplicates.
+    var preferred = ['ranch', 'weaver', 'dairy', 'lumber', 'hill_mine', 'watermill', 'windmill', 'garden', 'manor_house', 'theater', 'cottage'];
     var catalog = GAME_DATA_V6.BUILDING_LIST.map(function (def) { return def.id; });
     var order = Array.from(new Set(preferred.concat(catalog))).filter(function (id) {
       return (GAME_DATA_V6.BUILDINGS[id].unlockEra || 1) <= era;
     });
-    // Countryside & industry: make sure the village grows paddies, a ranch and a mine early,
-    // and a couple of steam factories once the 19th century arrives.
-    var ruralGoals = era >= 3 ? { paddy_field: 1, ranch: 1, hill_mine: 1, steam_factory: 2 } : { paddy_field: 1, ranch: 1, hill_mine: 1 };
+    var ruralGoals = era >= 3 ? { ranch: 1, paddy_field: 1, hill_mine: 1, steam_factory: 2 } : { ranch: 1, paddy_field: 1, hill_mine: 1 };
     var ruralNeed = Object.keys(ruralGoals).filter(function (id) {
       return (counts[id] || 0) < ruralGoals[id] && GAME_DATA_V6.BUILDINGS[id] && (GAME_DATA_V6.BUILDINGS[id].unlockEra || 1) <= era;
     });
+
     return order.map(function (id, rank) {
+      var def = GAME_DATA_V6.BUILDINGS[id];
       var count = counts[id] || 0;
-      var newToEra = era > 1 && GAME_DATA_V6.BUILDINGS[id].unlockEra === era && count === 0;
-      return { id: id, rank: rank, count: count, newToEra: newToEra, rural: ruralNeed.indexOf(id) >= 0 };
+      var deficitScore = producesNeed(def, deficitKeys);
+      var bottleneckScore = producesNeed(def, bottleneckKeys);
+      var newToEra = era > 1 && def.unlockEra === era && count === 0;
+      return {
+        id: id,
+        rank: rank,
+        count: count,
+        deficitScore: deficitScore,
+        bottleneckScore: bottleneckScore,
+        newToEra: newToEra,
+        rural: ruralNeed.indexOf(id) >= 0
+      };
     }).sort(function (a, b) {
+      if ((a.deficitScore > 0) !== (b.deficitScore > 0)) return a.deficitScore > 0 ? -1 : 1;
+      if (a.deficitScore > 0 && b.deficitScore > 0 && a.deficitScore !== b.deficitScore) {
+        return b.deficitScore - a.deficitScore;
+      }
+      if ((a.bottleneckScore > 0) !== (b.bottleneckScore > 0)) return a.bottleneckScore > 0 ? -1 : 1;
+      if (a.bottleneckScore > 0 && b.bottleneckScore > 0) {
+        if (a.count !== b.count) return a.count - b.count;
+        if (a.bottleneckScore !== b.bottleneckScore) return b.bottleneckScore - a.bottleneckScore;
+      }
       if (a.rural !== b.rural) return a.rural ? -1 : 1;
       if (a.newToEra !== b.newToEra) return a.newToEra ? -1 : 1;
       if (!a.count || !b.count) return a.count - b.count || a.rank - b.rank;
@@ -4031,10 +4117,10 @@
       // Look for an open block and orient its entrance toward the road.
       for (var i = 0; i < 600; i++) {
         var angle = i * 2.3999632297;
-        var radius = (maxR - def.radius * 0.45) * Math.sqrt((i + 0.5) / 600);
+        var radius = (maxR - def.radius * 0.85) * Math.sqrt((i + 0.5) / 600);
         var x = Math.cos(angle) * radius;
         var z = Math.sin(angle) * radius;
-        if (!this._isValidPlacement(x, z, def.radius, maxR).ok) continue;
+        if (!this._isValidPlacement(x, z, def.radius, maxR, buildingId).ok) continue;
         var nearest = this._nearestRoad(x, z);
         var score = -Math.hypot(nearest.x - x, nearest.z - z);
         if (score <= bestScore) continue;
@@ -4093,13 +4179,9 @@
         ship.curSpeed += (0 - ship.curSpeed) * (1 - Math.exp(-5.0 * dt));
         ship.dockTimer = Math.max(0, ship.dockTimer - dt);
         if (ship.dockTimer === 0) {
-          this.resources.gold += Math.round((6 + this.era * 3) * (1 + 0.3 * ((this.upgrades && this.upgrades.trade_fleet) || 0)));
-          this.resources[Math.random() < 0.5 ? 'wood' : 'stone'] += 2;
-          this.resources[randomItem(SHIP_CARGO[this.era])] += 3 + this.era;
           ship.state = 'sailing';
           ship.targetHarborUid = null;
           harbor = null;
-          traded = true;
         }
       } else {
         // Ease speed down smoothly near an open harbor or river turnaround, ramp up cleanly on departure
@@ -4153,7 +4235,16 @@
   // =========================================================================
 
   FoundationSimV6.prototype.step = function (dt) {
-    var safeDt = clamp(typeof dt === 'number' && !isNaN(dt) ? dt : 0, 0, 0.25);
+    var totalDt = clamp(typeof dt === 'number' && !isNaN(dt) ? dt : 0, 0, 1.0);
+    if (totalDt <= 0) return;
+    while (totalDt > 1e-9) {
+      var slice = totalDt > 0.25 ? 0.25 : totalDt;
+      totalDt -= slice;
+      this._stepSlice(slice);
+    }
+  };
+
+  FoundationSimV6.prototype._stepSlice = function (safeDt) {
     if (safeDt <= 0) return;
 
     this._simTime += safeDt;
@@ -4225,7 +4316,6 @@
         this._completeVillagerArrival(v);
         v._speedBlend = 0;
         v._stuckTimer = 0;
-        this._resDirty = true;
         continue;
       }
 
@@ -4347,12 +4437,12 @@
     }
 
     this._stepVehicles(safeDt);
-    if (this._stepTradingShips(safeDt)) this._resDirty = true;
+    this._stepTradingShips(safeDt);
 
-    // 3. Passive village income drip
+    // 3. Passive village income drip (single source of truth: 6 ticks/min)
     this._passiveIncomeTimer += safeDt;
-    if (this._passiveIncomeTimer >= 10.0) {
-      this._passiveIncomeTimer -= 10.0;
+    if (this._passiveIncomeTimer >= 10.0 - 1e-9) {
+      this._passiveIncomeTimer = Math.max(0, this._passiveIncomeTimer - 10.0);
       var rates = this._computeResourceRates();
       for (var key in rates) {
         if (rates[key] > 0) this.resources[key] = Number((this.resources[key] + rates[key] * PASSIVE_PACE / 6).toFixed(3));
@@ -4360,10 +4450,10 @@
       this._resDirty = true;
     }
 
-    // 3b. Silent organic production chains (raw -> processed goods, no popups)
+    // 3b. Silent organic production chains (raw -> processed goods, 4 ticks/min)
     this._chainTimer = (this._chainTimer || 0) + safeDt;
-    if (this._chainTimer >= CHAIN_INTERVAL) {
-      this._chainTimer = this._chainTimer % CHAIN_INTERVAL;
+    if (this._chainTimer >= CHAIN_INTERVAL - 1e-9) {
+      this._chainTimer = Math.max(0, this._chainTimer - CHAIN_INTERVAL);
       if (this._stepProductionChains()) this._resDirty = true;
     }
 
@@ -4486,7 +4576,7 @@
         processedSec += chunkDt;
         var effDt = (fastPart + slowPart * taperRate) * cfg.EFFICIENCY;
 
-        // 1) Passive income
+        // 1) Passive income (already includes harbor/shipyard trade_fleet bonus)
         var rates = this._computeResourceRates();
         for (var rKey in rates) {
           if (rates[rKey] > 0) {
@@ -4496,15 +4586,7 @@
           }
         }
 
-        // 2) Harbor ship offline trade
-        if (this.ships.length > 0) {
-          var trips = this.ships.length * (effDt / 90);
-          var goldGain = trips * (28 + 10 * this.era);
-          this.resources.gold = (this.resources.gold || 0) + goldGain;
-          grossProduced.gold = (grossProduced.gold || 0) + goldGain;
-        }
-
-        // 3) Production chains
+        // 2) Production chains
         var chainSteps = Math.min(8, Math.max(1, Math.round(effDt / CHAIN_INTERVAL)));
         for (var cs = 0; cs < chainSteps; cs++) {
           this._stepProductionChains();
@@ -4558,7 +4640,7 @@
               if (builtCount < cfg.MAX_BUILT_PER_SESSION && upgradedCount < cfg.MAX_UPGRADED_PER_SESSION) {
                 res = this.triggerAutoBuildOnce(true);
               } else if (builtCount >= cfg.MAX_BUILT_PER_SESSION) {
-                var upgList = this._autoUpgradeCandidates();
+                var upgList = this._autoUpgradeCandidates(this.reserveProtection);
                 res = upgList.length > 0 ? this.upgradeBuilding(upgList[0].uid, true) : { ok: false };
               } else {
                 res = this._autoConstructOnce(true, true);
@@ -4715,7 +4797,7 @@
       if (!self._canAfford(input)) return;
       self._spend(input);
       Object.keys(chain.output).forEach(function (k) {
-        self.resources[k] = (self.resources[k] || 0) + chain.output[k] * scale;
+        self.resources[k] = Number(((self.resources[k] || 0) + chain.output[k] * scale).toFixed(3));
       });
       changed = true;
     });
@@ -4781,7 +4863,7 @@
   };
 
   FoundationSimV6.prototype._autoExpandTerritory = function () {
-    if (!this.autoBuild || this.territoryExpandQueued || this.autoBuildQueue.length) return false;
+    if (!this.autoBuild || this.reserveProtection || this.territoryExpandQueued || this.autoBuildQueue.length) return false;
     var tiers = GAME_DATA_V6.TERRITORY_TIERS;
     if (this.territoryStage >= tiers.length) return false;
     if (!this._canAfford(tiers[this.territoryStage].cost)) return false;
@@ -4817,12 +4899,14 @@
     if (this.autoBuildQueue.length) return swapped; // keep gold for the queued monument
     if (this.resources.gold < 1600) return swapped;
     var self = this;
+    var reserve = this._getProtectedReserve();
+    var minGoldReserve = Math.max(600, reserve.gold || 0);
     var best = null;
     GAME_DATA_V6.TRADE_OFFERS.forEach(function (offer) {
       if (offer.unlockEra > self.era) return;
       var need = offer.key === 'wood' || offer.key === 'stone' ? 120 : 25;
       var have = self.resources[offer.key] || 0;
-      if (have >= need || self.resources.gold - offer.costGold < 600) return;
+      if (have >= need || self.resources.gold - offer.costGold < minGoldReserve) return;
       var ratio = have / need;
       if (!best || ratio < best.ratio) best = { offer: offer, ratio: ratio };
     });
@@ -4865,11 +4949,13 @@
   FoundationSimV6.prototype._stepCircularSwap = function () {
     if (this.autoBuild !== true) return false;
     var self = this;
+    var protReserve = this._getProtectedReserve();
     var surplus = { food: 300, livestock: 180, ore: 160, coal: 160, wood: 450 };
     var from = null;
     Object.keys(surplus).forEach(function (k) {
       if (RESOURCE_ERAS[k] > self.era) return;
-      var reserved = self.autoBuildQueue.length ? ((GAME_DATA_V6.LANDMARKS[self.autoBuildQueue[0].id] || {}).cost || {})[k] || 0 : 0;
+      var lmReserved = self.autoBuildQueue.length ? ((GAME_DATA_V6.LANDMARKS[self.autoBuildQueue[0].id] || {}).cost || {})[k] || 0 : 0;
+      var reserved = Math.max(lmReserved, protReserve[k] || 0);
       var over = (self.resources[k] || 0) - Math.max(surplus[k], reserved);
       if (over > 0 && (!from || over > from.over)) from = { key: k, over: over };
     });
@@ -4883,7 +4969,7 @@
     if (!to) return false;
     var give = Math.max(1, Math.min(from.over, 60));
     var prev = this.previewExchange(from.key, to.key, give);
-    if (!prev.ok || (this.resources[from.key] || 0) < prev.inputAmount) return false;
+    if (!prev.ok || (this.resources[from.key] || 0) - prev.inputAmount < (protReserve[from.key] || 0)) return false;
     this._applyExchange(prev);
     this._emit({ type: 'log', icon: '🔄', text: '상인들이 남는 ' + from.key + ' ' + prev.inputAmount + '개를 ' + to.key + ' ' + prev.outputAmount + '개로 바꿔 순환시켰습니다.' });
     return true;
@@ -5138,7 +5224,7 @@
   };
 
   FoundationSimV6.prototype._canFitAtPlot = function (x, z, radius, candId, excludeUid) {
-    if (Math.hypot(x, z) + radius * 0.45 > this.territoryRadius) return false;
+    if (Math.hypot(x, z) + radius * 0.85 > this.territoryRadius) return false;
     if (Math.abs(x - riverCenterXAtZ(z)) < RIVER_HALF_WIDTH + radius * 1.08) return false;
 
     var row = URBAN_ROW_TYPES.has(candId);
@@ -5235,13 +5321,14 @@
         for (var cIdx = 0; cIdx < tierCands.length; cIdx++) {
           var rep = tierCands[cIdx];
           if (rep.id === candVictim.id) continue;
-          // Check affordability including the 50% salvage from demolishing candVictim
+          // Check affordability including the 50% salvage from demolishing candVictim (and reserve when autonomous)
           var cost = rep.def.cost || {};
+          var reserve = (quiet && this.reserveProtection) ? this._getProtectedReserve() : {};
           var affordable = true;
-          var keys = Object.keys(cost);
-          for (var ki = 0; ki < keys.length; ki++) {
-            var rk = keys[ki];
-            if ((this.resources[rk] || 0) + (salvage[rk] || 0) < cost[rk]) {
+          var checkKeys = Array.from(new Set(Object.keys(cost).concat(Object.keys(reserve))));
+          for (var ki = 0; ki < checkKeys.length; ki++) {
+            var rk = checkKeys[ki];
+            if ((this.resources[rk] || 0) + (salvage[rk] || 0) - (cost[rk] || 0) < (reserve[rk] || 0)) {
               affordable = false;
               break;
             }
@@ -5362,7 +5449,8 @@
       if (redev && redev.ok) return redev;
     }
 
-    var upgradable = this.autoBuild ? this._autoUpgradeCandidates() : [];
+    var respectReserve = !!quiet && this.reserveProtection;
+    var upgradable = this.autoBuild ? this._autoUpgradeCandidates(respectReserve) : [];
     var preferUpgrade = upgradable.length > 0 && Math.random() < 0.4;
     var upgraded;
     if (preferUpgrade) {
@@ -5389,12 +5477,14 @@
   };
 
   // Completed, upgradeable, affordable buildings: lowest level first, homes and core shops favored.
-  FoundationSimV6.prototype._autoUpgradeCandidates = function () {
+  FoundationSimV6.prototype._autoUpgradeCandidates = function (respectReserve) {
     var self = this;
     var favored = ['cottage', 'manor_house', 'market', 'bakery', 'well', 'tavern', 'weaver', 'chapel'];
     return this.buildings.filter(function (b) {
       var def = !b.isLandmark && GAME_DATA_V6.BUILDINGS[b.id];
-      return def && b.buildProgress >= 1 && b.level < def.maxLevel && self._canAfford(self.getBuildingUpgradeCost(b));
+      if (!def || b.buildProgress < 1 || b.level >= def.maxLevel) return false;
+      var cost = self.getBuildingUpgradeCost(b);
+      return respectReserve ? self._canAffordWithReserve(cost) : self._canAfford(cost);
     }).map(function (b) {
       var rank = favored.indexOf(b.id);
       return { b: b, score: b.level * 20 + (rank < 0 ? 19 : rank) };
@@ -5405,10 +5495,12 @@
     var buildingId = null;
     var spot = null;
     var hasAffordableType = false;
+    var respectReserve = !!quiet && this.reserveProtection;
     var candidates = this._autoBuildingCandidates();
     for (var c = 0; c < candidates.length; c++) {
       var candidate = GAME_DATA_V6.BUILDINGS[candidates[c]];
-      if (!this._canAfford(candidate.cost)) continue;
+      var canAfford = respectReserve ? this._canAffordWithReserve(candidate.cost) : this._canAfford(candidate.cost);
+      if (!canAfford) continue;
       hasAffordableType = true;
       spot = this._findOrganicSpot(candidate.id);
       if (spot) {
@@ -5549,7 +5641,7 @@
     if (this.territoryStage < tiers.length) {
       var nextTier = tiers[this.territoryStage];
       var canExpand = !!(nextTier && this._canAfford(nextTier.cost));
-      if (this.territoryExpandQueued || (this.autoBuild && canExpand)) {
+      if (this.territoryExpandQueued || (this.autoBuild && !this.reserveProtection && canExpand)) {
         return {
           ok: true,
           action: 'expand',
@@ -5568,7 +5660,7 @@
       var candId = candidates[c];
       var cDef = GAME_DATA_V6.BUILDINGS[candId];
       if (!cDef) continue;
-      var canAffordCand = this._canAfford(cDef.cost);
+      var canAffordCand = this.reserveProtection ? this._canAffordWithReserve(cDef.cost) : this._canAfford(cDef.cost);
       if (canAffordCand && this._findOrganicSpot(candId)) {
         var cName = (cDef.eraNames && cDef.eraNames[this.era]) || cDef.id;
         return {
@@ -5586,7 +5678,7 @@
     }
 
     // 4. Affordable upgrade candidate if no new building fits/is affordable
-    var upgradable = this._autoUpgradeCandidates();
+    var upgradable = this._autoUpgradeCandidates(this.reserveProtection);
     if (upgradable.length > 0) {
       var uTarget = upgradable[0];
       var uDef = GAME_DATA_V6.BUILDINGS[uTarget.id];
@@ -5800,35 +5892,39 @@
       todo.completedDate = todayStr();
       todo.repeatCount = (Number(todo.repeatCount) || 0) + 1;
       this.completedTaskCount += 1;
-      var reward = this.previewTodoReward(todoMinutes(todo), todo.dueDate || '', todo.createdDate);
       var mins = todoMinutes(todo);
+      var baseReward = GAME_DATA_V6.computeTodoReward(mins, todo.dueDate || '', todo.createdDate);
       this.stats.todosCompleted += 1;
       if (mins <= 30) this.stats.quickTodosCompleted += 1;
       if (mins >= 60) this.stats.deepTodosCompleted += 1;
-      if (todo.dueDate && reward.isOnTime) this.stats.onTimeTodosCompleted += 1;
+      if (todo.dueDate && baseReward.isOnTime) this.stats.onTimeTodosCompleted += 1;
       this._recordActiveToday();
       var bonus = this.streakBonus;
       var festMult = this._festivalMult();
-      var gold = Math.round(reward.gold * bonus);
-      var wood = Math.round(reward.wood * bonus);
-      var stone = Math.round(reward.stone * bonus);
-      var specialty = Math.round(reward.specialty * bonus * festMult);
-      var xp = Math.round(reward.xp * festMult * (1 + 0.20 * this.upgrades.vitality_guild));
+      var gold = Math.round(baseReward.gold * bonus) * festMult;
+      var wood = Math.round(baseReward.wood * bonus) * festMult;
+      var stone = Math.round(baseReward.stone * bonus) * festMult;
+      var specialty = Math.round(baseReward.specialty * bonus) * festMult;
+      var xp = Math.round(baseReward.xp * (1 + 0.20 * this.upgrades.vitality_guild)) * festMult;
       this.resources.gold += gold;
       this.resources.wood += wood;
       this.resources.stone += stone;
       if (specialty > 0) this.resources[randomItem(TODO_BONUSES[this.era])] += specialty;
       this._grantXp(xp);
 
-      var earnedBonus = reward.dateMult > 1;
+      var earnedBonus = baseReward.dateMult > 1;
       var summary = '+' + gold + 'G 🪵' + wood + ' 🪨' + stone + ' ✨' + xp + 'XP';
-      earned = { gold: gold, wood: wood, stone: stone, xp: xp, specialty: specialty, dateMult: reward.dateMult, bonusLabel: reward.bonusLabel };
+      earned = {
+        gold: gold, wood: wood, stone: stone, xp: xp, specialty: specialty,
+        dateMult: baseReward.dateMult, bonusLabel: baseReward.bonusLabel,
+        festivalActive: festMult > 1, festMult: festMult
+      };
       this._emit({ type: 'burst', x: 0, z: 0, color: '#fbbf24' });
       this._emit({ type: 'float', x: 0, z: 0, text: '✅ ' + summary, color: '#f59e0b' });
       this._emit({ type: 'log', icon: '✅', text: '할 일 "' + todo.title + '" 완료! (+' + gold + 'G' +
-        (earnedBonus ? ', ' + reward.bonusLabel : '') + ')' });
+        (earnedBonus ? ', ' + baseReward.bonusLabel : '') + ')' });
       this._emit({ type: 'toast', text: '할 일 완료! 🪙+' + gold + ' 🪵+' + wood + ' 🪨+' + stone + ' ✨+' + xp + 'XP' +
-        (earnedBonus ? ' · 기한 달성 보너스! (' + reward.bonusLabel + ')' : ''), tone: 'success' });
+        (earnedBonus ? ' · 기한 달성 보너스! (' + baseReward.bonusLabel + ')' : ''), tone: 'success' });
     }
     if (todo.done && this.tutorialStep < 2) {
       this.tutorialStep = 2;
@@ -5838,7 +5934,22 @@
   };
 
   FoundationSimV6.prototype.previewTodoReward = function (durationMinutes, dueDate, createdAt) {
-    return GAME_DATA_V6.computeTodoReward(durationMinutes, dueDate, createdAt);
+    var base = GAME_DATA_V6.computeTodoReward(durationMinutes, dueDate, createdAt);
+    var festMult = this._festivalMult();
+    return Object.assign({}, base, {
+      gold: Math.round(base.gold * festMult),
+      wood: Math.round(base.wood * festMult),
+      stone: Math.round(base.stone * festMult),
+      xp: Math.round(base.xp * festMult),
+      specialty: Math.round(base.specialty * festMult),
+      baseGold: base.gold,
+      baseWood: base.wood,
+      baseStone: base.stone,
+      baseXp: base.xp,
+      baseSpecialty: base.specialty,
+      festivalActive: festMult > 1,
+      festMult: festMult
+    });
   };
 
   FoundationSimV6.prototype.addTodo = function (title, optionsOrDifficulty) {
@@ -5961,33 +6072,36 @@
     if (step.done && !step.rewardClaimed) {
       this._rolloverHabits();
       var bonus = this.streakBonus;
+      var stepFest = this._festivalMult();
       step.rewardClaimed = true;
-      milestoneGold = Math.round(70 * bonus);
-      milestoneXp = Math.round(32 * bonus);
+      milestoneGold = Math.round(70 * bonus) * stepFest;
+      var milestoneWood = Math.round(20 * bonus) * stepFest;
+      var milestoneStone = Math.round(14 * bonus) * stepFest;
+      var milestoneSpec = Math.round(6 * bonus) * stepFest;
+      milestoneXp = Math.round(32 * bonus) * stepFest;
       this.resources.gold += milestoneGold;
-      this.resources.wood += Math.round(20 * bonus);
-      this.resources.stone += Math.round(14 * bonus);
-      this.resources[randomItem(TODO_BONUSES[this.era])] += Math.round(6 * bonus * this._festivalMult());
-      milestoneXp = Math.round(milestoneXp * this._festivalMult());
+      this.resources.wood += milestoneWood;
+      this.resources.stone += milestoneStone;
+      this.resources[randomItem(TODO_BONUSES[this.era])] += milestoneSpec;
     }
 
     if (project.completed && !project.rewardClaimed) {
       project.rewardClaimed = true;
       var charter = 1 + 0.25 * this.upgrades.guild_charter;
       var fest = this._festivalMult();
-      var grandGold = Math.round((650 + 40 * project.steps.length) * charter);
-      var grandWood = Math.round(120 * charter);
-      var grandStone = Math.round(95 * charter);
+      var grandGold = Math.round((650 + 40 * project.steps.length) * charter) * fest;
+      var grandWood = Math.round(120 * charter) * fest;
+      var grandStone = Math.round(95 * charter) * fest;
       this.resources.gold += grandGold;
       this.resources.wood += grandWood;
       this.resources.stone += grandStone;
       for (var resource of GAME_DATA_V6.RESOURCES) {
-        if (!resource.core && resource.unlockEra <= this.era) this.resources[resource.id] += Math.round(15 * charter * fest);
+        if (!resource.core && resource.unlockEra <= this.era) this.resources[resource.id] += Math.round(15 * charter) * fest;
       }
       this.completedTaskCount += 2;
       this.stats.longProjectsCompleted += 1;
       this._recordActiveToday();
-      this._grantXp(milestoneXp + Math.round(170 * charter * fest));
+      this._grantXp(milestoneXp + Math.round(170 * charter) * fest);
 
       var celebration = '🏆 장기 프로젝트 완수! 대보상 +' + grandGold + 'G 🪵+' + grandWood + ' 🪨+' + grandStone;
       this._emit({ type: 'burst', x: 0, z: 0, color: '#fbbf24' });
@@ -6001,6 +6115,8 @@
     this._notify();
     return { ok: true, project: project, step: step };
   };
+
+  FoundationSimV6.prototype.completeCustomProjectStep = FoundationSimV6.prototype.toggleCustomProjectStep;
 
   FoundationSimV6.prototype.deleteCustomProject = function (projectId) {
     var index = this.customProjects.findIndex(project => project.id === projectId);
@@ -6040,7 +6156,19 @@
   };
 
   FoundationSimV6.prototype.previewEventReward = function (category, dateStr) {
-    return GAME_DATA_V6.computeEventReward(category, dateStr, this.era);
+    var base = GAME_DATA_V6.computeEventReward(category, dateStr, this.era);
+    var festMult = this._festivalMult();
+    return Object.assign({}, base, {
+      gold: Math.round(base.gold * festMult),
+      wood: Math.round(base.wood * festMult),
+      stone: Math.round(base.stone * festMult),
+      food: Math.round(base.food * festMult),
+      xp: Math.round(base.xp * festMult),
+      specialtyQty: Math.round(base.specialtyQty * festMult),
+      specialtyBundle: Math.round(base.specialtyBundle * festMult),
+      festivalActive: festMult > 1,
+      festMult: festMult
+    });
   };
 
   FoundationSimV6.prototype.toggleEventDone = function (eventId) {
@@ -6059,11 +6187,13 @@
 
       var r = GAME_DATA_V6.computeEventReward(event.category, event.date, this.era);
       var festMult = this._festivalMult();
-      var xp = Math.round(r.xp * festMult * (1 + 0.20 * (this.upgrades.vitality_guild || 0)));
-      var gold = r.gold;
-      var wood = r.wood;
-      var stone = r.stone;
-      var food = r.food;
+      var xp = Math.round(r.xp * (1 + 0.20 * (this.upgrades.vitality_guild || 0))) * festMult;
+      var gold = r.gold * festMult;
+      var wood = r.wood * festMult;
+      var stone = r.stone * festMult;
+      var food = r.food * festMult;
+      var specialtyQty = r.specialtyQty * festMult;
+      var specialtyBundle = r.specialtyBundle * festMult;
 
       this.resources.gold += gold;
       this.resources.wood += wood;
@@ -6075,23 +6205,25 @@
         this.festivalEndsAt = Math.max(Date.now(), this.festivalEndsAt) + r.festivalMinutes * 60 * 1000;
         specialNotes.push('🎊 축제 +' + r.festivalMinutes + '분');
       }
-      if (r.specialtyQty > 0) {
+      if (specialtyQty > 0) {
         var specKey = randomItem(TODO_BONUSES[this.era]);
-        this.resources[specKey] = (this.resources[specKey] || 0) + r.specialtyQty;
+        this.resources[specKey] = (this.resources[specKey] || 0) + specialtyQty;
         var specInfo = resourceInfo(specKey);
-        specialNotes.push((specInfo ? specInfo.icon + ' ' + specInfo.name : specKey) + ' +' + r.specialtyQty);
+        specialNotes.push((specInfo ? specInfo.icon + ' ' + specInfo.name : specKey) + ' +' + specialtyQty);
       }
       if (r.grantFocusBoost) {
         if (!this.focusBoostReady) {
           this.focusBoostReady = true;
           specialNotes.push('⏳ 집중 2.5배권 획득');
         } else {
-          this.resources.gold += 90;
-          gold += 90;
+          var fbGold = 90 * festMult;
+          var fbSpec = 6 * festMult;
+          this.resources.gold += fbGold;
+          gold += fbGold;
           var fbSpecKey = randomItem(TODO_BONUSES[this.era]);
-          this.resources[fbSpecKey] = (this.resources[fbSpecKey] || 0) + 6;
+          this.resources[fbSpecKey] = (this.resources[fbSpecKey] || 0) + fbSpec;
           var fbSpecInfo = resourceInfo(fbSpecKey);
-          specialNotes.push('🪙+90G · ' + (fbSpecInfo ? fbSpecInfo.icon + ' ' + fbSpecInfo.name : fbSpecKey) + ' +6 (집중권 대체)');
+          specialNotes.push('🪙+' + fbGold + 'G · ' + (fbSpecInfo ? fbSpecInfo.icon + ' ' + fbSpecInfo.name : fbSpecKey) + ' +' + fbSpec + ' (집중권 대체)');
         }
       }
       if (r.grantShield > 0) {
@@ -6100,21 +6232,23 @@
           this.streakShields = Math.min(maxShield, this.streakShields + r.grantShield);
           specialNotes.push('🛡️ 습관 방패 +' + r.grantShield);
         } else {
-          this.resources.gold += 100;
-          this.resources.food += 30;
-          gold += 100;
-          food += 30;
-          specialNotes.push('🪙+100G · 🌾+30 (방패 최대 대체)');
+          var shGold = 100 * festMult;
+          var shFood = 30 * festMult;
+          this.resources.gold += shGold;
+          this.resources.food += shFood;
+          gold += shGold;
+          food += shFood;
+          specialNotes.push('🪙+' + shGold + 'G · 🌾+' + shFood + ' (방패 최대 대체)');
         }
       }
-      if (r.specialtyBundle > 0) {
+      if (specialtyBundle > 0) {
         for (var ri = 0; ri < GAME_DATA_V6.RESOURCES.length; ri++) {
           var resDef = GAME_DATA_V6.RESOURCES[ri];
           if (!resDef.core && resDef.unlockEra <= this.era) {
-            this.resources[resDef.id] = (this.resources[resDef.id] || 0) + r.specialtyBundle;
+            this.resources[resDef.id] = (this.resources[resDef.id] || 0) + specialtyBundle;
           }
         }
-        specialNotes.push('🎁 해금 특산자원 각 +' + r.specialtyBundle);
+        specialNotes.push('🎁 해금 특산자원 각 +' + specialtyBundle);
       }
 
       this._grantXp(xp);
@@ -6125,6 +6259,10 @@
         stone: stone,
         food: food,
         xp: xp,
+        specialtyQty: specialtyQty,
+        specialtyBundle: specialtyBundle,
+        festivalActive: festMult > 1,
+        festMult: festMult,
         specialNotes: specialNotes
       });
 
@@ -6144,6 +6282,8 @@
     this._notify();
     return { ok: true, event: event, reward: rewardResult };
   };
+
+  FoundationSimV6.prototype.completeEvent = FoundationSimV6.prototype.toggleEventDone;
 
   FoundationSimV6.prototype.deleteEvent = function (eventId) {
     var index = this.events.findIndex(event => event.id === eventId);
@@ -6228,6 +6368,7 @@
 
     this._rolloverHabits();
     habit.doneToday = !habit.doneToday;
+    var habitReward = null;
     if (habit.doneToday) {
       this.completedTaskCount += 1;
       habit.streak += 1;
@@ -6235,13 +6376,18 @@
       this.stats.maxHabitStreak = Math.max(this.stats.maxHabitStreak, habit.streak);
       this._recordActiveToday();
       this._recalcStreakBonus();
-      var gold = Math.round(55 * this.streakBonus);
-      this.resources.gold += gold;
-      this.resources.wood += 12;
-      this.resources.stone += 8;
       var habitFest = this._festivalMult();
-      this.resources[HABIT_BONUSES[this.era]] += Math.round(5 * this.streakBonus * habitFest);
-      this._grantXp(22 * habitFest * (1 + 0.20 * this.upgrades.vitality_guild));
+      var gold = Math.round(55 * this.streakBonus) * habitFest;
+      var wood = 12 * habitFest;
+      var stone = 8 * habitFest;
+      var specialty = Math.round(5 * this.streakBonus) * habitFest;
+      var xp = Math.round(22 * (1 + 0.20 * this.upgrades.vitality_guild)) * habitFest;
+      this.resources.gold += gold;
+      this.resources.wood += wood;
+      this.resources.stone += stone;
+      this.resources[HABIT_BONUSES[this.era]] += specialty;
+      this._grantXp(xp);
+      habitReward = { gold: gold, wood: wood, stone: stone, specialty: specialty, xp: xp, festivalActive: habitFest > 1, festMult: habitFest };
 
       this._emit({ type: 'burst', x: -2.7, z: 1.6, color: '#34d399' });
       this._emit({ type: 'float', x: -2.7, z: 1.6, text: '🔥 습관 ' + habit.streak + '일 연속!', color: '#10b981' });
@@ -6253,7 +6399,7 @@
     }
 
     this._notify();
-    return { ok: true, habit: habit };
+    return { ok: true, habit: habit, reward: habitReward };
   };
 
   FoundationSimV6.prototype.setFocusActive = function (bool) {
@@ -6285,23 +6431,23 @@
       return { ok: true, isDemo: true, reward: demoReward };
     }
     var contract = this.focusBoostReady;
+    var festMult = this._festivalMult();
     var baseMult = (contract ? 2.5 : 1) * (1 + 0.25 * this.upgrades.focus_academy);
-    var specMult = baseMult * this._festivalMult();
     this.focusBoostReady = false;
-    var gold = Math.round(preset.gold * this.streakBonus * baseMult);
-    var wood = Math.round(preset.wood * this.streakBonus * baseMult);
-    var stone = Math.round(preset.stone * this.streakBonus * baseMult);
+    var gold = Math.round(preset.gold * this.streakBonus * baseMult) * festMult;
+    var wood = Math.round(preset.wood * this.streakBonus * baseMult) * festMult;
+    var stone = Math.round(preset.stone * this.streakBonus * baseMult) * festMult;
     this.resources.gold += gold;
     this.resources.wood += wood;
     this.resources.stone += stone;
-    var xp = Math.round(preset.xp * specMult);
-    var reward = { gold: gold, wood: wood, stone: stone, xp: xp };
+    var xp = Math.round(preset.xp * baseMult) * festMult;
+    var reward = { gold: gold, wood: wood, stone: stone, xp: xp, festivalActive: festMult > 1, festMult: festMult };
     if (this.era >= 2) {
-      reward.knowledge = Math.round(preset.xp * 0.35 * this.streakBonus * specMult);
+      reward.knowledge = Math.round(preset.xp * 0.35 * this.streakBonus * baseMult) * festMult;
       this.resources.knowledge += reward.knowledge;
     }
     if (this.era >= 3) {
-      reward.steam = Math.round(preset.xp * 0.25 * this.streakBonus * specMult);
+      reward.steam = Math.round(preset.xp * 0.25 * this.streakBonus * baseMult) * festMult;
       this.resources.steam += reward.steam;
     }
     this.completedTaskCount += 1;
@@ -6361,10 +6507,11 @@
 
     if (step.done) {
       var completed = project.steps.every(function (item) { return item.done; });
-      this.resources.gold += completed ? 90 : 35;
-      this.resources.stone += 18;
-      this.resources.wood += 18;
-      this._grantXp(completed ? 65 : 30);
+      var projFest = this._festivalMult();
+      this.resources.gold += (completed ? 90 : 35) * projFest;
+      this.resources.stone += 18 * projFest;
+      this.resources.wood += 18 * projFest;
+      this._grantXp((completed ? 65 : 30) * projFest);
       var lm = completed && GAME_DATA_V6.LANDMARKS[project.landmarkId];
       if (lm && this.era < (lm.condition.minEra || lm.era || 1)) {
         this._emit({ type: 'toast', tone: 'info',
@@ -6515,6 +6662,13 @@
     }
     this.resources.gold -= cost;
     return true;
+  };
+
+  FoundationSimV6.prototype.activateBooster = function (boosterId) {
+    if (boosterId === 'festival') return this.activateFestival();
+    if (boosterId === 'focus_contract') return this.activateFocusContract();
+    if (boosterId === 'streak_shield') return this.buyStreakShield();
+    return { ok: false, reason: '알 수 없는 부스터입니다.' };
   };
 
   FoundationSimV6.prototype.activateFestival = function () {
@@ -6678,6 +6832,8 @@
       resourceFlow: resourceFlow,
       streakBonus: this.streakBonus,
       autoBuild: this.autoBuild,
+      reserveProtection: !!this.reserveProtection,
+      protectedReserve: this._getProtectedReserve(),
       completedTaskCount: this.completedTaskCount,
       stats: Object.assign({}, this.stats, { activeDates: this.stats.activeDates.slice(), activeDays: this.stats.activeDates.length }),
       autoBuildQueue: this.autoBuildQueue.map(item => ({ ...item })),
@@ -6746,7 +6902,7 @@
           completedDate: t.completedDate || '',
           repeatCount: Number(t.repeatCount) || 0,
           isScheduledToday: isTodoScheduledForDate(t, nowDate),
-          reward: GAME_DATA_V6.computeTodoReward(minutes, t.dueDate || '', t.createdDate)
+          reward: sim.previewTodoReward(minutes, t.dueDate || '', t.createdDate)
         };
       }),
       habits: this.habits.map(function (h) {
@@ -6759,7 +6915,7 @@
       })),
       events: this.events.map(event => ({
         ...event,
-        rewardPreview: GAME_DATA_V6.computeEventReward(event.category, event.date, era)
+        rewardPreview: sim.previewEventReward(event.category, event.date)
       })),
       economyLog: this.economyLog.slice(),
       urbanCoreRadius: URBAN_CORE_RADIUS,
