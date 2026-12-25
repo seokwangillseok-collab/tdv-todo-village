@@ -36,7 +36,10 @@
     cottage: 1, manor_house: 1, bakery: 1, tavern: 1, blacksmith: 1, weaver: 1, chapel: 1,
     printing_press: 1, apothecary: 1, guild_bank: 1, art_atelier: 1, bell_palazzo: 1,
     clockmaker: 1, cartographer: 1, glassworks: 1, loggia: 1, department_store: 1,
-    grand_hotel: 1, post_office: 1, fire_station: 1, city_library: 1, theater: 1
+    grand_hotel: 1, post_office: 1, fire_station: 1, city_library: 1, theater: 1,
+    stone_archway: 1, cobbler_row: 1, herb_cloister: 1, cheese_cellar: 1,
+    florentine_loggia: 1, silversmith_palazzo: 1, trattoria_courtyard: 1, fresco_chapel: 1,
+    haussmann_corner: 1, patisserie_arcade: 1, baroque_townhouse: 1, iron_conservatory: 1
   };
   var HIERARCHY_LANDMARK_IDS = {
     abbey: 1, manor: 1, clock_tower: 1, observatory: 1,
@@ -57,7 +60,9 @@
     stock_exchange: 1, central_bank_annex: 1, merchant_palazzo: 1,
     academy_music: 1, triumph_arch: 1, tram_depot: 1,
     iron_foundry: 1, locomotive_shed: 1, brewery_hall: 1, public_bath: 1,
-    customs_house: 1, steam_dock: 1
+    customs_house: 1, steam_dock: 1,
+    florentine_loggia: 1, silversmith_palazzo: 1, fresco_chapel: 1,
+    haussmann_corner: 1, patisserie_arcade: 1, baroque_townhouse: 1, iron_conservatory: 1
   };
   var HIERARCHY_MEDIUM_IDS = {
     market: 1, tavern: 1, blacksmith: 1, lumber: 1, farm: 1, dairy: 1,
@@ -65,7 +70,11 @@
     winery: 1, brewery: 1, printing_press: 1, textile_mill: 1, paddy_field: 1,
     charcoal_kiln: 1, sawmill: 1, tannery: 1, glassworks: 1, foundry: 1,
     olive_press: 1, marble_yard: 1, gasworks: 1, granary: 1, stable: 1,
-    terracotta_kiln: 1, venetian_pier: 1, bell_foundry: 1
+    terracotta_kiln: 1, venetian_pier: 1, bell_foundry: 1,
+    stone_archway: 1, herb_cloister: 1, trattoria_courtyard: 1, cheese_cellar: 1
+  };
+  var HIERARCHY_TOWNHOUSE_IDS = {
+    cobbler_row: 1
   };
   var HIERARCHY_COMPACT_IDS = {
     well: 1, shrine: 1, apiary: 1, herb_garden: 1, herbalist: 1,
@@ -142,7 +151,20 @@
     grand_colosseum: 2.6,
     iron_spire: 2.4,
     crystal_palace: 2.7,
-    grand_opera: 2.6
+    grand_opera: 2.6,
+    // Old-Town Pack (v15 — 12 dense European historic buildings)
+    stone_archway: 1.35,
+    cobbler_row: 1.25,
+    herb_cloister: 1.45,
+    cheese_cellar: 1.30,
+    florentine_loggia: 1.55,
+    silversmith_palazzo: 1.45,
+    trattoria_courtyard: 1.40,
+    fresco_chapel: 1.50,
+    haussmann_corner: 1.55,
+    patisserie_arcade: 1.55,
+    baroque_townhouse: 1.50,
+    iron_conservatory: 1.50
   };
 
   var ROLE_STYLES = {
@@ -183,40 +205,40 @@
 
   var THEMES = {
     day: {
-      sky: 0x9bd2f5,
-      fog: 0xcbe6f6,
-      fogDensity: 0.0065,
-      sunColor: 0xfff5de,
-      sunIntensity: 1.18,
-      sunPos: [22, 30, 16],
-      hemiSky: 0xd8f0ff,
-      hemiGround: 0x6f8c54,
-      hemiIntensity: 0.72,
-      ambientColor: 0xfff8eb,
-      ambientIntensity: 0.25,
-      waterColor: 0x4dbbd5,
-      waterEmissive: 0x0c3445,
+      sky: 0x84bbe4,
+      fog: 0xc2dcf0,
+      fogDensity: 0.0056,
+      sunColor: 0xffefd0,
+      sunIntensity: 1.24,
+      sunPos: [26, 22, 18],
+      hemiSky: 0xd0e8ff,
+      hemiGround: 0x5c7244,
+      hemiIntensity: 0.60,
+      ambientColor: 0xfff3de,
+      ambientIntensity: 0.18,
+      waterColor: 0x3b8ca8,
+      waterEmissive: 0x0b2c3d,
       windowEmissive: 0.1,
       lanternIntensity: 0.0,
       villageLightIntensity: 0.0
     },
     sunset: {
-      sky: 0xe89b6b,
-      fog: 0xe5a47a,
-      fogDensity: 0.0075,
-      sunColor: 0xffa759,
-      sunIntensity: 1.12,
-      sunPos: [-26, 13, 18],
-      hemiSky: 0xffc694,
-      hemiGround: 0x5c4c3d,
-      hemiIntensity: 0.62,
-      ambientColor: 0xffc899,
-      ambientIntensity: 0.22,
-      waterColor: 0x5e8fa8,
-      waterEmissive: 0x3b2419,
-      windowEmissive: 0.72,
-      lanternIntensity: 0.55,
-      villageLightIntensity: 0.45
+      sky: 0xe69460,
+      fog: 0xe39e70,
+      fogDensity: 0.0068,
+      sunColor: 0xffa04a,
+      sunIntensity: 1.20,
+      sunPos: [-28, 11, 18],
+      hemiSky: 0xffc086,
+      hemiGround: 0x544434,
+      hemiIntensity: 0.56,
+      ambientColor: 0xffc288,
+      ambientIntensity: 0.18,
+      waterColor: 0x4d7e99,
+      waterEmissive: 0x3e2214,
+      windowEmissive: 0.78,
+      lanternIntensity: 0.60,
+      villageLightIntensity: 0.48
     },
     night: {
       sky: 0x16213a,
@@ -239,7 +261,7 @@
   };
 
   var ERA_PATH_PALETTES = {
-    1: { core: [198, 162, 114], edge: [176, 141, 95], speckle: [152, 118, 76], cobble: false },
+    1: { core: [206, 188, 156], edge: [182, 163, 130], speckle: [154, 136, 106], cobble: true },
     2: { core: [216, 199, 171], edge: [194, 176, 146], speckle: [168, 150, 124], cobble: true },
     3: { core: [210, 214, 220], edge: [184, 190, 198], speckle: [154, 161, 172], cobble: true }
   };
@@ -409,6 +431,8 @@
       baseScale = 1.34;
     } else if (HIERARCHY_MEDIUM_IDS[cleanType]) {
       baseScale = 1.08;
+    } else if (HIERARCHY_TOWNHOUSE_IDS[cleanType]) {
+      baseScale = 0.98;
     } else if (HIERARCHY_COMPACT_IDS[cleanType]) {
       baseScale = 0.68;
     } else {
@@ -690,7 +714,7 @@
     var flat = opts.flatShading ? 1 : 0;
     var key = hex + '_' + rough + '_' + metal + '_' + flat + '_' + transp + '_' + op + '_' + em + '_' + emI + '_' + side + '_' + roleTag;
     if (!this.materials[key]) {
-      var matColor = hex;
+      var matColor = hex !== undefined ? hex : 0xffffff;
       if (tex && typeof hex === 'number') {
         var rCfg = PBR_ROLE_CONFIG[texRole];
         var c = new THREE.Color(hex);
@@ -1193,8 +1217,9 @@
     var packE1 = global.V6_BUILDERS_E1 || {};
     var packE2 = global.V6_BUILDERS_E2 || {};
     var packE3 = global.V6_BUILDERS_E3 || {};
+    var packOldTown = global.V6_BUILDERS_OLDTOWN || {};
     var packLM2 = global.V6_LANDMARK_BUILDERS_2 || {};
-    var builder = packA[cleanType] || packB[cleanType] || packC[cleanType] || packD[cleanType] || packLM[cleanType] || packRural[cleanType] || packE1[cleanType] || packE2[cleanType] || packE3[cleanType] || packLM2[cleanType];
+    var builder = packA[cleanType] || packB[cleanType] || packC[cleanType] || packD[cleanType] || packLM[cleanType] || packRural[cleanType] || packE1[cleanType] || packE2[cleanType] || packE3[cleanType] || packOldTown[cleanType] || packLM2[cleanType];
     var model = typeof builder === 'function'
       ? builder(THREE, helpers, e, lvl, anim)
       : buildFallbackBuilding(THREE, helpers, e);
@@ -2427,23 +2452,23 @@
     var size = this.pathTexSize;
     var pxU = size / WORLD_SIZE;
 
-    // Fast 2D sunlit meadow base gradient (~1-2ms instead of synchronous 1M-pixel loop)
+    // Fast 2D sunlit European olive-sage meadow base gradient (~1-2ms instead of synchronous 1M-pixel loop)
     if (typeof ctx.createLinearGradient === 'function') {
       var grad = ctx.createLinearGradient(0, 0, size, size);
-      grad.addColorStop(0, '#7ca850');
-      grad.addColorStop(0.5, '#8ab45c');
-      grad.addColorStop(1, '#75a04a');
+      grad.addColorStop(0, '#7d9a59');
+      grad.addColorStop(0.48, '#8da664');
+      grad.addColorStop(1, '#668248');
       ctx.fillStyle = grad;
     } else {
-      ctx.fillStyle = '#84ae56';
+      ctx.fillStyle = '#7d9a59';
     }
     ctx.fillRect(0, 0, size, size);
 
     // Subtle sunlit warm village center clearing
     if (typeof ctx.createRadialGradient === 'function') {
-      var cGrad = ctx.createRadialGradient(size * 0.5, size * 0.5, 0, size * 0.5, size * 0.5, size * 0.14);
-      cGrad.addColorStop(0, 'rgba(218, 226, 152, 0.24)');
-      cGrad.addColorStop(1, 'rgba(218, 226, 152, 0)');
+      var cGrad = ctx.createRadialGradient(size * 0.5, size * 0.5, 0, size * 0.5, size * 0.5, size * 0.16);
+      cGrad.addColorStop(0, 'rgba(206, 200, 154, 0.24)');
+      cGrad.addColorStop(1, 'rgba(206, 200, 154, 0)');
       ctx.fillStyle = cGrad;
       ctx.fillRect(0, 0, size, size);
     }
@@ -2462,11 +2487,11 @@
       var py = uv.v * size;
       if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
-    ctx.strokeStyle = '#c8b37b';
+    ctx.strokeStyle = '#c6b385';
     ctx.lineWidth = 8.9 * pxU;
     ctx.stroke();
 
-    ctx.strokeStyle = '#5c7e76';
+    ctx.strokeStyle = '#486c6d';
     ctx.lineWidth = 6.1 * pxU;
     ctx.stroke();
     ctx.restore();
@@ -2496,6 +2521,8 @@
     c.width = size;
     c.height = size;
     var g = c.getContext('2d');
+    if (g.imageSmoothingEnabled !== undefined) g.imageSmoothingEnabled = true;
+    if (g.imageSmoothingQuality !== undefined) g.imageSmoothingQuality = 'high';
     g.drawImage(img, 0, 0, size, size);
     if (tintRgba) {
       g.fillStyle = tintRgba;
@@ -2508,8 +2535,8 @@
     if (typeof Image === 'undefined') return;
     var self = this;
     var texScale = this.pathTexSize / 1024;
-    var grassSize = Math.max(64, Math.round(256 * texScale));
-    var roadPatSize = Math.max(32, Math.round(128 * texScale));
+    var grassSize = Math.max(64, Math.round(144 * texScale));
+    var roadPatSize = Math.max(32, Math.round(64 * texScale));
 
     // Offline / stalled image fallback: ensure single full blended pass runs if grass_meadow.png doesn't arrive
     this._terrainFallbackTimer = global.setTimeout(function () {
@@ -2584,31 +2611,60 @@
       img = ctx.createImageData(size, size);
     }
     var data = img.data;
+    var stepW = WORLD_SIZE / Math.max(1, size - 1);
+    var prevRowH = new Float32Array(size);
 
     for (var py = 0; py < size; py++) {
       var z = (py / (size - 1)) * WORLD_SIZE - WORLD_HALF;
       var riverX = getRiverCenter(z);
+      var prevH = 0;
 
       for (var px = 0; px < size; px++) {
         var x = (px / (size - 1)) * WORLD_SIZE - WORLD_HALF;
         var h = getTerrainHeight(x, z);
         var rDist = Math.abs(x - riverX);
 
+        // Directional sunlit slope vs shadowed hillside from cached neighbor heights (0 extra height calls)
+        var dHx = px > 0 ? (prevH - h) / stepW : 0;
+        var dHz = py > 0 ? (prevRowH[px] - h) / stepW : 0;
+        prevH = h;
+        prevRowH[px] = h;
+        var slopeSun = clamp(dHx * 0.95 + dHz * 0.65, -1, 1);
+
         var wave1 = Math.sin(x * 0.31 + z * 0.23) * 0.5 + 0.5;
         var wave2 = Math.cos(x * 0.17 - z * 0.29) * 0.5 + 0.5;
         var grain = ((Math.sin(px * 12.9898 + py * 78.233) * 43758.5453) % 1 + 1) % 1;
 
-        var pr = lerp(112, 146, wave1 * 0.65 + wave2 * 0.35) + (h - 0.9) * 10;
-        var pg = lerp(162, 188, wave2 * 0.6 + wave1 * 0.4) + (h - 0.9) * 6;
-        var pb = lerp(74, 96, wave1 * 0.5 + wave2 * 0.5);
+        // Authentic sunlit European olive-sage meadow: #7d9a59 valleys -> #8da664 sunlit slopes -> #668248 shadowed hillsides
+        var mottle = (wave1 * 0.6 + wave2 * 0.4 - 0.5) * 14;
+        var pr, pg, pb;
+        if (slopeSun >= 0) {
+          pr = lerp(125, 141, slopeSun) + mottle * 0.72 + (h - 0.95) * 5;
+          pg = lerp(154, 166, slopeSun) + mottle * 0.85 + (h - 0.95) * 3;
+          pb = lerp(89, 100, slopeSun) + mottle * 0.55;
+        } else {
+          var shT = -slopeSun;
+          pr = lerp(125, 102, shT) + mottle * 0.65 + (h - 0.95) * 4;
+          pg = lerp(154, 130, shT) + mottle * 0.75 + (h - 0.95) * 2;
+          pb = lerp(89, 72, shT) + mottle * 0.5;
+        }
+
+        // Subtle warm earthy limestone rock accents on higher outer ridges
+        if (h > 1.72 && rDist > 5.0) {
+          var ridgeT = clamp((h - 1.72) / 0.95, 0, 1);
+          var rockMask = ridgeT * clamp(0.32 + (wave1 * 0.65 + (1 - wave2) * 0.35) * 0.65 + Math.abs(dHx) * 0.45, 0, 1);
+          pr = lerp(pr, 176, rockMask * 0.36);
+          pg = lerp(pg, 165, rockMask * 0.36);
+          pb = lerp(pb, 138, rockMask * 0.36);
+        }
 
         var idx = (py * size + px) * 4;
         var r, g, b;
         if (hasGrassTex) {
-          var shade = clamp(0.88 + (wave1 * 0.55 + wave2 * 0.45) * 0.16 + (h - 0.9) * 0.05, 0.80, 1.12);
-          r = lerp(pr, data[idx] * shade, 0.72);
-          g = lerp(pg, data[idx + 1] * shade, 0.72);
-          b = lerp(pb, data[idx + 2] * shade, 0.72);
+          var topoShade = clamp(0.92 + slopeSun * 0.14 + (wave1 * 0.55 + wave2 * 0.45 - 0.5) * 0.12 + (h - 0.9) * 0.03, 0.76, 1.12);
+          r = lerp(pr, data[idx] * topoShade * 0.97, 0.58);
+          g = lerp(pg, data[idx + 1] * topoShade * 0.92, 0.58);
+          b = lerp(pb, data[idx + 2] * topoShade * 0.88, 0.58);
         } else {
           r = pr;
           g = pg;
@@ -2618,25 +2674,25 @@
         var distCenter = Math.sqrt(x * x + z * z);
         if (distCenter < 9.5) {
           var cT = 1 - distCenter / 9.5;
-          r += cT * 12;
-          g += cT * 9;
-          b += cT * 4;
+          r += cT * 10;
+          g += cT * 7;
+          b += cT * 3;
         }
 
         if (rDist < 4.65) {
           var sandT = clamp(1 - (rDist - 3.1) / 1.55, 0, 1);
-          r = lerp(r, 209, sandT * 0.84);
-          g = lerp(g, 186, sandT * 0.84);
-          b = lerp(b, 134, sandT * 0.84);
+          r = lerp(r, 204, sandT * 0.84);
+          g = lerp(g, 184, sandT * 0.84);
+          b = lerp(b, 138, sandT * 0.84);
         }
         if (rDist < 3.35) {
           var bedT = clamp(1 - rDist / 3.35, 0, 1);
-          r = lerp(r, 82, bedT * 0.78);
-          g = lerp(g, 118, bedT * 0.72);
-          b = lerp(b, 114, bedT * 0.65);
+          r = lerp(r, 64, bedT * 0.80);
+          g = lerp(g, 102, bedT * 0.74);
+          b = lerp(b, 106, bedT * 0.68);
         }
 
-        var gOff = hasGrassTex ? (grain - 0.5) * 3 : (grain - 0.5) * 9;
+        var gOff = hasGrassTex ? (grain - 0.5) * 3 : (grain - 0.5) * 8;
         data[idx]     = clamp(r + gOff, 0, 255);
         data[idx + 1] = clamp(g + gOff, 0, 255);
         data[idx + 2] = clamp(b + gOff * 0.7, 0, 255);
@@ -2706,6 +2762,7 @@
     if (!tile.autoStyled) return ROAD_STYLES[tile.style] ? tile.style : 'cobble';
     var era = this.currentEra || 1;
     var kind = tile.kind || 'street';
+    if (kind === 'alley') return 'cobble';
     if (era === 1) {
       return (kind === 'plaza' || kind === 'avenue') ? 'cobble' : 'dirt';
     }
@@ -2716,7 +2773,6 @@
     }
     if (kind === 'plaza') return 'marble';
     if (kind === 'avenue') return 'boulevard';
-    if (kind === 'alley') return 'brick';
     return 'cobble';
   };
 
@@ -2760,57 +2816,84 @@
 
     // 1. Legacy villager footstep dirt smudges removed — clean green meadows & paved road tiles only!
 
-    // 2. Old-Town warm stone courtyard aprons beneath urban blocks (softly feathered)
+    // 2. Continuous warm European flagstone courtyard aprons beneath EVERY non-rural urban building (ALL 3 eras)
     var bldgs = this.lastStateBuildings;
     if (bldgs && bldgs.length > 0) {
       sctx.clearRect(0, 0, size, size);
-      sctx.save();
-      sctx.filter = 'blur(' + (5 * blurScale).toFixed(1) + 'px)';
-      sctx.fillStyle = '#ffffff';
-      var hasUrban = false;
+      var urbanAprons = [];
       for (var bi = 0; bi < bldgs.length; bi++) {
         var b = bldgs[bi];
         if (!b || typeof b.x !== 'number' || typeof b.z !== 'number') continue;
         var bType = normalizeBuildId(b.type || b.buildingId || b.id || '');
         if (RURAL_BUILDINGS[bType]) continue;
-        hasUrban = true;
-        var uvU = worldToPathUV(b.x, b.z), cx = uvU.u * size, cy = uvU.v * size;
-        var rPx = (b.radius || lookupBuildingRadius(bType)) * 1.18 * pxU, seed = b.x * 1.3 + b.z * 2.1;
-        sctx.beginPath();
-        for (var a = 0; a < 12; a++) {
-          var th = a * 0.5236, wob = 1 + Math.sin(th * 3 + seed) * 0.05 + Math.cos(th * 2 - seed) * 0.04;
-          var px = cx + Math.cos(th) * rPx * wob, py = cy + Math.sin(th) * rPx * wob;
-          if (a === 0) sctx.moveTo(px, py); else sctx.lineTo(px, py);
-        }
-        sctx.closePath(); sctx.fill();
+        var uvU = worldToPathUV(b.x, b.z);
+        urbanAprons.push({
+          cx: uvU.u * size,
+          cy: uvU.v * size,
+          rPx: (b.radius || lookupBuildingRadius(bType)) * 1.48 * pxU,
+          seed: b.x * 1.3 + b.z * 2.1
+        });
       }
-      sctx.restore();
-      if (hasUrban) {
+      if (urbanAprons.length > 0) {
+        var traceAprons = function (scaleMul) {
+          for (var ui = 0; ui < urbanAprons.length; ui++) {
+            var ap = urbanAprons[ui], radP = ap.rPx * scaleMul;
+            sctx.beginPath();
+            for (var a = 0; a < 12; a++) {
+              var th = a * 0.5236, wob = 1 + Math.sin(th * 3 + ap.seed) * 0.045 + Math.cos(th * 2 - ap.seed) * 0.035;
+              var px = ap.cx + Math.cos(th) * radP * wob, py = ap.cy + Math.sin(th) * radP * wob;
+              if (a === 0) sctx.moveTo(px, py); else sctx.lineTo(px, py);
+            }
+            sctx.closePath(); sctx.fill();
+          }
+        };
+        // Feathered outer courtyard skirt + solid fused inner block core (zero grass leaking between townhouses)
+        sctx.save();
+        sctx.globalCompositeOperation = 'source-over';
+        sctx.filter = 'blur(' + (4.5 * blurScale).toFixed(1) + 'px)';
+        sctx.fillStyle = 'rgba(255,255,255,0.92)';
+        traceAprons(1.0);
+        sctx.restore();
+
+        sctx.filter = 'none';
+        sctx.fillStyle = '#ffffff';
+        traceAprons(0.84);
+
         sctx.globalCompositeOperation = 'source-in';
-        if (nano.cobble) {
-          sctx.fillStyle = nano.cobble;
+        var apronKey = this.currentEra >= 3 ? 'marble' : (this.currentEra === 2 ? 'brick' : 'cobble');
+        var apronPat = nano[apronKey] || nano.cobble;
+        if (apronPat) {
+          sctx.fillStyle = apronPat;
           sctx.fillRect(0, 0, size, size);
+          // Subtle warm sunlit stone wash so Era 2 brick & Era 3 marble courtyards harmonize effortlessly with alleys
+          if (this.currentEra >= 2) {
+            sctx.globalCompositeOperation = 'source-atop';
+            sctx.fillStyle = this.currentEra >= 3 ? 'rgba(222, 215, 200, 0.22)' : 'rgba(220, 198, 166, 0.28)';
+            sctx.fillRect(0, 0, size, size);
+          }
         } else {
-          sctx.fillStyle = (this.currentEra === 3) ? '#d9d5cc' : '#d6cbb6';
+          sctx.fillStyle = this.currentEra >= 3 ? '#dcd7cc' : (this.currentEra === 2 ? '#d2bca0' : '#cfc2aa');
           sctx.fillRect(0, 0, size, size);
           sctx.globalCompositeOperation = 'source-atop';
-          sctx.globalAlpha = 0.5;
-          sctx.fillStyle = this._getRoadPattern('cobble');
+          sctx.globalAlpha = 0.55;
+          sctx.fillStyle = this._getRoadPattern(apronKey);
           sctx.fillRect(0, 0, size, size);
           sctx.globalAlpha = 1;
         }
         sctx.globalCompositeOperation = 'source-over';
-        ctx.save(); ctx.globalAlpha = 0.80; ctx.drawImage(this._pathScratchCanvas, 0, 0); ctx.restore();
+        ctx.save(); ctx.globalAlpha = 0.92; ctx.drawImage(this._pathScratchCanvas, 0, 0); ctx.restore();
       }
     }
 
     // 3. Soft-Feathered Multi-Material Road Blending (Zero Harsh Cutoff Seams)
     var tiles = this.roadTiles;
+    var alleyTiles = [];
     if (tiles && tiles.length > 0) {
       var groups = { dirt: [], cobble: [], brick: [], marble: [], boulevard: [] };
       for (var i = 0; i < tiles.length; i++) {
         var t = tiles[i];
         if (!t || typeof t.x !== 'number' || typeof t.z !== 'number') continue;
+        if (t.kind === 'alley') alleyTiles.push(t);
         var isPl = t.kind === 'plaza';
         if (!isPl) {
           for (var n = 0, nb = 0; n < tiles.length; n++) {
@@ -2881,6 +2964,43 @@
         sctx.globalCompositeOperation = 'source-over';
         ctx.drawImage(this._pathScratchCanvas, 0, 0);
       }
+
+      // 3b. Crisp darker warm-stone edge curb borders along both flanks of narrow winding alleys
+      if (alleyTiles.length > 0) {
+        sctx.clearRect(0, 0, size, size);
+        sctx.globalCompositeOperation = 'source-over';
+        sctx.filter = 'none';
+        sctx.fillStyle = '#ffffff';
+        for (var ai = 0; ai < alleyTiles.length; ai++) {
+          var at = alleyTiles[ai], auv = worldToPathUV(at.x, at.z);
+          var aw = at.width || 1.05, al = at.length || 2.0;
+          drawRoadCapsule(sctx, auv.u * size, auv.v * size, at.angle || 0, (aw + 0.36) * pxU, (al + 0.12) * pxU);
+        }
+        // Punch out alley centers & adjoining street/plaza junctions so only seamless outer stone curbs remain
+        sctx.globalCompositeOperation = 'destination-out';
+        for (var ci = 0; ci < tiles.length; ci++) {
+          var ct = tiles[ci];
+          if (!ct || typeof ct.x !== 'number' || typeof ct.z !== 'number') continue;
+          var cuv = worldToPathUV(ct.x, ct.z);
+          var cCfg = ROAD_STYLES[this._resolveRoadStyle(ct)] || ROAD_STYLES.cobble;
+          var cw = ct.width || cCfg.w, cl = ct.length || cCfg.l;
+          if (ct.kind === 'alley') {
+            drawRoadCapsule(sctx, cuv.u * size, cuv.v * size, ct.angle || 0, Math.max(0.2, cw - 0.04) * pxU, (cl + 0.24) * pxU);
+          } else {
+            drawRoadCapsule(sctx, cuv.u * size, cuv.v * size, ct.angle || 0, (cw + 0.08) * pxU, (cl + 0.08) * pxU);
+            if (ct.kind === 'plaza') {
+              sctx.beginPath();
+              sctx.arc(cuv.u * size, cuv.v * size, (Math.max(cw, cl) * 0.68) * pxU, 0, Math.PI * 2);
+              sctx.fill();
+            }
+          }
+        }
+        sctx.globalCompositeOperation = 'source-in';
+        sctx.fillStyle = 'rgba(72, 58, 42, 0.28)';
+        sctx.fillRect(0, 0, size, size);
+        sctx.globalCompositeOperation = 'source-over';
+        ctx.drawImage(this._pathScratchCanvas, 0, 0);
+      }
     }
 
     // 4. Baked Soft Building Contact Shadows (0.00ms/frame grounded 3D depth with real-time shadows OFF)
@@ -2892,7 +3012,7 @@
         if (csb.buildProgress !== undefined && csb.buildProgress < 0.99) continue;
         var csType = normalizeBuildId(csb.type || csb.buildingId || csb.id || '');
         var csRad = csb.radius || lookupBuildingRadius(csType);
-        var csUv = worldToPathUV(csb.x + 0.35, csb.z + 0.30);
+        var csUv = worldToPathUV(csb.x - 0.36, csb.z - 0.26);
         var csx = csUv.u * size;
         var csy = csUv.v * size;
         var rxPx = Math.max(4, csRad * 1.12 * pxU);
@@ -3182,8 +3302,9 @@
     if (!grp) return;
     while (grp.children.length > 0) grp.remove(grp.children[0]);
     this._cityBatchDirty = true;
-    if (this.currentEra < 2 || !buildings || buildings.length < 2) return;
+    if (!buildings || buildings.length < 2) return;
 
+    var q2 = function (val) { return Math.round(val * 100) / 100; };
     var urban = [], roads = this.roadTiles || [], pairs = [];
     for (var i = 0; i < buildings.length; i++) {
       var b = buildings[i];
@@ -3191,58 +3312,156 @@
       var bt = normalizeBuildId(b.type || b.buildingId || b.id || '');
       if (!RURAL_BUILDINGS[bt]) urban.push({ b: b, r: b.radius || lookupBuildingRadius(bt) });
     }
+    if (urban.length < 2) return;
+
     for (var a = 0; a < urban.length; a++) {
       for (var k = a + 1; k < urban.length; k++) {
         var ba = urban[a].b, bk = urban[k].b, dx = bk.x - ba.x, dz = bk.z - ba.z, dist = Math.sqrt(dx * dx + dz * dz);
-        if (dist < 1.7 || dist > 4.3) continue;
+        if (dist < 1.35 || dist > 4.85) continue;
         var mx = (ba.x + bk.x) * 0.5, mz = (ba.z + bk.z) * 0.5;
         if (isWaterAt(mx, mz)) continue;
         var onRd = false;
         for (var r = 0; r < roads.length; r++) {
-          var rt = roads[r], rw = (rt.width || 1.65) * 0.6;
-          if ((mx - rt.x) * (mx - rt.x) + (mz - rt.z) * (mz - rt.z) < rw * rw) { onRd = true; break; }
+          var rt = roads[r];
+          if (!rt || typeof rt.x !== 'number' || typeof rt.z !== 'number') continue;
+          var rPad = (rt.kind === 'plaza') ? 0.55 : ((rt.kind === 'alley' || rt.kind === 'spur') ? 0.06 : 0.32);
+          if (roadCapsuleDistance(mx, mz, rt) < rPad) { onRd = true; break; }
         }
-        if (!onRd) pairs.push({ a: a, k: k, dist: dist, dx: dx, dz: dz, mx: mx, mz: mz });
+        if (onRd) continue;
+        var hitsOther = false;
+        for (var oc = 0; oc < urban.length; oc++) {
+          if (oc === a || oc === k) continue;
+          var ob = urban[oc].b, odx = mx - ob.x, odz = mz - ob.z, orad = urban[oc].r * 0.72;
+          if (odx * odx + odz * odz < orad * orad) { hitsOther = true; break; }
+        }
+        if (!hitsOther) pairs.push({ a: a, k: k, dist: dist, dx: dx, dz: dz, mx: mx, mz: mz });
       }
     }
     pairs.sort(function (p, q) { return p.dist - q.dist; });
 
-    var deg = [], cnt = 0, isP = this.currentEra >= 3;
-    var fW = [0xdcb98a, 0xd4aa78, 0xe0c59c, 0xcfa06e], fR = [0xc25938, 0xb84f32, 0xc96542], pW = [0xdcd4c4, 0xd4cbb8, 0xe2dbd0];
-    var ironM = c.mat(0x262d36, { metalness: 0.45, roughness: 0.45 }), shM = c.mat(0x4f3824), lgM = c.mat(0xc8bfb0, { texRole: 'wall_haussmann' }), mnM = c.mat(0x344354, { flatShading: true, texRole: 'roof_mansard' });
-    for (var pi = 0; pi < pairs.length && cnt < 45; pi++) {
+    var deg = [], cnt = 0, era = this.currentEra || 1;
+    var maxInfill = this.isFastMode ? 55 : 90;
+    var mW = [0xdcc9a8, 0xd4be9a, 0xe2d2b5], mR = [0xb55a38, 0xa14d30, 0xc26942];
+    var fW = [0xdcb886, 0xd2a673, 0xe3c79b, 0xc99a67], fR = [0xc45534, 0xb2472a, 0xce623e];
+    var pW = [0xdcd4c4, 0xd4cbb8, 0xe2dbd0, 0xd9c7aa];
+
+    var timberM = c.mat(0x523622);
+    var trunkM = c.mat(0x69472c);
+    var shM = c.mat(0x4f3824);
+    var shOliveM = c.mat(0x465c3b);
+    var brickM = c.mat(0x9e5339, { texRole: 'wall_brick' });
+    var stoneWallM = c.mat(0xbeb29c, { texRole: 'wall_renaissance' });
+    var stoneCapM = c.mat(0xcfc4b0, { texRole: 'wall_renaissance' });
+    var plinthM1 = c.mat(0x9e9482, { texRole: 'wall_renaissance' });
+    var plinthM2 = c.mat(0xa89d8a, { texRole: 'wall_renaissance' });
+    var plinthM3 = c.mat(0xb8b0a0, { texRole: 'wall_haussmann' });
+    var lgM = c.mat(0xc8bfb0, { texRole: 'wall_haussmann' });
+    var ironM = c.mat(0x262d36, { metalness: 0.45, roughness: 0.45 });
+    var mnM = c.mat(0x344354, { flatShading: true, texRole: 'roof_mansard' });
+    var cyM1 = c.mat(0x32572d, { flatShading: true });
+    var cyM2 = c.mat(0x2a4b25, { flatShading: true });
+    var terraCapM = c.mat(0xc45534, { flatShading: true, texRole: 'roof_terracotta' });
+
+    var buildCourtyardWall = function (w, sp, isRen, v) {
+      var gateW = 0.64;
+      var wingL = q2(Math.max(0.28, (sp - gateW) * 0.5));
+      var wingZ = q2((gateW + wingL) * 0.5);
+      var wallH = isRen ? 1.02 : 0.92;
+      w.add(makeMesh(THREE, c.box(0.30, wallH, wingL), stoneWallM, 0, wallH * 0.5, -wingZ));
+      w.add(makeMesh(THREE, c.box(0.30, wallH, wingL), stoneWallM, 0, wallH * 0.5, wingZ));
+      w.add(makeMesh(THREE, c.box(0.38, wallH + 0.24, 0.22), stoneCapM, 0, (wallH + 0.24) * 0.5, -0.36));
+      w.add(makeMesh(THREE, c.box(0.38, wallH + 0.24, 0.22), stoneCapM, 0, (wallH + 0.24) * 0.5, 0.36));
+      w.add(makeMesh(THREE, c.box(0.36, 0.20, q2(sp + 0.08)), stoneCapM, 0, wallH + 0.08, 0));
+      if (isRen) {
+        w.add(makeMesh(THREE, c.box(0.42, 0.10, q2(sp + 0.14)), terraCapM, 0, wallH + 0.22, 0, 0, 0, 0, false));
+      } else {
+        w.add(makeMesh(THREE, c.box(0.42, 0.14, 0.92), stoneCapM, 0, wallH + 0.24, 0, 0, 0, 0, false));
+      }
+      // Recessed oak gate & wrought-iron brace
+      w.add(makeMesh(THREE, c.box(0.12, wallH - 0.04, 0.58), timberM, 0, (wallH - 0.04) * 0.5, 0, 0, 0, 0, false));
+      w.add(makeMesh(THREE, c.box(0.16, 0.06, 0.54), ironM, 0, wallH * 0.52, 0, 0, 0, 0, false));
+      // 1 slender Mediterranean cypress tucked beside the courtyard wall
+      var sideSign = v > 0.5 ? 1 : -1;
+      var cx = sideSign * 0.44, cz = sideSign * Math.min(0.48, sp * 0.28);
+      w.add(makeMesh(THREE, c.cyl(0.05, 0.08, 0.44, 6), trunkM, cx, 0.22, cz));
+      w.add(makeMesh(THREE, c.cone(0.28, 1.50, 6), cyM1, cx, 1.06, cz));
+      w.add(makeMesh(THREE, c.cone(0.19, 1.15, 6), cyM2, cx, 1.88, cz));
+    };
+
+    for (var pi = 0; pi < pairs.length && cnt < maxInfill; pi++) {
       var p = pairs[pi];
-      if ((deg[p.a] || 0) >= 2 || (deg[p.k] || 0) >= 2) continue;
+      if ((deg[p.a] || 0) >= 3 || (deg[p.k] || 0) >= 3) continue;
       deg[p.a] = (deg[p.a] || 0) + 1; deg[p.k] = (deg[p.k] || 0) + 1; cnt++;
-      var sp = Math.max(0.7, Math.round((p.dist - (urban[p.a].r + urban[p.k].r) * 0.45) * 5) / 5);
-      var v = Math.abs(Math.sin(p.mx * 1.7 + p.mz * 2.3)), nW = sp >= 1.5 ? 3 : 2;
+      var sp = clamp(Math.round((p.dist - (urban[p.a].r + urban[p.k].r) * 0.45) * 5) / 5, 0.8, 3.2);
+      var v = Math.abs(Math.sin(p.mx * 1.7 + p.mz * 2.3));
       var w = new THREE.Group();
       w.position.set(p.mx, getTerrainHeight(p.mx, p.mz), p.mz);
       w.rotation.y = Math.atan2(p.dx, p.dz);
-      if (!isP) {
-        var fw = 1.15, fh = Math.round((1.45 + v * 0.4) * 10) / 10;
-        w.add(makeMesh(THREE, c.box(fw + 0.08, 0.34, sp + 0.06), c.mat(0xa89d8a, { texRole: 'wall_renaissance' }), 0, 0.04, 0));
-        w.add(makeMesh(THREE, c.box(fw, fh, sp), c.mat(fW[Math.floor(v * 4) % 4], { texRole: 'wall_renaissance' }), 0, fh * 0.5, 0));
-        w.add(makeMesh(THREE, c.gableRoof(fw + 0.24, 0.52, sp + 0.24), c.mat(fR[Math.floor(v * 3) % 3], { flatShading: true, texRole: 'roof_terracotta' }), 0, fh, 0));
-        for (var wi = 0; wi < nW; wi++) {
-          var wz = ((wi + 0.5) / nW - 0.5) * sp * 0.72;
-          for (var fs = -1; fs <= 1; fs += 2) {
-            w.add(makeMesh(THREE, c.box(0.03, 0.34, 0.30), shM, fs * 0.585, fh * 0.62, wz, 0, 0, 0, false));
-            w.add(makeMesh(THREE, c.box(0.035, 0.28, 0.17), c.windowGlowMat, fs * 0.594, fh * 0.62, wz, 0, 0, 0, false));
+
+      if (era === 1) {
+        if (p.dist <= 3.6) {
+          // Era 1: Cozy medieval Provençal half-timbered infill cottage
+          var mw = 1.06, mh = Math.round((1.15 + v * 0.35) * 10) / 10;
+          var nW1 = sp >= 1.5 ? 2 : 1;
+          w.add(makeMesh(THREE, c.box(q2(mw + 0.08), 0.28, q2(sp + 0.06)), plinthM1, 0, 0.06, 0));
+          w.add(makeMesh(THREE, c.box(mw, mh, sp), c.mat(mW[Math.floor(v * 3) % 3], { texRole: 'wall_medieval' }), 0, mh * 0.5, 0));
+          w.add(makeMesh(THREE, c.box(q2(mw + 0.05), 0.065, q2(sp + 0.04)), timberM, 0, mh * 0.52, 0, 0, 0, 0, false));
+          w.add(makeMesh(THREE, c.box(q2(mw + 0.06), 0.065, q2(sp + 0.05)), timberM, 0, mh - 0.04, 0, 0, 0, 0, false));
+          w.add(makeMesh(THREE, c.box(q2(mw + 0.05), mh, 0.065), timberM, 0, mh * 0.5, 0, 0, 0, 0, false));
+          w.add(makeMesh(THREE, c.gableRoof(q2(mw + 0.24), 0.54, q2(sp + 0.22)), c.mat(mR[Math.floor(v * 3) % 3], { flatShading: true, texRole: 'roof_terracotta' }), 0, mh, 0));
+          w.add(makeMesh(THREE, c.box(0.16, 0.36, 0.16), brickM, 0.18, mh + 0.40, sp * 0.18, 0, 0, 0, false));
+          for (var wi1 = 0; wi1 < nW1; wi1++) {
+            var wz1 = ((wi1 + 0.5) / nW1 - 0.5) * sp * 0.62;
+            for (var fs1 = -1; fs1 <= 1; fs1 += 2) {
+              w.add(makeMesh(THREE, c.box(0.03, 0.28, 0.24), timberM, fs1 * 0.54, mh * 0.72, wz1, 0, 0, 0, false));
+              w.add(makeMesh(THREE, c.box(0.035, 0.22, 0.16), c.windowGlowMat, fs1 * 0.548, mh * 0.72, wz1, 0, 0, 0, false));
+            }
+          }
+        } else {
+          // Era 1 wider gap: Rustic Provençal dressed-stone courtyard wall + wooden gate + slender cypress
+          buildCourtyardWall(w, sp, false, v);
+        }
+      } else if (era === 2) {
+        if ((p.dist > 3.55 && v > 0.72) || (p.dist > 4.15 && v > 0.40)) {
+          // Era 2 occasional Florentine stone courtyard arch wall + dark green Mediterranean cypress
+          buildCourtyardWall(w, sp, true, v);
+        } else {
+          // Era 2: 2–3 story Florentine ochre/sienna terracotta-roofed rowhouse
+          var fw = 1.16, fh = Math.round((1.55 + v * 0.70) * 10) / 10;
+          var nW2 = (sp >= 1.7 && !this.isFastMode) ? 3 : 2;
+          var shutM = v > 0.5 ? shOliveM : shM;
+          w.add(makeMesh(THREE, c.box(q2(fw + 0.08), 0.34, q2(sp + 0.06)), plinthM2, 0, 0.05, 0));
+          w.add(makeMesh(THREE, c.box(fw, fh, sp), c.mat(fW[Math.floor(v * 4) % 4], { texRole: 'wall_renaissance' }), 0, fh * 0.5, 0));
+          w.add(makeMesh(THREE, c.box(q2(fw + 0.08), 0.065, q2(sp + 0.06)), stoneCapM, 0, fh * 0.52, 0, 0, 0, 0, false));
+          w.add(makeMesh(THREE, c.gableRoof(q2(fw + 0.24), 0.54, q2(sp + 0.24)), c.mat(fR[Math.floor(v * 3) % 3], { flatShading: true, texRole: 'roof_terracotta' }), 0, fh, 0));
+          w.add(makeMesh(THREE, c.box(0.16, 0.34, 0.16), brickM, 0.20, fh + 0.42, -sp * 0.16, 0, 0, 0, false));
+          for (var wi2 = 0; wi2 < nW2; wi2++) {
+            var wz2 = ((wi2 + 0.5) / nW2 - 0.5) * sp * 0.72;
+            for (var fs2 = -1; fs2 <= 1; fs2 += 2) {
+              w.add(makeMesh(THREE, c.box(0.03, 0.34, 0.30), shutM, fs2 * 0.59, fh * 0.68, wz2, 0, 0, 0, false));
+              w.add(makeMesh(THREE, c.box(0.035, 0.28, 0.17), c.windowGlowMat, fs2 * 0.598, fh * 0.68, wz2, 0, 0, 0, false));
+              if (fh >= 2.0) {
+                w.add(makeMesh(THREE, c.box(0.035, 0.26, 0.16), c.windowGlowMat, fs2 * 0.595, fh * 0.36, wz2, 0, 0, 0, false));
+              }
+            }
           }
         }
       } else {
-        var pw = 1.28, ph = Math.round((2.25 + v * 0.4) * 10) / 10;
-        w.add(makeMesh(THREE, c.box(pw + 0.08, 0.38, sp + 0.06), c.mat(0xb8b0a0, { texRole: 'wall_haussmann' }), 0, 0.05, 0));
-        w.add(makeMesh(THREE, c.box(pw, ph, sp), c.mat(pW[Math.floor(v * 3) % 3], { texRole: 'wall_haussmann' }), 0, ph * 0.5, 0));
-        w.add(makeMesh(THREE, c.mansardRoof(pw + 0.16, 0.62, sp + 0.16), mnM, 0, ph, 0));
-        for (var fl = 1; fl <= 3; fl++) w.add(makeMesh(THREE, c.box(pw + 0.1, 0.065, sp + 0.06), lgM, 0, ph * fl * 0.33, 0, 0, 0, 0, false));
+        // Era 3: 3–4 story Parisian cream-limestone mansard block with Dresden sandstone variation
+        var pw = 1.28, ph = Math.round((2.35 + v * 0.60) * 10) / 10;
+        var nW3 = (sp >= 1.7 && !this.isFastMode) ? 3 : 2;
+        w.add(makeMesh(THREE, c.box(q2(pw + 0.08), 0.38, q2(sp + 0.06)), plinthM3, 0, 0.05, 0));
+        w.add(makeMesh(THREE, c.box(pw, ph, sp), c.mat(pW[Math.floor(v * 4) % 4], { texRole: 'wall_haussmann' }), 0, ph * 0.5, 0));
+        w.add(makeMesh(THREE, c.mansardRoof(q2(pw + 0.16), 0.64, q2(sp + 0.16)), mnM, 0, ph, 0));
+        w.add(makeMesh(THREE, c.box(0.18, 0.34, 0.18), lgM, 0.22, ph + 0.68, sp * 0.14, 0, 0, 0, false));
+        w.add(makeMesh(THREE, c.cyl(0.05, 0.06, 0.12, 6), brickM, 0.22, ph + 0.89, sp * 0.14, 0, 0, 0, false));
+        for (var fl = 1; fl <= 3; fl++) w.add(makeMesh(THREE, c.box(q2(pw + 0.10), 0.065, q2(sp + 0.06)), lgM, 0, ph * fl * 0.33, 0, 0, 0, 0, false));
         for (var ps = -1; ps <= 1; ps += 2) {
-          w.add(makeMesh(THREE, c.box(0.04, 0.12, sp * 0.9), ironM, ps * 0.68, ph * 0.4, 0, 0, 0, 0, false));
-          w.add(makeMesh(THREE, c.box(0.04, 0.12, sp * 0.9), ironM, ps * 0.68, ph * 0.73, 0, 0, 0, 0, false));
-          for (var pj = 0; pj < nW; pj++) {
-            var pz = ((pj + 0.5) / nW - 0.5) * sp * 0.74;
-            w.add(makeMesh(THREE, c.box(0.035, 0.38, 0.18), c.windowGlowMat, ps * 0.655, ph * 0.5, pz, 0, 0, 0, false));
+          w.add(makeMesh(THREE, c.box(0.04, 0.12, q2(sp * 0.90)), ironM, ps * 0.68, ph * 0.40, 0, 0, 0, 0, false));
+          w.add(makeMesh(THREE, c.box(0.04, 0.12, q2(sp * 0.90)), ironM, ps * 0.68, ph * 0.73, 0, 0, 0, 0, false));
+          for (var pj = 0; pj < nW3; pj++) {
+            var pz = ((pj + 0.5) / nW3 - 0.5) * sp * 0.74;
+            w.add(makeMesh(THREE, c.box(0.035, 0.38, 0.18), c.windowGlowMat, ps * 0.655, ph * 0.50, pz, 0, 0, 0, false));
             w.add(makeMesh(THREE, c.box(0.035, 0.38, 0.18), c.windowGlowMat, ps * 0.655, ph * 0.82, pz, 0, 0, 0, false));
           }
         }
@@ -3375,8 +3594,14 @@
     this._propsBatchGeos = [];
 
     var trunkMat = cache.mat(0x69472c);
-    var pineGreens = [0x3b7843, 0x46874a, 0x2f6639, 0x4f9148];
-    var oakGreens = [0x5ea145, 0x73b349, 0x528f3d, 0x86ba4c];
+    var pineGreens = [0x36693a, 0x3f7540, 0x2c5932, 0x457d42];
+    var oakGreens = [0x568a40, 0x679a48, 0x4b7c39, 0x76a14f];
+    var cypressGreens = [0x32572d, 0x2a4b25];
+    var cypressSpecs = [
+      { r1: 0.35, h1: 1.28, y1: 0.96, r2: 0.27, h2: 1.08, y2: 1.60, r3: 0.17, h3: 0.88, y3: 2.08 },
+      { r1: 0.39, h1: 1.48, y1: 1.08, r2: 0.30, h2: 1.26, y2: 1.82, r3: 0.19, h3: 1.00, y3: 2.40 },
+      { r1: 0.42, h1: 1.68, y1: 1.18, r2: 0.33, h2: 1.42, y2: 2.04, r3: 0.21, h3: 1.12, y3: 2.70 }
+    ];
     var maxTrees = this.isFastMode ? 150 : 300;
     var maxRocks = this.isFastMode ? 36 : 80;
     var maxBushes = this.isFastMode ? 24 : 64;
@@ -3406,13 +3631,12 @@
       var tg = new THREE.Group();
       tg.position.set(x, y - 0.06, z);
       tg.rotation.y = rand() * Math.PI * 2;
-      tg.scale.setScalar(scale);
 
       var foliageMeshes = [];
       var treeType = 'oak';
       var colorSeed = rand();
 
-      if (kind < 0.48) {
+      if (kind < 0.30) {
         treeType = 'pine';
         var pm = cache.mat(pineGreens[Math.floor(rand() * pineGreens.length)], { flatShading: true });
         tg.add(makeMesh(THREE, cache.cyl(0.11, 0.18, 0.75, 6), trunkMat, 0, 0.36, 0));
@@ -3421,23 +3645,29 @@
         var c3 = makeMesh(THREE, cache.cone(0.36, 0.72, pineSegs), pm, 0, 2.22, 0);
         tg.add(c1); tg.add(c2); tg.add(c3);
         foliageMeshes.push(c1, c2, c3);
-      } else if (kind < 0.88) {
+      } else if (kind < 0.74) {
         treeType = 'oak';
         var om = cache.mat(oakGreens[Math.floor(rand() * oakGreens.length)], { flatShading: true });
         tg.add(makeMesh(THREE, cache.cyl(0.13, 0.21, 0.95, 6), trunkMat, 0, 0.46, 0));
-        var o1 = makeMesh(THREE, cache.ico(0.72, oakDetail), om, 0, 1.48, 0);
-        var o2 = makeMesh(THREE, cache.ico(0.52, oakDetail), om, 0.44, 1.28, 0.22);
-        var o3 = makeMesh(THREE, cache.ico(0.48, oakDetail), om, -0.38, 1.32, -0.25);
+        var o1 = makeMesh(THREE, cache.ico(0.74, oakDetail), om, 0, 1.50, 0);
+        var o2 = makeMesh(THREE, cache.ico(0.54, oakDetail), om, 0.46, 1.30, 0.22);
+        var o3 = makeMesh(THREE, cache.ico(0.50, oakDetail), om, -0.40, 1.34, -0.25);
         tg.add(o1); tg.add(o2); tg.add(o3);
         foliageMeshes.push(o1, o2, o3);
       } else {
         treeType = 'cypress';
-        var cm = cache.mat(0x3a6e42, { flatShading: true });
-        tg.add(makeMesh(THREE, cache.cyl(0.08, 0.13, 0.65, 6), trunkMat, 0, 0.32, 0));
-        var cy1 = makeMesh(THREE, cache.cone(0.42, 2.15, pineSegs), cm, 0, 1.55, 0);
-        tg.add(cy1);
-        foliageMeshes.push(cy1);
+        scale = 0.96 + rand() * 0.10;
+        var cs = cypressSpecs[Math.floor(rand() * cypressSpecs.length)];
+        var cmBase = cache.mat(cypressGreens[Math.floor(rand() * cypressGreens.length)], { flatShading: true });
+        var cmTop = cache.mat(cypressGreens[colorSeed < 0.5 ? 1 : 0], { flatShading: true });
+        tg.add(makeMesh(THREE, cache.cyl(0.07, 0.11, 0.56, 6), trunkMat, 0, 0.28, 0));
+        var cy1 = makeMesh(THREE, cache.cone(cs.r1, cs.h1, pineSegs), cmBase, 0, cs.y1, 0);
+        var cy2 = makeMesh(THREE, cache.cone(cs.r2, cs.h2, pineSegs), cmTop, 0, cs.y2, 0);
+        var cy3 = makeMesh(THREE, cache.cone(cs.r3, cs.h3, pineSegs), cmBase, 0, cs.y3, 0);
+        tg.add(cy1); tg.add(cy2); tg.add(cy3);
+        foliageMeshes.push(cy1, cy2, cy3);
       }
+      tg.scale.setScalar(scale);
 
       this.trees.push({
         group: tg,
@@ -3456,8 +3686,8 @@
       });
     }
 
-    var rockMat = cache.mat(0x8a8d89, { flatShading: true });
-    var bushMat = cache.mat(0x4b8f42, { flatShading: true });
+    var rockMat = cache.mat(0x969285, { flatShading: true });
+    var bushMat = cache.mat(0x497d3b, { flatShading: true });
     var berryMat = cache.mat(0xd44646);
 
     var propsTempGroup = new THREE.Group();
@@ -5149,10 +5379,16 @@
       var idx = Math.floor((tree.colorSeed || 0) * pal.length) % pal.length;
       var mat = cache.mat(pal[idx], { flatShading: true });
 
-      if (season === 'winter' && tree.treeType === 'pine' && meshes.length >= 3) {
+      if (season === 'winter' && (tree.treeType === 'pine' || tree.treeType === 'cypress') && meshes.length >= 3) {
         meshes[0].material = pineFrostMat;
         meshes[1].material = mat;
         meshes[2].material = snowTopMat;
+      } else if ((season === 'spring' || season === 'autumn') && tree.treeType === 'cypress') {
+        var cyHex = ((tree.colorSeed || 0) < 0.5) ? 0x32572d : 0x2a4b25;
+        var cyMat = cache.mat(cyHex, { flatShading: true });
+        for (var cj = 0; cj < meshes.length; cj++) {
+          meshes[cj].material = cyMat;
+        }
       } else {
         for (var j = 0; j < meshes.length; j++) {
           meshes[j].material = mat;

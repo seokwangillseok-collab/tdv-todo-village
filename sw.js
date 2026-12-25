@@ -1,6 +1,6 @@
-const APP_CACHE_NAME = 'todo-village-pwa-v16';
+const APP_CACHE_NAME = 'todo-village-pwa-v17';
 const CACHE_NAME = APP_CACHE_NAME;
-const STATIC_ASSETS_CACHE = 'tdv-static-assets-v1';
+const STATIC_ASSETS_CACHE = 'tdv-static-assets-v2';
 const APP_FETCH_TIMEOUT_MS = 2500;
 
 const APP_SHELL_URLS = [
@@ -20,6 +20,7 @@ const APP_SHELL_URLS = [
   './js/buildings-pack-e2-renaissance.js',
   './js/buildings-pack-e3-modern.js',
   './js/buildings-pack-landmarks-2.js',
+  './js/buildings-pack-oldtown.js',
   './js/foundation-renderer.js',
   './js/audio-bgm.js',
   './js/ui-app.js'

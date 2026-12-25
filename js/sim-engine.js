@@ -1570,6 +1570,158 @@
     });
   })();
 
+  // ---- TDV v15: 12 European Old-Town Buildings (100 -> 112 regular buildings) ----
+  (function registerOldTownBuildings() {
+    var OLD_TOWN = [
+      {
+        id: 'stone_archway', unlockEra: 1, category: 'culture', emoji: '🚪', radius: 1.35,
+        eraNames: { 1: '아치형 골목 문루', 2: '석조 회랑 아치문', 3: '구시가지 석조 개선문' },
+        eraDescs: {
+          1: '구시가지 골목 초입을 잇는 아치형 석조 문루와 작은 창방입니다.',
+          2: '조각된 아치 아래로 상인과 주민이 오가는 석조 회랑 아치문입니다.',
+          3: '고풍스러운 구시가지의 관문이자 만남의 장소가 된 석조 개선문입니다.'
+        },
+        cost: { gold: 165, wood: 36, stone: 58, cloth: 15 },
+        pop: 2, xp: 26, maxLevel: 3, upgradeCostMult: 2.0, incomeGold: 6,
+        produces: { key: 'cloth', ratePerMin: 4 }
+      },
+      {
+        id: 'cobbler_row', unlockEra: 1, category: 'living', emoji: '👞', radius: 1.25,
+        eraNames: { 1: '구두장이 연립가옥', 2: '장인 연립 상가', 3: '구시가지 연립 맨션' },
+        eraDescs: {
+          1: '1층에는 구두장이의 작업대가, 위층에는 다락방이 이어진 연립가옥입니다.',
+          2: '골목을 따라 어깨를 맞대고 늘어선 장인들의 연립 상가입니다.',
+          3: '철제 발코니와 높은 창이 돋보이는 구시가지 연립 맨션입니다.'
+        },
+        cost: { gold: 155, wood: 40, stone: 36, food: 18 },
+        pop: 5, xp: 24, maxLevel: 3, upgradeCostMult: 2.0, incomeGold: 6,
+        produces: { key: 'cloth', ratePerMin: 5 }
+      },
+      {
+        id: 'herb_cloister', unlockEra: 1, category: 'living', emoji: '🌿', radius: 1.45,
+        eraNames: { 1: '수도원 회랑 정원', 2: '약초 중정 회랑', 3: '도심 석조 중정원' },
+        eraDescs: {
+          1: '돌 회랑이 아늑한 안뜰을 감싸고 약초와 꽃이 자라는 정원입니다.',
+          2: '아치 기둥 사이로 햇살이 스며드는 향긋한 약초 중정 회랑입니다.',
+          3: '분주한 구시가지 한가운데 숨 쉴 틈을 주는 도심 석조 중정원입니다.'
+        },
+        cost: { gold: 190, wood: 34, stone: 62, food: 20 },
+        pop: 3, xp: 28, maxLevel: 3, upgradeCostMult: 2.0, incomeGold: 7,
+        produces: { key: 'food', ratePerMin: 6 }
+      },
+      {
+        id: 'cheese_cellar', unlockEra: 1, category: 'craft', emoji: '🧀', radius: 1.30,
+        eraNames: { 1: '석조 치즈 저장고', 2: '프로방스 숙성 창고', 3: '전통 유제품 공방' },
+        eraDescs: {
+          1: '서늘한 돌벽 지하실 선반에서 둥근 치즈가 천천히 숙성되는 저장고입니다.',
+          2: '프로방스풍 석조 아치 아래 향긋한 숙성 치즈와 버터를 빚는 창고입니다.',
+          3: '대대로 이어온 숙성 비법으로 도시 전역에 치즈를 공급하는 유제품 공방입니다.'
+        },
+        cost: { gold: 195, wood: 38, stone: 56, livestock: 12 },
+        pop: 3, xp: 28, maxLevel: 3, upgradeCostMult: 2.0, incomeGold: 8,
+        produces: { key: 'food', ratePerMin: 7 }
+      },
+      {
+        id: 'florentine_loggia', unlockEra: 2, category: 'culture', emoji: '🏛️', radius: 1.55,
+        eraNames: { 1: '석조 아치 회랑', 2: '피렌체 석조 로지아', 3: '고전 조각 회랑' },
+        eraDescs: {
+          1: '석조 기둥과 둥근 아치가 광장을 향해 열린 만남의 회랑입니다.',
+          2: '피렌체 광장처럼 조각상과 우아한 아치가 조화를 이루는 석조 로지아입니다.',
+          3: '예술가와 시민이 조각 작품을 감상하며 쉬어 가는 고전 조각 회랑입니다.'
+        },
+        cost: { gold: 480, wood: 75, stone: 135, craft: 18 },
+        pop: 4, xp: 36, maxLevel: 3, upgradeCostMult: 2.0, incomeGold: 18,
+        produces: { key: 'craft', ratePerMin: 6 }
+      },
+      {
+        id: 'silversmith_palazzo', unlockEra: 2, category: 'craft', emoji: '🥈', radius: 1.45,
+        eraNames: { 1: '은세공 저택', 2: '은세공 팔라초', 3: '귀금속 장인 저택' },
+        eraDescs: {
+          1: '은을 두드려 잔과 장신구를 세공하는 장인의 석조 저택입니다.',
+          2: '아치형 진열창 아래 정교한 은식기와 문양 공예품이 빛나는 팔라초입니다.',
+          3: '섬세한 세공 전통을 이어가는 구시가지 명품 귀금속 장인 저택입니다.'
+        },
+        cost: { gold: 520, wood: 80, stone: 125, ore: 22 },
+        pop: 5, xp: 38, maxLevel: 3, upgradeCostMult: 2.0, incomeGold: 20,
+        produces: { key: 'craft', ratePerMin: 8 }
+      },
+      {
+        id: 'trattoria_courtyard', unlockEra: 2, category: 'living', emoji: '🍝', radius: 1.40,
+        eraNames: { 1: '골목 선술집 중정', 2: '골목 트라토리아', 3: '테라스 비스트로' },
+        eraDescs: {
+          1: '덩굴 아래 나무 탁자가 놓인 따뜻한 골목 선술집 안뜰입니다.',
+          2: '와인과 파스타 향기가 좁은 돌길로 퍼져 나가는 활기찬 골목 트라토리아입니다.',
+          3: '저녁 등불 아래 시민들이 와인과 요리를 즐기는 낭만적인 테라스 비스트로입니다.'
+        },
+        cost: { gold: 440, wood: 72, stone: 95, wine: 14, food: 30 },
+        pop: 5, xp: 34, maxLevel: 3, upgradeCostMult: 2.0, incomeGold: 17,
+        produces: { key: 'wine', ratePerMin: 7 }
+      },
+      {
+        id: 'fresco_chapel', unlockEra: 2, category: 'culture', emoji: '⛪', radius: 1.50,
+        eraNames: { 1: '벽화 소성당', 2: '프레스코 팔각 성당', 3: '르네상스 기념 성당' },
+        eraDescs: {
+          1: '둥근 돔 천장 아래 소박한 성화가 그려진 아담한 벽화 소성당입니다.',
+          2: '팔각 돔과 화려한 프레스코 벽화가 빛나는 르네상스 소성당입니다.',
+          3: '역사적 벽화를 보존하며 순례자와 여행객을 맞이하는 기념 성당입니다.'
+        },
+        cost: { gold: 560, wood: 78, stone: 145, craft: 20 },
+        pop: 4, xp: 40, maxLevel: 3, upgradeCostMult: 2.0, incomeGold: 20,
+        produces: { key: 'knowledge', ratePerMin: 7 }
+      },
+      {
+        id: 'haussmann_corner', unlockEra: 3, category: 'living', emoji: '🏢', radius: 1.55,
+        eraNames: { 1: '석조 코너 저택', 2: '팔라초 코너 관저', 3: '오스만 코너 맨션' },
+        eraDescs: {
+          1: '길모퉁이를 단단하게 감싸는 크림색 석조 코너 저택입니다.',
+          2: '우아한 창틀과 모퉁이 탑을 갖춘 르네상스 코너 관저입니다.',
+          3: '슬레이트 맨사드 지붕과 연철 발코니가 길모퉁이를 장식하는 파리식 오스만 맨션입니다.'
+        },
+        cost: { gold: 1050, wood: 140, stone: 240, steel: 24 },
+        pop: 11, xp: 48, maxLevel: 3, upgradeCostMult: 2.0, incomeGold: 36,
+        produces: { key: 'culture', ratePerMin: 7 }
+      },
+      {
+        id: 'patisserie_arcade', unlockEra: 3, category: 'culture', emoji: '🥐', radius: 1.55,
+        eraNames: { 1: '아케이드 제과점', 2: '회랑 제과 상점가', 3: '파리 파사주 제과점' },
+        eraDescs: {
+          1: '지붕 덮인 통로 아래 달콤한 과자와 빵을 파는 제과점입니다.',
+          2: '석조 회랑을 따라 디저트와 차 향기가 흐르는 제과 상점가입니다.',
+          3: '유리 아치 천장의 파사주 회랑 아래 쇼윈도가 빛나는 파리식 제과점입니다.'
+        },
+        cost: { gold: 1120, wood: 135, stone: 220, steel: 20, culture: 18 },
+        pop: 7, xp: 50, maxLevel: 3, upgradeCostMult: 2.0, incomeGold: 38,
+        produces: { key: 'culture', ratePerMin: 9 }
+      },
+      {
+        id: 'baroque_townhouse', unlockEra: 3, category: 'living', emoji: '🏰', radius: 1.50,
+        eraNames: { 1: '귀족 석조 저택', 2: '바로크 대저택', 3: '드레스덴 바로크 저택' },
+        eraDescs: {
+          1: '조각된 박공과 높은 창문을 갖춘 품격 있는 귀족 석조 저택입니다.',
+          2: '곡선 장식과 황금빛 문장이 어우러진 화려한 바로크 대저택입니다.',
+          3: '구시가지 광장을 우아하게 채우는 드레스덴 양식의 바로크 타운하우스입니다.'
+        },
+        cost: { gold: 1080, wood: 130, stone: 250, craft: 28, steel: 18 },
+        pop: 9, xp: 48, maxLevel: 3, upgradeCostMult: 2.0, incomeGold: 36,
+        produces: { key: 'culture', ratePerMin: 8 }
+      },
+      {
+        id: 'iron_conservatory', unlockEra: 3, category: 'culture', emoji: '🌺', radius: 1.50,
+        eraNames: { 1: '유리 정원관', 2: '식물 유리 회랑', 3: '아르누보 유리온실' },
+        eraDescs: {
+          1: '볕이 잘 드는 창 아래 이국적인 화초를 가꾸는 정원관입니다.',
+          2: '섬세한 철틀과 유리창 너머로 상록 식물이 자라는 식물 회랑입니다.',
+          3: '곡선 주철 아치와 투명 유리 돔이 어우러진 아르누보 양식의 유리온실입니다.'
+        },
+        cost: { gold: 1180, wood: 120, stone: 195, steel: 32, steam: 18 },
+        pop: 6, xp: 52, maxLevel: 3, upgradeCostMult: 2.0, incomeGold: 38,
+        produces: { key: 'knowledge', ratePerMin: 9 },
+        alsoProduces: { key: 'culture', ratePerMin: 6, minEra: 3 }
+      }
+    ];
+    OLD_TOWN.forEach(function (def) { GAME_DATA_V6.BUILDINGS[def.id] = def; });
+  })();
+
   GAME_DATA_V6.BUILDING_LIST = Object.values(GAME_DATA_V6.BUILDINGS);
 
   var LANDMARK_LIST = GAME_DATA_V6.LANDMARKS;
@@ -1640,12 +1792,13 @@
   var VILLAGER_ROLES = ['woodcutter', 'farmer', 'baker', 'blacksmith', 'merchant', 'builder'];
 
   var ROAD_LENGTH = 2;
+  var MAX_DYNAMIC_ROAD_TILES = 650;
   var URBAN_CORE_RADIUS = 9.2;
-  var URBAN_ROW_TYPES = new Set(('cottage manor_house bakery tavern blacksmith weaver chapel printing_press ' +
-    'apothecary guild_bank art_atelier bell_palazzo clockmaker cartographer glassworks loggia department_store ' +
-    'grand_hotel post_office fire_station city_library theater').split(' '));
   var PASTORAL_TYPES = new Set(('farm dairy lumber windmill garden orangery winery olive_press paddy_field ranch hill_mine steam_factory ' +
     'apiary orchard herbalist charcoal_kiln botanical_courtyard terracotta_kiln iron_foundry locomotive_shed').split(' '));
+  var URBAN_ROW_TYPES = new Set(GAME_DATA_V6.BUILDING_LIST
+    .filter(function (def) { return !PASTORAL_TYPES.has(def.id) && !def.riversideOnly; })
+    .map(function (def) { return def.id; }));
   var HILL_TYPES = new Set(['hill_mine']);
   var OUTER_INDUSTRY_TYPES = new Set(['steam_factory']);
 
@@ -2499,7 +2652,8 @@
     return Math.hypot(dx * cs - dz * sn, Math.max(0, Math.abs(dx * sn + dz * cs) - spine)) - tile.width / 2;
   }
 
-  FoundationSimV6.prototype._addRoadChain = function (points, kind, width, name, bridge = false) {
+  FoundationSimV6.prototype._addRoadChain = function (points, kind, width, name, bridge = false, step = 0.96, maxTiles = Infinity) {
+    if (!Array.isArray(points) || points.length < 2) return false;
     var style = ROAD_DEFAULTS[kind][this.era - 1];
     if (points.length > 2 && name !== 'Vieille Ville') {
       var bends = points.slice(1).flatMap(([x, z], i) => {
@@ -2508,20 +2662,24 @@
       });
       points = [points[0], ...bends, points.at(-1)];
     }
+    var spacing = step > 0 ? step : 0.96;
+    var tileLen = Math.max(ROAD_LENGTH, Number((spacing * (kind === 'alley' ? 1.35 : 1.40)).toFixed(2)));
     var offset = 0;
     var added = false;
     for (var i = 1; i < points.length; i++) {
+      if (this.roadTiles.length >= maxTiles) break;
       var [x, z] = points[i - 1];
       var dx = points[i][0] - x;
       var dz = points[i][1] - z;
       var length = Math.hypot(dx, dz);
       if (!length) continue;
-      for (; offset <= length; offset += 0.96) {
+      for (; offset <= length; offset += spacing) {
+        if (this.roadTiles.length >= maxTiles) break;
         var nx = x + offset * dx / length;
         var nz = z + offset * dz / length;
         if ((!bridge && isWaterAtV4(nx, nz)) || this._nearestRoad(nx, nz, 0.56)) continue;
         var tile = { x: nx, z: nz, angle: roadAngle(dx, dz), width: width,
-          length: ROAD_LENGTH, kind: kind, style: style, autoStyled: true, name: name, bridge: bridge };
+          length: tileLen, kind: kind, style: style, autoStyled: true, name: name, bridge: bridge };
         if (this._roadBlocked(tile)) continue;
         tile.id = this._nextUid('road');
         this.roadTiles.push(tile);
@@ -2530,15 +2688,25 @@
       offset -= length;
     }
     if (added) this._roadVersion += 1;
+    return added;
   };
 
   FoundationSimV6.prototype._roadBlocked = function (tile) {
-    return this.buildings.some(b => roadDistance(b.x, b.z, tile) < frontageRadius(b.id, b.radius));
+    var halfSpan = Math.max(tile.length || ROAD_LENGTH, tile.width || 1.5) * 0.5;
+    for (var i = 0; i < this.buildings.length; i++) {
+      var b = this.buildings[i];
+      var req = frontageRadius(b.id, b.radius);
+      var reach = req + halfSpan;
+      if (Math.abs(b.x - tile.x) >= reach || Math.abs(b.z - tile.z) >= reach) continue;
+      if (roadDistance(b.x, b.z, tile) < req) return true;
+    }
+    return false;
   };
 
   FoundationSimV6.prototype._addPocket = function (name, points) {
     var added = false;
     for (var [x, z, angle] of points) {
+      if (isWaterAtV4(x, z)) continue;
       var tile = { x: x, z: z, angle: angle, width: 1.65, length: 1.85, kind: 'plaza',
         style: ROAD_DEFAULTS.plaza[this.era - 1], autoStyled: true, name: name };
       if (this._roadBlocked(tile)) continue;
@@ -2557,6 +2725,63 @@
     return [Math.min(x, riverCenterXAtZ(z) - 4.25), z];
   }
 
+  function outerRingPoint(radius, angle, maxR, bankSide) {
+    var wobble = Math.sin(angle * 2 + 0.4) * 0.48 + Math.cos(angle * 3 - 0.5) * 0.32;
+    var r = Math.min(radius + wobble, maxR);
+    var x = Math.cos(angle) * r;
+    var z = Math.sin(angle) * r;
+    var riverX = riverCenterXAtZ(z);
+    if (bankSide < 0) x = Math.min(x, riverX - 4.35);
+    else if (bankSide > 0) x = Math.max(x, riverX + 4.35);
+    var curR = Math.hypot(x, z);
+    if (curR > maxR && curR > 1e-6) {
+      if (bankSide > 0) {
+        // Preserve river margin on East Bank by trimming |z| to fit inside maxR
+        var maxZ = Math.sqrt(Math.max(0, maxR * maxR - x * x));
+        z = clamp(z, -maxZ, maxZ);
+      } else {
+        var scale = maxR / curR;
+        x *= scale;
+        z *= scale;
+      }
+    }
+    return [Number(x.toFixed(2)), Number(z.toFixed(2))];
+  }
+
+  function sampleRingArc(radius, aStart, aEnd, steps, maxR, bankSide) {
+    var pts = [];
+    for (var i = 0; i <= steps; i++) {
+      var a = aStart + (aEnd - aStart) * (i / steps);
+      var pt = outerRingPoint(radius, a, maxR, bankSide);
+      var riverX = riverCenterXAtZ(pt[1]);
+      if (bankSide < 0 && pt[0] > riverX - 4.15) continue;
+      if (bankSide > 0 && pt[0] < riverX + 4.15) continue;
+      if (Math.hypot(pt[0], pt[1]) <= maxR + 0.05) pts.push(pt);
+    }
+    return pts;
+  }
+
+  function sampleBankQuay(zStart, zEnd, steps, maxR, bankSide) {
+    var pts = [];
+    for (var i = 0; i <= steps; i++) {
+      var z = zStart + (zEnd - zStart) * (i / steps);
+      var x = riverCenterXAtZ(z) + bankSide * 4.35;
+      if (Math.hypot(x, z) <= maxR) pts.push([Number(x.toFixed(2)), Number(z.toFixed(2))]);
+    }
+    return pts;
+  }
+
+  function bendLink(p1, p2, bendAmount) {
+    var mx = (p1[0] + p2[0]) * 0.5;
+    var mz = (p1[1] + p2[1]) * 0.5;
+    var dx = p2[0] - p1[0];
+    var dz = p2[1] - p1[1];
+    var len = Math.hypot(dx, dz) || 1;
+    var wx = mx - (dz / len) * bendAmount;
+    var wz = mz + (dx / len) * bendAmount;
+    return [p1, [Number(wx.toFixed(2)), Number(wz.toFixed(2))], p2];
+  }
+
   FoundationSimV6.prototype._initRoadNetwork = function () {
     this._addPocket('Place Centrale', [[-1.2, -0.7, 0.38], [-0.3, -1, 0.04], [0.07, -0.08, 0.8], [-0.94, 0.42, -0.32]]);
     this._addPocket('Place du Peyra', [[-7.35, 0.35, 0.8], [-6.4, 0.47, 1.2], [-6.9, 1.24, 0.3]]);
@@ -2572,44 +2797,254 @@
     this._addRoadChain([[4.2, 4], [2.85, 5.05], oldTownRing(1.18)], 'street', 1.5, "Rue de l’Évêché");
     this._addRoadChain([oldTownRing(6.08), [9.25, -0.55], [11.05, -1.5],
       [10.75, 0.55], [10.65, 2.3], [10.35, 4.4]], 'street', 1.5, 'Quai du Port');
+    // 2 narrow winding inner alleys carving authentic European old-town shortcuts (clear of all 8 starters)
+    this._addRoadChain([oldTownRing(4.85), [0.35, -4.35], [1.1, -2.02]], 'alley', 0.92, 'Ruelle des Arcades');
+    this._addRoadChain([[-3.86, 1.78], [-4.35, 3.65], [-3.55, 5.2], oldTownRing(1.94)], 'alley', 0.92, 'Ruelle de la Fontaine');
   };
 
-  // Each faubourg joins an existing street at its first point.
+  // Multi-ring + cross-street + winding alley European Old-Town block network for Stages 2-6
   FoundationSimV6.prototype._expandRoadNetworkForStage = function () {
+    var stage = this.territoryStage;
+    var maxR = this.territoryRadius - 1.5;
     var bridgeX = riverCenterXAtZ(0);
-    var routes = [
-      [[oldTownRing(3.39), [-11.2, -0.15], [-13.4, -1.5], [-13.25, -4.65], [-12.55, -6.25], [-10.6, -9.2]],
-        [oldTownRing(2.64), [-7.45, 5.9], [-8.2, 8.9], [-11.8, 7.7]]],
-      [[[-10.6, -9.2], [-13, -11.2], [-15.2, -12.8]],
-        [oldTownRing(5.42), [4.45, -7.3], [4.75, -9], [3.75, -12.9], [1.9, -18.7]],
-        [[bridgeX + 4.4, 1.55], [20.45, 0.05], [19.3, -2.9], [18.9, -6.1]]],
-      [[[-11.8, 7.7], [-15.3, 8.8], [-18.6, 13.1], [-22.1, 13.8]],
-        [[1.9, -18.7], [5.25, -20.5], [6.6, -25.8]]],
-      [[[-15.2, -12.8], [-19.6, -13.7], [-24.7, -18.7], [-29.3, -16.4]],
-        [[[18.9, -6.1], [22.7, -5.1], [25.75, -1.4], [29, 3.7]][0], [23.2, 7.7], [25.75, 11.4], [29, 13.1]]],
-      [[[-22.1, 13.8], [-26, 16], [-29.5, 22.8], [-34.2, 24.4]],
-        [[6.6, -25.8], [5.2, -31.3], [9.5, -36.6], [14, -39.6]]]
-    ][this.territoryStage - 2];
-    if (this.territoryStage === 3) {
-      // Cross at the rendered bridge, then follow the dry east bank north.
-      this._addRoadChain([[11.05, -1.5], [bridgeX + 4.8, 1.69]], 'street', 1.55, 'Pont du Port', true);
+
+    if (stage === 2) {
+      // Stage 2 (r=18.0): West-North-South 2nd concentric ring arc + 3 cross-streets + 2 alleys + 2 pocket plazas
+      var r2Arc = sampleRingArc(14.5, 0.86, 5.36, 14, maxR, -1);
+      this._addRoadChain(r2Arc, 'street', 1.58, 'Boulevard des Remparts', false, 1.58);
+      // Tie river-side arc ends back into Stage 1 to close the 4 European blocks cleanly
+      this._addRoadChain([r2Arc[0], [10.1, 7.6], [10.35, 4.4]], 'street', 1.48, 'Quai Sud', false, 1.52);
+      this._addRoadChain([r2Arc[r2Arc.length - 1], [6.8, -8.1], [6.0, -5.4], oldTownRing(5.74)], 'street', 1.48, 'Rue du Coteau', false, 1.52);
+
+      // 3 radial cross-streets connecting Vieille Ville to Boulevard des Remparts (avoiding starter buildings)
+      var pNord = outerRingPoint(14.5, 4.56, maxR, -1);
+      var pOuest = outerRingPoint(14.5, 3.14, maxR, -1);
+      var pSud = outerRingPoint(14.5, 1.70, maxR, -1);
+      this._addRoadChain([oldTownRing(4.58), [-1.9, -9.8], pNord], 'street', 1.5, 'Rue du Nord', false, 1.52);
+      this._addRoadChain([oldTownRing(3.14), [-11.5, 0.05], pOuest], 'street', 1.5, "Rue de l'Ouest", false, 1.52);
+      this._addRoadChain([oldTownRing(1.68), [-2.0, 10.2], pSud], 'street', 1.5, 'Rue du Sud', false, 1.52);
+
+      // 2 narrow winding alleys dividing the NW & SW blocks
+      this._addRoadChain(bendLink(oldTownRing(3.78), outerRingPoint(14.5, 3.84, maxR, -1), 0.75), 'alley', 0.95, 'Ruelle du Nord-Ouest', false, 1.42);
+      this._addRoadChain(bendLink(oldTownRing(2.26), outerRingPoint(14.5, 2.34, maxR, -1), -0.75), 'alley', 0.95, 'Ruelle du Sud-Ouest', false, 1.42);
+
+      // 2 neighborhood pocket plazas
+      this._addPocket('Place du Nord', [[pNord[0], pNord[1], 0.25], [pNord[0] + 0.85, pNord[1] + 0.35, 1.15], [pNord[0] - 0.45, pNord[1] + 0.8, -0.5]]);
+      this._addPocket('Place du Sud', [[pSud[0], pSud[1], -0.2], [pSud[0] + 0.85, pSud[1] - 0.35, 0.9], [pSud[0] - 0.45, pSud[1] - 0.75, -0.7]]);
+      return;
     }
-    for (var route of routes) this._addRoadChain(route, 'street', 1.6, 'Faubourg');
-    var [x, z] = routes[0].at(-1);
-    this._addPocket('Place du Faubourg ' + this.territoryStage, [[x, z, 0.5], [x - 0.75, z + 0.65, 1.3]]);
+
+    if (stage === 3) {
+      // Stage 3 (r=23.5): Pont du Port bridge + East-Bank Old-Town Quarter + West-side outer cross-loop
+      this._addRoadChain([[11.05, -1.5], [bridgeX + 4.8, 1.69]], 'street', 1.55, 'Pont du Port', true, 1.12);
+
+      // East-Bank Riverside Quay + Mini East-Bank Loop + 2 Alleys + Place de la Rive Est
+      var eastQuay3 = sampleBankQuay(3.0, -11.2, 8, maxR, 1);
+      this._addRoadChain(eastQuay3, 'street', 1.48, 'Quai de la Rive Est', false, 1.82);
+      var eastLoop3 = [[bridgeX + 4.8, 1.69], [21.55, -0.4], [21.35, -3.7], [20.5, -7.0], [19.0, -9.9], eastQuay3[eastQuay3.length - 1]];
+      this._addRoadChain(eastLoop3, 'street', 1.45, 'Rue de la Rive Est', false, 1.82);
+      this._addPocket('Place de la Rive Est', [[19.9, -1.2, 0.35], [20.55, -1.85, 1.15], [19.55, -2.25, -0.4]]);
+      this._addRoadChain([[riverCenterXAtZ(-3.6) + 4.35, -3.6], [19.9, -3.9], [21.35, -3.7]], 'alley', 0.95, "Ruelle de l'Est", false, 1.48);
+      this._addRoadChain([[riverCenterXAtZ(-7.2) + 4.35, -7.2], [19.0, -7.5], [20.45, -7.1]], 'alley', 0.95, 'Ruelle du Bac', false, 1.48);
+
+      // West-side outer cross-loop connecting North-West and South-West blocks
+      var r3West = sampleRingArc(20.1, 1.04, 5.20, 14, maxR, -1);
+      this._addRoadChain(r3West, 'avenue', 1.68, "Boulevard de l'Ouest", false, 1.92);
+      // Tie ends to Stage 2 ring + 3 cross-streets + 2 winding alleys
+      var r2MaxR = 16.5;
+      this._addRoadChain(bendLink(outerRingPoint(14.5, 0.86, r2MaxR, -1), r3West[0], 0.5), 'street', 1.5, 'Rue du Quai Sud', false, 1.82);
+      this._addRoadChain(bendLink(outerRingPoint(14.5, 5.36, r2MaxR, -1), r3West[r3West.length - 1], -0.5), 'street', 1.5, 'Rue du Quai Nord', false, 1.82);
+      this._addRoadChain(bendLink(outerRingPoint(14.5, 4.92, r2MaxR, -1), outerRingPoint(20.1, 4.92, maxR, -1), 0.55), 'street', 1.52, 'Rue du Coteau Nord', false, 1.82);
+      var pOuest3 = outerRingPoint(20.1, 3.55, maxR, -1);
+      this._addRoadChain(bendLink(outerRingPoint(14.5, 3.55, r2MaxR, -1), pOuest3, -0.5), 'street', 1.52, 'Rue de la Colline Ouest', false, 1.82);
+      this._addRoadChain(bendLink(outerRingPoint(14.5, 2.12, r2MaxR, -1), outerRingPoint(20.1, 2.12, maxR, -1), 0.55), 'street', 1.52, 'Rue du Verger Sud', false, 1.82);
+      this._addRoadChain(bendLink(outerRingPoint(14.5, 4.12, r2MaxR, -1), outerRingPoint(20.1, 4.12, maxR, -1), 0.65), 'alley', 0.95, 'Ruelle des Tisserands', false, 1.58);
+      this._addRoadChain(bendLink(outerRingPoint(14.5, 2.74, r2MaxR, -1), outerRingPoint(20.1, 2.74, maxR, -1), -0.65), 'alley', 0.95, 'Ruelle du Moulin', false, 1.58);
+      this._addPocket("Place de l'Ouest", [[pOuest3[0], pOuest3[1], 0.45], [pOuest3[0] + 0.8, pOuest3[1] + 0.55, 1.25]]);
+      return;
+    }
+
+    if (stage === 4) {
+      // Stage 4 (r=29.5): West & East outer boulevard arcs + cross-streets + alleys + plazas
+      var r3MaxR = 22.0;
+      var r4West = sampleRingArc(26.1, 1.16, 5.12, 14, maxR, -1);
+      this._addRoadChain(r4West, 'avenue', 1.75, 'Boulevard du Belvédère', false, 2.18);
+      this._addRoadChain(bendLink(outerRingPoint(20.1, 4.58, r3MaxR, -1), outerRingPoint(26.1, 4.58, maxR, -1), 0.6), 'street', 1.55, 'Avenue du Nord', false, 2.08);
+      var pBelv = outerRingPoint(26.1, 3.18, maxR, -1);
+      this._addRoadChain(bendLink(outerRingPoint(20.1, 3.18, r3MaxR, -1), pBelv, -0.55), 'street', 1.55, 'Avenue du Couchant', false, 2.08);
+      this._addRoadChain(bendLink(outerRingPoint(20.1, 1.72, r3MaxR, -1), outerRingPoint(26.1, 1.72, maxR, -1), 0.6), 'street', 1.55, 'Avenue du Midi', false, 2.08);
+      this._addRoadChain(bendLink(outerRingPoint(20.1, 3.86, r3MaxR, -1), outerRingPoint(26.1, 3.86, maxR, -1), 0.7), 'alley', 0.98, 'Ruelle des Remparts', false, 1.72);
+      this._addRoadChain(bendLink(outerRingPoint(20.1, 2.46, r3MaxR, -1), outerRingPoint(26.1, 2.46, maxR, -1), -0.7), 'alley', 0.98, 'Ruelle des Vignerons', false, 1.72);
+      this._addPocket('Place du Belvédère', [[pBelv[0], pBelv[1], 0.3], [pBelv[0] + 0.85, pBelv[1] - 0.5, 1.1]]);
+
+      // East Bank Stage 4 expansion
+      var eqNorth4 = sampleBankQuay(-11.2, -20.5, 6, maxR, 1);
+      var eqSouth4 = sampleBankQuay(3.0, 18.2, 8, maxR, 1);
+      this._addRoadChain(eqNorth4, 'street', 1.5, 'Quai Est Nord', false, 2.08);
+      this._addRoadChain(eqSouth4, 'street', 1.5, 'Quai Est Sud', false, 2.08);
+      var r4East = [
+        eqNorth4[eqNorth4.length - 1], [22.8, -14.8], [25.6, -7.8], [26.7, 0.2], [25.2, 8.8], [22.5, 14.8], eqSouth4[eqSouth4.length - 1]
+      ];
+      this._addRoadChain(r4East, 'avenue', 1.72, "Boulevard de l'Est", false, 2.18);
+      this._addRoadChain(bendLink([21.1, -5.2], [25.9, -5.4], 0.5), 'street', 1.5, "Rue de l'Orient", false, 2.02);
+      this._addRoadChain(bendLink([riverCenterXAtZ(8.0) + 4.35, 8.0], [25.3, 8.4], -0.45), 'street', 1.5, 'Rue des Jardins Est', false, 2.02);
+      this._addRoadChain(bendLink([riverCenterXAtZ(-14.2) + 4.35, -14.2], [22.9, -14.2], 0.5), 'alley', 0.98, 'Ruelle du Levant', false, 1.72);
+      this._addRoadChain(bendLink([riverCenterXAtZ(13.5) + 4.35, 13.5], [23.0, 13.8], -0.5), 'alley', 0.98, 'Ruelle du Port Est', false, 1.72);
+      this._addPocket("Place de l'Est", [[26.2, 1.2, 0.4], [25.5, 1.9, 1.2]]);
+      return;
+    }
+
+    if (stage === 5) {
+      // Stage 5 (r=36.5): Grand Ducal outer boulevards on BOTH West & East Banks
+      var r4MaxR = 28.0;
+      var r5West = sampleRingArc(32.8, 1.26, 5.02, 14, maxR, -1);
+      this._addRoadChain(r5West, 'avenue', 1.8, 'Grand Boulevard Ouest', false, 2.38);
+      var pRoyale = outerRingPoint(32.8, 3.30, maxR, -1);
+      this._addRoadChain(bendLink(outerRingPoint(26.1, 4.45, r4MaxR, -1), outerRingPoint(32.8, 4.45, maxR, -1), 0.7), 'street', 1.58, 'Avenue Royale Nord', false, 2.25);
+      this._addRoadChain(bendLink(outerRingPoint(26.1, 3.30, r4MaxR, -1), pRoyale, -0.6), 'street', 1.58, 'Avenue Royale Ouest', false, 2.25);
+      this._addRoadChain(bendLink(outerRingPoint(26.1, 2.02, r4MaxR, -1), outerRingPoint(32.8, 2.02, maxR, -1), 0.7), 'street', 1.58, 'Avenue Royale Sud', false, 2.25);
+      this._addRoadChain(bendLink(outerRingPoint(26.1, 3.88, r4MaxR, -1), outerRingPoint(32.8, 3.88, maxR, -1), 0.75), 'alley', 1.0, 'Passage du Duc', false, 1.88);
+      this._addRoadChain(bendLink(outerRingPoint(26.1, 2.66, r4MaxR, -1), outerRingPoint(32.8, 2.66, maxR, -1), -0.75), 'alley', 1.0, 'Passage des Arts', false, 1.88);
+      this._addPocket('Place Royale Ouest', [[pRoyale[0], pRoyale[1], 0.35], [pRoyale[0] + 0.9, pRoyale[1] + 0.45, 1.2]]);
+
+      // East Bank Stage 5
+      var eqNorth5 = sampleBankQuay(-20.5, -28.0, 5, maxR, 1);
+      var eqSouth5 = sampleBankQuay(18.2, 26.8, 6, maxR, 1);
+      this._addRoadChain(eqNorth5, 'street', 1.55, 'Quai Royal Nord', false, 2.25);
+      this._addRoadChain(eqSouth5, 'street', 1.55, 'Quai Royal Sud', false, 2.25);
+      var r5East = [
+        eqNorth5[eqNorth5.length - 1], [26.8, -19.5], [31.6, -9.8], [33.2, 0.0], [31.4, 10.6], [26.6, 20.2], eqSouth5[eqSouth5.length - 1]
+      ];
+      this._addRoadChain(r5East, 'avenue', 1.8, 'Grand Boulevard Est', false, 2.38);
+      this._addRoadChain(bendLink([22.8, -14.8], [28.0, -16.8], 0.6), 'street', 1.55, 'Rue du Levant Nord', false, 2.25);
+      this._addRoadChain(bendLink([26.7, 0.2], [33.2, 0.0], -0.45), 'street', 1.55, 'Avenue du Levant', false, 2.25);
+      this._addRoadChain(bendLink([22.5, 14.8], [28.2, 16.5], 0.6), 'street', 1.55, 'Rue du Levant Sud', false, 2.25);
+      this._addRoadChain(bendLink([25.6, -7.8], [31.8, -8.5], 0.55), 'alley', 1.0, 'Ruelle du Soleil', false, 1.88);
+      this._addRoadChain(bendLink([25.2, 8.8], [31.6, 9.5], -0.55), 'alley', 1.0, 'Ruelle de la Rive', false, 1.88);
+      this._addPocket('Place du Levant', [[32.6, 0.5, 0.2], [32.0, -0.4, 1.05]]);
+      return;
+    }
+
+    if (stage >= 6) {
+      // Stage 6 (r=44.0): Imperial Capital outer boulevards on BOTH West & East Banks
+      var r5MaxR = 35.0;
+      var r6West = sampleRingArc(39.8, 1.34, 4.94, 16, maxR, -1);
+      this._addRoadChain(r6West, 'avenue', 1.85, 'Boulevard Impérial Ouest', false, 2.55);
+      var pEmpW = outerRingPoint(39.8, 3.15, maxR, -1);
+      this._addRoadChain(bendLink(outerRingPoint(32.8, 4.32, r5MaxR, -1), outerRingPoint(39.8, 4.32, maxR, -1), 0.8), 'street', 1.6, 'Avenue Impériale Nord', false, 2.42);
+      this._addRoadChain(bendLink(outerRingPoint(32.8, 3.15, r5MaxR, -1), pEmpW, -0.7), 'street', 1.6, 'Avenue Impériale Ouest', false, 2.42);
+      this._addRoadChain(bendLink(outerRingPoint(32.8, 1.94, r5MaxR, -1), outerRingPoint(39.8, 1.94, maxR, -1), 0.8), 'street', 1.6, 'Avenue Impériale Sud', false, 2.42);
+      this._addRoadChain(bendLink(outerRingPoint(32.8, 3.74, r5MaxR, -1), outerRingPoint(39.8, 3.74, maxR, -1), 0.8), 'alley', 1.05, 'Passage Impérial Nord', false, 2.02);
+      this._addRoadChain(bendLink(outerRingPoint(32.8, 2.54, r5MaxR, -1), outerRingPoint(39.8, 2.54, maxR, -1), -0.8), 'alley', 1.05, 'Passage Impérial Sud', false, 2.02);
+      this._addPocket("Place de l'Empire Ouest", [[pEmpW[0], pEmpW[1], 0.3], [pEmpW[0] + 0.9, pEmpW[1] + 0.5, 1.15]]);
+
+      // East Bank Stage 6
+      var eqNorth6 = sampleBankQuay(-28.0, -36.5, 6, maxR, 1);
+      var eqSouth6 = sampleBankQuay(26.8, 35.8, 6, maxR, 1);
+      this._addRoadChain(eqNorth6, 'street', 1.58, 'Quai Impérial Nord', false, 2.42);
+      this._addRoadChain(eqSouth6, 'street', 1.58, 'Quai Impérial Sud', false, 2.42);
+      var r6East = [
+        eqNorth6[eqNorth6.length - 1], [31.8, -24.5], [38.0, -12.0], [40.0, 0.0], [38.0, 12.2], [31.5, 24.8], eqSouth6[eqSouth6.length - 1]
+      ];
+      this._addRoadChain(r6East, 'avenue', 1.85, 'Boulevard Impérial Est', false, 2.55);
+      this._addRoadChain(bendLink([26.8, -19.5], [33.0, -22.2], 0.7), 'street', 1.58, 'Avenue Est Nord', false, 2.42);
+      this._addRoadChain(bendLink([33.2, 0.0], [40.0, 0.0], -0.5), 'street', 1.58, "Avenue de l'Empire Est", false, 2.42);
+      this._addRoadChain(bendLink([26.6, 20.2], [32.8, 22.5], 0.7), 'street', 1.58, 'Avenue Est Sud', false, 2.42);
+      this._addRoadChain(bendLink([31.6, -9.8], [38.2, -10.8], 0.6), 'alley', 1.05, 'Ruelle Impériale Nord', false, 2.02);
+      this._addRoadChain(bendLink([31.4, 10.6], [38.2, 11.2], -0.6), 'alley', 1.05, 'Ruelle Impériale Sud', false, 2.02);
+      this._addPocket("Place de l'Empire Est", [[39.4, 0.6, 0.25], [38.8, -0.4, 1.1]]);
+    }
+  };
+
+  FoundationSimV6.prototype._maybeCarveAlley = function (building) {
+    if (!building || this.roadTiles.length >= MAX_DYNAMIC_ROAD_TILES) return false;
+    var nearbyUrban = 0;
+    for (var i = 0; i < this.buildings.length; i++) {
+      var b = this.buildings[i];
+      if (b.uid === building.uid) continue;
+      if (!URBAN_ROW_TYPES.has(b.id) && !b.isLandmark) continue;
+      if (Math.hypot(b.x - building.x, b.z - building.z) <= 5.5) {
+        nearbyUrban += 1;
+        if (nearbyUrban >= 2) break;
+      }
+    }
+    if (nearbyUrban < 2) return false;
+
+    var roadA = this._nearestRoad(building.x, building.z, 5.2);
+    if (!roadA || roadA.bridge) return false;
+    var ax = roadA.x - building.x;
+    var az = roadA.z - building.z;
+    var aLen = Math.hypot(ax, az) || 1;
+    ax /= aLen;
+    az /= aLen;
+
+    var roadASide = roadA.x < riverCenterXAtZ(roadA.z);
+    var roadB = null;
+    var bestDist = Infinity;
+    for (var j = 0; j < this.roadTiles.length; j++) {
+      var cand = this.roadTiles[j];
+      if (cand === roadA || cand.bridge) continue;
+      var dFromBld = Math.hypot(cand.x - building.x, cand.z - building.z);
+      if (dFromBld < 2.4 || dFromBld > 5.8) continue;
+      if ((cand.x < riverCenterXAtZ(cand.z)) !== roadASide) continue;
+      var bx = (cand.x - building.x) / dFromBld;
+      var bz = (cand.z - building.z) / dFromBld;
+      if (ax * bx + az * bz > -0.20) continue;
+      var spanAB = Math.hypot(cand.x - roadA.x, cand.z - roadA.z);
+      if (spanAB < 3.0 || spanAB > 8.4) continue;
+      if (dFromBld < bestDist) {
+        bestDist = dFromBld;
+        roadB = cand;
+      }
+    }
+    if (!roadB) return false;
+
+    var midX = (roadA.x + roadB.x) * 0.5;
+    var midZ = (roadA.z + roadB.z) * 0.5;
+    if (this._nearestRoad(midX, midZ, 1.55)) return false;
+
+    var dirX = roadB.x - roadA.x;
+    var dirZ = roadB.z - roadA.z;
+    var dirLen = Math.hypot(dirX, dirZ) || 1;
+    var perpX = -dirZ / dirLen;
+    var perpZ = dirX / dirLen;
+    var flankDist = frontageRadius(building.id, building.radius) + 0.62;
+
+    var bestPath = null;
+    var bestScore = -1;
+    for (var sign of [-1, 1]) {
+      var wx = building.x + perpX * sign * flankDist;
+      var wz = building.z + perpZ * sign * flankDist;
+      if (isWaterAtV4(wx, wz) || Math.hypot(wx, wz) > this.territoryRadius - 1.0) continue;
+      var probeTile = { x: wx, z: wz, angle: roadAngle(dirX, dirZ), width: 0.90, length: ROAD_LENGTH, kind: 'alley' };
+      if (this._roadBlocked(probeTile)) continue;
+      var flankScore = this._nearestRoad(wx, wz, 1.2) ? 1 : 2;
+      if (flankScore > bestScore) {
+        bestScore = flankScore;
+        bestPath = [[roadA.x, roadA.z], [wx, wz], [roadB.x, roadB.z]];
+      }
+    }
+    if (!bestPath) return false;
+    return this._addRoadChain(bestPath, 'alley', 0.90, undefined, false, 0.96, MAX_DYNAMIC_ROAD_TILES);
   };
 
   FoundationSimV6.prototype._connectToRoadNetwork = function (x, z, rotY) {
     var building = this.buildings.find(b => b.x === x && b.z === z);
     if (!building) return;
-    if (GAME_DATA_V6.BUILDINGS[building.id]?.riversideOnly) rotY += Math.PI;
-    if (this._nearestRoad(x, z, building.radius + 1.2)) return;
-    var reach = building.radius + 0.4;
+    var isRiverside = !!GAME_DATA_V6.BUILDINGS[building.id]?.riversideOnly;
+    if (isRiverside) rotY += Math.PI;
+    var reach = frontageRadius(building.id, building.radius) + 0.45;
     var fx = x + Math.sin(rotY) * reach;
     var fz = z + Math.cos(rotY) * reach;
     var nearest = this._nearestRoad(fx, fz);
-    if (nearest && Math.hypot(nearest.x - fx, nearest.z - fz) > 0.95) {
-      this._addRoadChain([[fx, fz], [nearest.x, nearest.z]], 'alley', 1.05);
+    if (this.roadTiles.length < MAX_DYNAMIC_ROAD_TILES && nearest) {
+      var distToRoad = Math.hypot(nearest.x - fx, nearest.z - fz);
+      if (distToRoad > 0.75 && distToRoad <= 8.5) {
+        this._addRoadChain([[fx, fz], [nearest.x, nearest.z]], 'alley', 0.92, undefined, false, 0.96, MAX_DYNAMIC_ROAD_TILES);
+      }
+    }
+    if (!PASTORAL_TYPES.has(building.id) && !isRiverside) {
+      this._maybeCarveAlley(building);
     }
   };
 
@@ -2682,7 +3117,7 @@
       for (var i = 0; i < this.roadTiles.length; i++) {
         var tile = this.roadTiles[i];
         if (tile.kind !== 'spur' && tile.kind !== 'alley') continue;
-        if (tile.bridge || tile.name === 'Vieille Ville' || tile.kind === 'plaza' || tile.autoStyled === false) continue;
+        if (tile.bridge || tile.name || tile.kind === 'plaza' || tile.autoStyled === false) continue;
 
         // Check if any remaining building still uses this spur
         var nearBuilding = false;
@@ -3191,9 +3626,10 @@
       var dx = next.x - tile.x;
       var dz = next.z - tile.z;
       var d = Math.hypot(dx, dz);
-      if (d < 0.69 || d > 1.92 || isWaterAtV4(tile.x + dx / 2, tile.z + dz / 2)) continue;
+      var maxTurnDist = Math.max(1.92, Math.max(tile.length || ROAD_LENGTH, next.length || ROAD_LENGTH) * 0.95);
+      if (d < 0.69 || d > maxTurnDist || isWaterAtV4(tile.x + dx / 2, tile.z + dz / 2)) continue;
       var turn = turnAngle(roadAngle(dx, dz), heading);
-      if (d > 1.32 && Math.abs(dx * Math.cos(tile.angle) - dz * Math.sin(tile.angle)) > 0.62) continue;
+      if (d > 1.32 && d <= 1.92 && Math.abs(dx * Math.cos(tile.angle) - dz * Math.sin(tile.angle)) > 0.62) continue;
       var score = Math.cos(turn) * 2 - d + Math.random() * (tile.name === next.name ? 0.55 : 1.55) - (next === previous ? 4 : 0);
       if (score > bestScore) {
         bestScore = score;
@@ -3402,7 +3838,7 @@
     return villager;
   };
 
-  var HOME_TYPES = ['cottage', 'manor_house', 'grand_hotel'];
+  var HOME_TYPES = ['cottage', 'manor_house', 'grand_hotel', 'cobbler_row', 'haussmann_corner', 'baroque_townhouse'];
 
   function hashString(text) {
     var h = 2166136261;
@@ -3944,7 +4380,7 @@
   };
 
   function frontageRadius(id, radius) {
-    return URBAN_ROW_TYPES.has(id) ? radius * 0.78 + 0.15 : radius;
+    return URBAN_ROW_TYPES.has(id) ? radius * 0.72 + 0.12 : radius;
   }
 
   FoundationSimV6.prototype._isValidPlacement = function (x, z, radius, maxR, id) {
@@ -3957,17 +4393,25 @@
     }
 
     var row = URBAN_ROW_TYPES.has(id);
-    for (var b of this.buildings) {
+    for (var i = 0; i < this.buildings.length; i++) {
+      var b = this.buildings[i];
       var clearance = PASTORAL_TYPES.has(id) || PASTORAL_TYPES.has(b.id) ? 0.55 : 0.24;
       var sum = b.radius + radius;
-      var minDist = row && URBAN_ROW_TYPES.has(b.id) ? sum * 0.78 : sum + clearance;
+      var minDist = row && URBAN_ROW_TYPES.has(b.id) ? sum * 0.72 : sum + clearance;
+      if (Math.abs(x - b.x) >= minDist || Math.abs(z - b.z) >= minDist) continue;
       if (Math.hypot(x - b.x, z - b.z) < minDist) {
         return { ok: false, reason: '다른 건물과 너무 가깝습니다.' };
       }
     }
 
-    if (this.roadTiles.some(tile => roadDistance(x, z, tile) < frontageRadius(id, radius))) {
-      return { ok: false, reason: '도로를 가리는 위치에는 건설할 수 없습니다.' };
+    var reqFront = frontageRadius(id, radius);
+    for (var j = 0; j < this.roadTiles.length; j++) {
+      var tile = this.roadTiles[j];
+      var reach = reqFront + Math.max(tile.length || ROAD_LENGTH, tile.width || 1.5) * 0.5;
+      if (Math.abs(x - tile.x) >= reach || Math.abs(z - tile.z) >= reach) continue;
+      if (roadDistance(x, z, tile) < reqFront) {
+        return { ok: false, reason: '도로를 가리는 위치에는 건설할 수 없습니다.' };
+      }
     }
     return { ok: true };
   };
@@ -4010,8 +4454,14 @@
       return score;
     }
 
-    // Prioritize early Era-1 livestock/cloth circular chain & core materials before cosmetic duplicates.
-    var preferred = ['ranch', 'weaver', 'dairy', 'lumber', 'hill_mine', 'watermill', 'windmill', 'garden', 'manor_house', 'theater', 'cottage'];
+    // Prioritize early Era-1 circular chain, core classics & signature European Old-Town buildings.
+    var preferred = [
+      'ranch', 'weaver', 'dairy', 'lumber', 'hill_mine',
+      'cobbler_row', 'cheese_cellar', 'stone_archway', 'herb_cloister',
+      'trattoria_courtyard', 'florentine_loggia', 'silversmith_palazzo', 'fresco_chapel',
+      'haussmann_corner', 'patisserie_arcade', 'baroque_townhouse', 'iron_conservatory',
+      'watermill', 'windmill', 'garden', 'manor_house', 'theater', 'cottage'
+    ];
     var catalog = GAME_DATA_V6.BUILDING_LIST.map(function (def) { return def.id; });
     var order = Array.from(new Set(preferred.concat(catalog))).filter(function (id) {
       return (GAME_DATA_V6.BUILDINGS[id].unlockEra || 1) <= era;
@@ -4072,60 +4522,117 @@
       return null;
     }
     var pastoral = PASTORAL_TYPES.has(buildingId);
+    var outerIndustry = OUTER_INDUSTRY_TYPES.has(buildingId);
+    var isRural = pastoral || outerIndustry || HILL_TYPES.has(buildingId);
     var row = URBAN_ROW_TYPES.has(buildingId);
     var large = landmark && def.radius >= 2.1;
+    var countrysideMinR = Math.min(maxR - 2.5, 10 + (this.territoryStage - 1) * 3.5);
+    var alongSlots = [-1.4, -1.0, -0.5, 0, 0.5, 1.0, 1.4];
     var best = null;
     var bestScore = -Infinity;
-    for (var tile of this.roadTiles) {
-      if (tile.kind === 'alley' || tile.bridge) continue;
-      var offset = tile.width / 2 + frontageRadius(buildingId, def.radius) + 0.06;
-      for (var slot of [-1.34, -1, -0.66, 0.66, 1, 1.34]) {
-        var side = Math.sign(slot);
-        var along = Math.abs(slot) - 1;
-        var dx = Math.cos(tile.angle) * side;
-        var dz = -Math.sin(tile.angle) * side;
-        var x = tile.x + dx * offset + Math.sin(tile.angle) * along;
-        var z = tile.z + dz * offset + Math.cos(tile.angle) * along;
-        if (!this._isValidPlacement(x, z, def.radius, maxR, buildingId).ok) continue;
 
-        var r = Math.hypot(x, z);
-        var neighbors = this.buildings.filter(b => Math.hypot(b.x - x, b.z - z) < b.radius + def.radius + 2).length;
-        var score = Math.min(neighbors, 2) * 0.8 + Math.random() * 0.3;
+    for (var tIdx = 0; tIdx < this.roadTiles.length; tIdx++) {
+      var tile = this.roadTiles[tIdx];
+      if (tile.bridge) continue;
+      var offset = tile.width / 2 + frontageRadius(buildingId, def.radius) + 0.06;
+      var sn = Math.sin(tile.angle);
+      var cs = Math.cos(tile.angle);
+      for (var sSide = -1; sSide <= 1; sSide += 2) {
+        var dx = cs * sSide;
+        var dz = -sn * sSide;
         var facing = roadAngle(-dx, -dz);
-        if (pastoral) score += r * 0.32 - Math.max(0, URBAN_CORE_RADIUS - r) * 2;
-        if (HILL_TYPES.has(buildingId)) score += clamp(terrainHeightV4(x, z), 0, 4) * 1.4 + r * 0.12;
-        if (OUTER_INDUSTRY_TYPES.has(buildingId)) score += r * 0.2 - Math.max(0, URBAN_CORE_RADIUS + 1.5 - r) * 2;
-        else score -= r * 0.115;
-        if (row) {
-          for (var b of this.buildings) {
-            if (!URBAN_ROW_TYPES.has(b.id) || Math.cos(b.rotY - facing) < 0.68) continue;
-            var gap = Math.hypot(b.x - x, b.z - z) / (b.radius + def.radius);
-            if (gap < 0.85 || gap > 1.25 || Math.abs((b.x - x) * dx + (b.z - z) * dz) > 1.15) continue;
-            score += 4 - Math.abs(gap - 0.94) * 5;
+        for (var aIdx = 0; aIdx < alongSlots.length; aIdx++) {
+          var along = alongSlots[aIdx];
+          var x = tile.x + dx * offset + sn * along;
+          var z = tile.z + dz * offset + cs * along;
+          if (!this._isValidPlacement(x, z, def.radius, maxR, buildingId).ok) continue;
+
+          var r = Math.hypot(x, z);
+          var score = Math.random() * 0.25;
+          if (isRural) {
+            var ruralNeighbors = 0;
+            for (var nb = 0; nb < this.buildings.length; nb++) {
+              var b0 = this.buildings[nb];
+              if (Math.hypot(b0.x - x, b0.z - z) < b0.radius + def.radius + 2.0) ruralNeighbors += 1;
+            }
+            score += Math.min(ruralNeighbors, 2) * 0.5;
+            score += r * 0.35 - Math.max(0, countrysideMinR - r) * 2.8;
+            if (HILL_TYPES.has(buildingId)) score += clamp(terrainHeightV4(x, z), 0, 4) * 1.4;
+            if (outerIndustry) score += r * 0.15;
+          } else {
+            // Inward-first dense European block packing
+            score -= r * 0.48;
+            var urbanNeighbors = 0;
+            for (var ub = 0; ub < this.buildings.length; ub++) {
+              var b = this.buildings[ub];
+              var distB = Math.hypot(b.x - x, b.z - z);
+              var isUrbanB = URBAN_ROW_TYPES.has(b.id);
+              if (isUrbanB && distB < b.radius + def.radius + 2.4) {
+                urbanNeighbors += 1;
+              }
+              if (row && isUrbanB && Math.cos(b.rotY - facing) >= 0.65) {
+                var gap = distB / (b.radius + def.radius);
+                if (gap >= 0.72 && gap <= 1.25 && Math.abs((b.x - x) * dx + (b.z - z) * dz) <= 1.2) {
+                  score += 4.8 - Math.abs(gap - 0.86) * 5.0;
+                }
+              }
+            }
+            score += urbanNeighbors * 1.4;
           }
-        }
-        if (large && (tile.kind === 'avenue' || tile.kind === 'plaza')) score += 3;
-        if (buildingId === 'watermill') score -= Math.abs(x - riverCenterXAtZ(z)) * 0.25;
-        if (score > bestScore) {
-          bestScore = score;
-          best = { x: x, z: z, rotY: facing + (Math.random() - 0.5) * 0.1 };
+          if (large && (tile.kind === 'avenue' || tile.kind === 'plaza')) score += 3;
+          if (buildingId === 'watermill') score -= Math.abs(x - riverCenterXAtZ(z)) * 0.25;
+          if (score > bestScore) {
+            bestScore = score;
+            best = { x: x, z: z, rotY: facing + (Math.random() - 0.5) * 0.08 };
+          }
         }
       }
     }
 
-    if (!best && large) {
-      // Look for an open block and orient its entrance toward the road.
+    // Inward block-interior fallback for urban buildings so dense inner blocks fill completely (no hollow green holes)
+    var innerCap = Math.min(maxR - def.radius * 0.85, URBAN_CORE_RADIUS + this.territoryStage * 3.8);
+    if (!isRural && (!best || Math.hypot(best.x, best.z) > innerCap * 0.72)) {
+      var samples = 360;
+      for (var gi = 0; gi < samples; gi++) {
+        var gAngle = gi * 2.3999632297;
+        var gRadius = innerCap * Math.sqrt((gi + 0.5) / samples);
+        var gx = Math.cos(gAngle) * gRadius;
+        var gz = Math.sin(gAngle) * gRadius;
+        if (!this._isValidPlacement(gx, gz, def.radius, maxR, buildingId).ok) continue;
+        var nearRoad = this._nearestRoad(gx, gz, 5.5);
+        if (!nearRoad) continue;
+        var nearDist = Math.hypot(nearRoad.x - gx, nearRoad.z - gz);
+        var gNeighbors = 0;
+        for (var gb = 0; gb < this.buildings.length; gb++) {
+          var ob = this.buildings[gb];
+          if (URBAN_ROW_TYPES.has(ob.id) && Math.hypot(ob.x - gx, ob.z - gz) < ob.radius + def.radius + 2.6) {
+            gNeighbors += 1;
+          }
+        }
+        if (best && gNeighbors < 2) continue;
+        var gScore = -gRadius * 0.48 + gNeighbors * 1.4 - nearDist * 0.35 - 1.2 + Math.random() * 0.2;
+        if (gScore > bestScore) {
+          bestScore = gScore;
+          best = { x: gx, z: gz, rotY: roadAngle(nearRoad.x - gx, nearRoad.z - gz) };
+        }
+      }
+    }
+
+    if (!best && (large || isRural)) {
+      // Full-territory golden-spiral fallback for large landmarks or countryside belt when road edges are full
       for (var i = 0; i < 600; i++) {
         var angle = i * 2.3999632297;
         var radius = (maxR - def.radius * 0.85) * Math.sqrt((i + 0.5) / 600);
-        var x = Math.cos(angle) * radius;
-        var z = Math.sin(angle) * radius;
-        if (!this._isValidPlacement(x, z, def.radius, maxR, buildingId).ok) continue;
-        var nearest = this._nearestRoad(x, z);
-        var score = -Math.hypot(nearest.x - x, nearest.z - z);
-        if (score <= bestScore) continue;
-        bestScore = score;
-        best = { x: x, z: z, rotY: roadAngle(nearest.x - x, nearest.z - z) };
+        var fx = Math.cos(angle) * radius;
+        var fz = Math.sin(angle) * radius;
+        if (!this._isValidPlacement(fx, fz, def.radius, maxR, buildingId).ok) continue;
+        var nearest = this._nearestRoad(fx, fz);
+        var fScore = isRural
+          ? radius * 0.35 - Math.max(0, countrysideMinR - radius) * 2.8 - (nearest ? Math.hypot(nearest.x - fx, nearest.z - fz) * 0.15 : 0)
+          : -(nearest ? Math.hypot(nearest.x - fx, nearest.z - fz) : radius);
+        if (fScore <= bestScore) continue;
+        bestScore = fScore;
+        best = { x: fx, z: fz, rotY: nearest ? roadAngle(nearest.x - fx, nearest.z - fz) : 0 };
       }
     }
     return best;
@@ -5233,7 +5740,7 @@
       if (b.uid === excludeUid) continue;
       var clearance = PASTORAL_TYPES.has(candId) || PASTORAL_TYPES.has(b.id) ? 0.55 : 0.24;
       var sum = b.radius + radius;
-      var minDist = row && URBAN_ROW_TYPES.has(b.id) ? sum * 0.78 : sum + clearance;
+      var minDist = row && URBAN_ROW_TYPES.has(b.id) ? sum * 0.72 : sum + clearance;
       if (Math.hypot(x - b.x, z - b.z) < minDist) return false;
     }
 
@@ -5479,7 +5986,7 @@
   // Completed, upgradeable, affordable buildings: lowest level first, homes and core shops favored.
   FoundationSimV6.prototype._autoUpgradeCandidates = function (respectReserve) {
     var self = this;
-    var favored = ['cottage', 'manor_house', 'market', 'bakery', 'well', 'tavern', 'weaver', 'chapel'];
+    var favored = ['cottage', 'cobbler_row', 'manor_house', 'trattoria_courtyard', 'haussmann_corner', 'baroque_townhouse', 'market', 'bakery', 'well', 'tavern', 'weaver', 'chapel'];
     return this.buildings.filter(function (b) {
       var def = !b.isLandmark && GAME_DATA_V6.BUILDINGS[b.id];
       if (!def || b.buildProgress < 1 || b.level >= def.maxLevel) return false;
