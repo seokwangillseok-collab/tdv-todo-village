@@ -447,12 +447,12 @@
   // Geometry & Material Cache (with Nano Banana PBR Texture Atlas & Bump Relief)
   // =========================================================================
   var PBR_TEXTURE_SPECS = {
-    wall_medieval:    { url: 'assets/textures/wall_medieval.png',    rx: 1.4, ry: 1.4 },
-    wall_renaissance: { url: 'assets/textures/wall_renaissance.png', rx: 1.8, ry: 1.8 },
-    wall_haussmann:   { url: 'assets/textures/wall_haussmann.png',   rx: 1.8, ry: 1.8 },
-    wall_brick:       { url: 'assets/textures/wall_brick.png',       rx: 1.6, ry: 1.6 },
-    roof_terracotta:  { url: 'assets/textures/roof_terracotta.png',  rx: 2.0, ry: 2.0 },
-    roof_mansard:     { url: 'assets/textures/roof_mansard.png',     rx: 2.0, ry: 2.0 }
+    wall_medieval:    { file: 'wall_medieval.jpg',    url: 'assets/textures/wall_medieval.jpg',    rx: 1.4, ry: 1.4 },
+    wall_renaissance: { file: 'wall_renaissance.jpg', url: 'assets/textures/wall_renaissance.jpg', rx: 1.8, ry: 1.8 },
+    wall_haussmann:   { file: 'wall_haussmann.jpg',   url: 'assets/textures/wall_haussmann.jpg',   rx: 1.8, ry: 1.8 },
+    wall_brick:       { file: 'wall_brick.jpg',       url: 'assets/textures/wall_brick.jpg',       rx: 1.6, ry: 1.6 },
+    roof_terracotta:  { file: 'roof_terracotta.jpg',  url: 'assets/textures/roof_terracotta.jpg',  rx: 2.0, ry: 2.0 },
+    roof_mansard:     { file: 'roof_mansard.jpg',     url: 'assets/textures/roof_mansard.jpg',     rx: 2.0, ry: 2.0 }
   };
 
   var PBR_ROLE_CONFIG = {
@@ -529,14 +529,20 @@
     geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   }
 
+  function qGeo(v) {
+    return Math.round((Number(v) || 0) * 50) / 50;
+  }
+
   function AssetCache(THREE, opts) {
     this.THREE = THREE;
     this.fastMode = !!(opts && opts.fastMode);
+    this.ultraLite = !!(opts && opts.ultraLite);
     this.geometries = {};
     this._cachedGeoSet = typeof Set === 'function' ? new Set() : null;
     this.materials = {};
     this.textures = {};
     this.currentEra = 1;
+    this._unitUpdateFn = createUnitUpdateMatrix(THREE);
 
     this._loadPbrTextures();
 
@@ -572,17 +578,20 @@
   }
 
   AssetCache.prototype._loadPbrTextures = function () {
+    if (this.ultraLite) return;
     var THREE = this.THREE;
     if (!THREE || typeof THREE.TextureLoader !== 'function') return;
     var self = this;
     var loader = new THREE.TextureLoader();
+    var baseDir = this.fastMode ? 'assets/textures/mobile/' : 'assets/textures/';
     var keys = Object.keys(PBR_TEXTURE_SPECS);
     for (var i = 0; i < keys.length; i++) {
       (function (role) {
         var spec = PBR_TEXTURE_SPECS[role];
+        var texUrl = baseDir + spec.file;
         try {
           var tex = loader.load(
-            spec.url,
+            texUrl,
             function (loaded) {
               loaded.needsUpdate = true;
             },
@@ -836,24 +845,33 @@
   };
 
   AssetCache.prototype.box = function (w, h, d) {
-    var key = 'box_' + w + '_' + h + '_' + d;
-    if (!this.geometries[key]) this._storeGeo(key, new this.THREE.BoxGeometry(w, h, d));
+    var qw = Math.max(0.02, qGeo(w));
+    var qh = Math.max(0.02, qGeo(h));
+    var qd = Math.max(0.02, qGeo(d));
+    var key = 'box_' + qw + '_' + qh + '_' + qd;
+    if (!this.geometries[key]) this._storeGeo(key, new this.THREE.BoxGeometry(qw, qh, qd));
     return this.geometries[key];
   };
 
   AssetCache.prototype.cyl = function (rt, rb, h, seg) {
     seg = seg || 8;
     if (this.fastMode && seg > 10) seg = Math.max(8, Math.ceil(seg * 0.55));
-    var key = 'cyl_' + rt + '_' + rb + '_' + h + '_' + seg;
-    if (!this.geometries[key]) this._storeGeo(key, new this.THREE.CylinderGeometry(rt, rb, h, seg));
+    var qrt = (Number(rt) || 0) <= 0 ? 0 : Math.max(0.02, qGeo(rt));
+    var qrb = (Number(rb) || 0) <= 0 ? 0 : Math.max(0.02, qGeo(rb));
+    if (qrt === 0 && qrb === 0) qrb = 0.02;
+    var qh = Math.max(0.02, qGeo(h));
+    var key = 'cyl_' + qrt + '_' + qrb + '_' + qh + '_' + seg;
+    if (!this.geometries[key]) this._storeGeo(key, new this.THREE.CylinderGeometry(qrt, qrb, qh, seg));
     return this.geometries[key];
   };
 
   AssetCache.prototype.cone = function (r, h, seg) {
     seg = seg || 6;
     if (this.fastMode && seg > 10) seg = Math.max(8, Math.ceil(seg * 0.55));
-    var key = 'cone_' + r + '_' + h + '_' + seg;
-    if (!this.geometries[key]) this._storeGeo(key, new this.THREE.ConeGeometry(r, h, seg));
+    var qr = Math.max(0.02, qGeo(r));
+    var qh = Math.max(0.02, qGeo(h));
+    var key = 'cone_' + qr + '_' + qh + '_' + seg;
+    if (!this.geometries[key]) this._storeGeo(key, new this.THREE.ConeGeometry(qr, qh, seg));
     return this.geometries[key];
   };
 
@@ -864,46 +882,54 @@
       if (ws > 10) ws = 10;
       if (hs > 7) hs = 7;
     }
-    var key = 'sph_' + r + '_' + ws + '_' + hs;
-    if (!this.geometries[key]) this._storeGeo(key, new this.THREE.SphereGeometry(r, ws, hs));
+    var qr = Math.max(0.02, qGeo(r));
+    var key = 'sph_' + qr + '_' + ws + '_' + hs;
+    if (!this.geometries[key]) this._storeGeo(key, new this.THREE.SphereGeometry(qr, ws, hs));
     return this.geometries[key];
   };
 
   AssetCache.prototype.ico = function (r, detail) {
     detail = detail || 0;
-    var key = 'ico_' + r + '_' + detail;
-    if (!this.geometries[key]) this._storeGeo(key, new this.THREE.IcosahedronGeometry(r, detail));
+    var qr = Math.max(0.02, qGeo(r));
+    var key = 'ico_' + qr + '_' + detail;
+    if (!this.geometries[key]) this._storeGeo(key, new this.THREE.IcosahedronGeometry(qr, detail));
     return this.geometries[key];
   };
 
   AssetCache.prototype.dodeca = function (r, detail) {
     detail = detail || 0;
-    var key = 'dod_' + r + '_' + detail;
-    if (!this.geometries[key]) this._storeGeo(key, new this.THREE.DodecahedronGeometry(r, detail));
+    var qr = Math.max(0.02, qGeo(r));
+    var key = 'dod_' + qr + '_' + detail;
+    if (!this.geometries[key]) this._storeGeo(key, new this.THREE.DodecahedronGeometry(qr, detail));
     return this.geometries[key];
   };
 
   AssetCache.prototype.ring = function (innerR, outerR, seg) {
     seg = seg || 20;
-    var key = 'ring_' + innerR + '_' + outerR + '_' + seg;
-    if (!this.geometries[key]) this._storeGeo(key, new this.THREE.RingGeometry(innerR, outerR, seg));
+    var qi = Math.max(0.02, qGeo(innerR));
+    var qo = Math.max(qi + 0.02, Math.max(0.02, qGeo(outerR)));
+    var key = 'ring_' + qi + '_' + qo + '_' + seg;
+    if (!this.geometries[key]) this._storeGeo(key, new this.THREE.RingGeometry(qi, qo, seg));
     return this.geometries[key];
   };
 
   // Triangular prism pitched roof (base at y=0, peak at y=height, ridge along Z axis)
   AssetCache.prototype.gableRoof = function (width, height, depth) {
-    var key = 'gable_' + width + '_' + height + '_' + depth;
+    var qw = Math.max(0.02, qGeo(width));
+    var qh = Math.max(0.02, qGeo(height));
+    var qd = Math.max(0.02, qGeo(depth));
+    var key = 'gable_' + qw + '_' + qh + '_' + qd;
     if (!this.geometries[key]) {
       var THREE = this.THREE;
       var shape = new THREE.Shape();
-      shape.moveTo(-width * 0.5, 0);
-      shape.lineTo(width * 0.5, 0);
-      shape.lineTo(0, height);
+      shape.moveTo(-qw * 0.5, 0);
+      shape.lineTo(qw * 0.5, 0);
+      shape.lineTo(0, qh);
       shape.closePath();
-      var geo = new THREE.ExtrudeGeometry(shape, { depth: depth, bevelEnabled: false });
-      geo.translate(0, 0, -depth * 0.5);
+      var geo = new THREE.ExtrudeGeometry(shape, { depth: qd, bevelEnabled: false });
+      geo.translate(0, 0, -qd * 0.5);
       geo.computeVertexNormals();
-      applyBoxRoofUVs(THREE, geo, width, height, depth, true);
+      applyBoxRoofUVs(THREE, geo, qw, qh, qd, true);
       this._storeGeo(key, geo);
     }
     return this.geometries[key];
@@ -911,15 +937,18 @@
 
   // 19th-century European 4-sided double-sloped Mansard roof (base at y=0, crown at y=h)
   AssetCache.prototype.mansardRoof = function (w, h, d) {
-    var key = 'mansard_' + w + '_' + h + '_' + d;
+    var qw = Math.max(0.02, qGeo(w));
+    var qh = Math.max(0.02, qGeo(h));
+    var qd = Math.max(0.02, qGeo(d));
+    var key = 'mansard_' + qw + '_' + qh + '_' + qd;
     if (!this.geometries[key]) {
       var THREE = this.THREE;
       var geo = new THREE.CylinderGeometry(0.68, 1.0, 1.0, 4, 1);
       geo.rotateY(Math.PI / 4);
-      geo.scale(w * 0.7071, h, d * 0.7071);
-      geo.translate(0, h * 0.5, 0);
+      geo.scale(qw * 0.7071, qh, qd * 0.7071);
+      geo.translate(0, qh * 0.5, 0);
       geo.computeVertexNormals();
-      applyBoxRoofUVs(THREE, geo, w, h, d, false);
+      applyBoxRoofUVs(THREE, geo, qw, qh, qd, false);
       this._storeGeo(key, geo);
     }
     return this.geometries[key];
@@ -956,12 +985,51 @@
     return m;
   }
 
+  function createUnitUpdateMatrix(THREE) {
+    var tmpScale = new THREE.Vector3();
+    return function unitUpdateMatrix() {
+      tmpScale.set(
+        this.scale.x * this._bsx,
+        this.scale.y * this._bsy,
+        this.scale.z * this._bsz
+      );
+      this.matrix.compose(this.position, this.quaternion, tmpScale);
+      this.matrixWorldNeedsUpdate = true;
+    };
+  }
+
+  function makeUnitMesh(THREE, unitUpdateFn, unitGeo, mat, sx, sy, sz, x, y, z, rx, ry, rz, castShadow) {
+    var m = new THREE.Mesh(unitGeo, mat);
+    m._bsx = Math.max(0.004, Math.abs(Number(sx) || 0.004));
+    m._bsy = Math.max(0.004, Math.abs(Number(sy) || 0.004));
+    m._bsz = Math.max(0.004, Math.abs(Number(sz) || 0.004));
+    m.updateMatrix = unitUpdateFn;
+    if (x || y || z) m.position.set(x || 0, y || 0, z || 0);
+    if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0);
+    m.castShadow = castShadow !== false;
+    m.receiveShadow = true;
+    return m;
+  }
+
   function createBuildingHelpers(THREE, cache) {
+    var unitUpdateFn = cache._unitUpdateFn || createUnitUpdateMatrix(THREE);
+    var unitBoxGeo = cache.box(1, 1, 1);
+    var unitGableGeo = cache.gableRoof(1, 1, 1);
+    var unitMansardGeo = cache.mansardRoof(1, 1, 1);
+
     function shadowMesh(geo, hex, opts) {
       var m = new THREE.Mesh(geo, cache.mat(hex, opts));
       m.castShadow = true;
       m.receiveShadow = true;
       return m;
+    }
+
+    function uMesh(unitGeo, sx, sy, sz, hex, opts) {
+      return makeUnitMesh(THREE, unitUpdateFn, unitGeo, cache.mat(hex, opts), sx, sy, sz, 0, 0, 0, 0, 0, 0, true);
+    }
+
+    function uBox(w, hh, d, mat, x, y, z, rx, ry, rz, castShadow) {
+      return makeUnitMesh(THREE, unitUpdateFn, unitBoxGeo, mat, w, hh, d, x, y, z, rx, ry, rz, castShadow);
     }
 
     var h = {
@@ -972,28 +1040,51 @@
         return cache.windowGlowMat;
       },
       box: function (w, hh, d, hex, opts) {
-        return shadowMesh(cache.box(w, hh, d), hex, opts);
+        if (opts && opts.transparent) {
+          return shadowMesh(cache.box(w, hh, d), hex, opts);
+        }
+        return uMesh(unitBoxGeo, w, hh, d, hex, opts);
       },
       cyl: function (rt, rb, hh, segs, hex, opts) {
         var co = (hh < 0.28 && Math.max(rt, rb) > 0.55 && (!opts || !opts.texRole))
           ? Object.assign({ texRole: 'wall_renaissance' }, opts || {})
           : opts;
-        return shadowMesh(cache.cyl(rt, rb, hh, segs || 8), hex, co);
+        if (co && co.transparent) {
+          return shadowMesh(cache.cyl(rt, rb, hh, segs || 8), hex, co);
+        }
+        var rTop = Math.max(0, Number(rt) || 0);
+        var rBot = Math.max(0, Number(rb) || 0);
+        var rMax = Math.max(rTop, rBot, 0.01);
+        var nrt = rTop <= 0 ? 0 : Math.max(0.02, Math.round((rTop / rMax) * 20) / 20);
+        var nrb = rBot <= 0 ? 0 : Math.max(0.02, Math.round((rBot / rMax) * 20) / 20);
+        return uMesh(cache.cyl(nrt, nrb, 1, segs || 8), rMax, hh, rMax, hex, co);
       },
       cone: function (r, hh, segs, hex, opts) {
-        return shadowMesh(cache.cone(r, hh, segs || 6), hex, opts);
+        if (opts && opts.transparent) {
+          return shadowMesh(cache.cone(r, hh, segs || 6), hex, opts);
+        }
+        return uMesh(cache.cone(1, 1, segs || 6), r, hh, r, hex, opts);
       },
       sphere: function (r, wSeg, hSeg, hex, opts) {
-        return shadowMesh(cache.sphere(r, wSeg || 8, hSeg || 6), hex, opts);
+        if (opts && opts.transparent) {
+          return shadowMesh(cache.sphere(r, wSeg || 8, hSeg || 6), hex, opts);
+        }
+        return uMesh(cache.sphere(1, wSeg || 8, hSeg || 6), r, r, r, hex, opts);
       },
       gableRoof: function (w, hh, d, hex, opts) {
         var defaultRole = isSlateRoofHex(hex) ? 'roof_mansard' : 'roof_terracotta';
         var ro = opts ? Object.assign({ flatShading: true, texRole: defaultRole }, opts) : { flatShading: true, texRole: defaultRole };
-        return shadowMesh(cache.gableRoof(w, hh, d), hex, ro);
+        if (ro && ro.transparent) {
+          return shadowMesh(cache.gableRoof(w, hh, d), hex, ro);
+        }
+        return uMesh(unitGableGeo, w, hh, d, hex, ro);
       },
       mansardRoof: function (w, hh, d, hex, opts) {
         var ro = opts ? Object.assign({ flatShading: true, texRole: 'roof_mansard' }, opts) : { flatShading: true, texRole: 'roof_mansard' };
-        return shadowMesh(cache.mansardRoof(w, hh, d), hex, ro);
+        if (ro && ro.transparent) {
+          return shadowMesh(cache.mansardRoof(w, hh, d), hex, ro);
+        }
+        return uMesh(unitMansardGeo, w, hh, d, hex, ro);
       },
       addHalfTimber: function (group, w, hh, d, yBase, timberHex) {
         var tMat = cache.mat(timberHex !== undefined ? timberHex : 0x523622);
@@ -1004,21 +1095,21 @@
           [-w * 0.5, d * 0.5], [w * 0.5, d * 0.5]
         ];
         for (var i = 0; i < corners.length; i++) {
-          group.add(makeMesh(THREE, cache.box(t, hh + 0.02, t), tMat, corners[i][0], cy, corners[i][1], 0, 0, 0, false));
+          group.add(uBox(t, hh + 0.02, t, tMat, corners[i][0], cy, corners[i][1], 0, 0, 0, false));
         }
-        group.add(makeMesh(THREE, cache.box(w + 0.05, t, d + 0.05), tMat, 0, yBase + hh - t * 0.45, 0, 0, 0, 0, false));
-        group.add(makeMesh(THREE, cache.box(w + 0.04, t * 0.85, d + 0.04), tMat, 0, yBase + t * 0.4, 0, 0, 0, 0, false));
+        group.add(uBox(w + 0.05, t, d + 0.05, tMat, 0, yBase + hh - t * 0.45, 0, 0, 0, 0, false));
+        group.add(uBox(w + 0.04, t * 0.85, d + 0.04, tMat, 0, yBase + t * 0.4, 0, 0, 0, 0, false));
         if (hh >= 0.72) {
-          group.add(makeMesh(THREE, cache.box(w + 0.04, t * 0.78, d + 0.04), tMat, 0, yBase + hh * 0.48, 0, 0, 0, 0, false));
+          group.add(uBox(w + 0.04, t * 0.78, d + 0.04, tMat, 0, yBase + hh * 0.48, 0, 0, 0, 0, false));
         }
         var diagLen = Math.min(w * 0.42, hh * 0.78);
         var fz = d * 0.5 + 0.012;
         var sides = [fz, -fz];
         for (var s = 0; s < 2; s++) {
           var zs = sides[s];
-          group.add(makeMesh(THREE, cache.box(t * 0.8, hh, t * 0.6), tMat, 0, cy, zs, 0, 0, 0, false));
-          group.add(makeMesh(THREE, cache.box(diagLen, t * 0.65, t * 0.55), tMat, -w * 0.27, cy, zs, 0, 0, 0.72, false));
-          group.add(makeMesh(THREE, cache.box(diagLen, t * 0.65, t * 0.55), tMat, w * 0.27, cy, zs, 0, 0, -0.72, false));
+          group.add(uBox(t * 0.8, hh, t * 0.6, tMat, 0, cy, zs, 0, 0, 0, false));
+          group.add(uBox(diagLen, t * 0.65, t * 0.55, tMat, -w * 0.27, cy, zs, 0, 0, 0.72, false));
+          group.add(uBox(diagLen, t * 0.65, t * 0.55, tMat, w * 0.27, cy, zs, 0, 0, -0.72, false));
         }
       },
       addWindow: function (group, x, y, z, rotY, w, hh, shutterHex, flowerHex) {
@@ -1028,21 +1119,21 @@
         wg.position.set(x, y, z);
         if (rotY) wg.rotation.y = rotY;
         var frameMat = cache.mat(0x4f3825);
-        wg.add(makeMesh(THREE, cache.box(ww + 0.07, wh + 0.07, 0.045), frameMat, 0, 0, 0, 0, 0, 0, false));
-        wg.add(makeMesh(THREE, cache.box(ww, wh, 0.055), cache.windowGlowMat, 0, 0, 0.008, 0, 0, 0, false));
-        wg.add(makeMesh(THREE, cache.box(0.024, wh, 0.02), frameMat, 0, 0, 0.036, 0, 0, 0, false));
-        wg.add(makeMesh(THREE, cache.box(ww, 0.024, 0.02), frameMat, 0, 0, 0.036, 0, 0, 0, false));
-        wg.add(makeMesh(THREE, cache.box(ww + 0.1, 0.042, 0.085), cache.mat(0x968e82), 0, -wh * 0.5 - 0.022, 0.025, 0, 0, 0, false));
+        wg.add(uBox(ww + 0.07, wh + 0.07, 0.045, frameMat, 0, 0, 0, 0, 0, 0, false));
+        wg.add(uBox(ww, wh, 0.055, cache.windowGlowMat, 0, 0, 0.008, 0, 0, 0, false));
+        wg.add(uBox(0.024, wh, 0.02, frameMat, 0, 0, 0.036, 0, 0, 0, false));
+        wg.add(uBox(ww, 0.024, 0.02, frameMat, 0, 0, 0.036, 0, 0, 0, false));
+        wg.add(uBox(ww + 0.1, 0.042, 0.085, cache.mat(0x968e82), 0, -wh * 0.5 - 0.022, 0.025, 0, 0, 0, false));
         if (shutterHex) {
           var sMat = cache.mat(shutterHex);
           var sw = ww * 0.42;
           var sx = ww * 0.5 + sw * 0.5 + 0.02;
-          wg.add(makeMesh(THREE, cache.box(sw, wh + 0.02, 0.03), sMat, -sx, 0, 0.022, 0, 0.16, 0, false));
-          wg.add(makeMesh(THREE, cache.box(sw, wh + 0.02, 0.03), sMat, sx, 0, 0.022, 0, -0.16, 0, false));
+          wg.add(uBox(sw, wh + 0.02, 0.03, sMat, -sx, 0, 0.022, 0, 0.16, 0, false));
+          wg.add(uBox(sw, wh + 0.02, 0.03, sMat, sx, 0, 0.022, 0, -0.16, 0, false));
         }
         if (flowerHex) {
-          wg.add(makeMesh(THREE, cache.box(ww + 0.04, 0.085, 0.1), cache.mat(0x6e4a2e), 0, -wh * 0.5 - 0.068, 0.06, 0, 0, 0, false));
-          wg.add(makeMesh(THREE, cache.box(ww, 0.055, 0.08), cache.mat(0x4a8742), 0, -wh * 0.5 - 0.022, 0.06, 0, 0, 0, false));
+          wg.add(uBox(ww + 0.04, 0.085, 0.1, cache.mat(0x6e4a2e), 0, -wh * 0.5 - 0.068, 0.06, 0, 0, 0, false));
+          wg.add(uBox(ww, 0.055, 0.08, cache.mat(0x4a8742), 0, -wh * 0.5 - 0.022, 0.06, 0, 0, 0, false));
           var fMat = cache.mat(flowerHex);
           for (var fi = -1; fi <= 1; fi++) {
             wg.add(makeMesh(THREE, cache.sphere(0.035, 5, 4), fMat, fi * ww * 0.3, -wh * 0.5 + 0.01, 0.07, 0, 0, 0, false));
@@ -1054,17 +1145,17 @@
         var dg = new THREE.Group();
         dg.position.set(x, y, z);
         if (rotY) dg.rotation.y = rotY;
-        dg.add(makeMesh(THREE, cache.box(0.36, 0.36, 0.42), cache.mat(wallHex || 0xf2e8d5), 0, 0, 0));
-        dg.add(makeMesh(THREE, cache.gableRoof(0.46, 0.24, 0.5), cache.mat(roofHex || 0x35485e, { flatShading: true }), 0, 0.18, 0));
-        dg.add(makeMesh(THREE, cache.box(0.24, 0.26, 0.04), cache.mat(0x4f3825), 0, -0.01, 0.2, 0, 0, 0, false));
-        dg.add(makeMesh(THREE, cache.box(0.19, 0.21, 0.045), cache.windowGlowMat, 0, -0.01, 0.205, 0, 0, 0, false));
+        dg.add(uBox(0.36, 0.36, 0.42, cache.mat(wallHex || 0xf2e8d5), 0, 0, 0));
+        dg.add(makeUnitMesh(THREE, unitUpdateFn, unitGableGeo, cache.mat(roofHex || 0x35485e, { flatShading: true }), 0.46, 0.24, 0.5, 0, 0.18, 0));
+        dg.add(uBox(0.24, 0.26, 0.04, cache.mat(0x4f3825), 0, -0.01, 0.2, 0, 0, 0, false));
+        dg.add(uBox(0.19, 0.21, 0.045, cache.windowGlowMat, 0, -0.01, 0.205, 0, 0, 0, false));
         group.add(dg);
       },
       addChimney: function (group, x, y, z, hh, brickHex, anim) {
         var ch = hh || 0.9;
         var bMat = cache.mat(brickHex || 0xa65842);
-        group.add(makeMesh(THREE, cache.box(0.26, ch, 0.26), bMat, x, y + ch * 0.5, z));
-        group.add(makeMesh(THREE, cache.box(0.34, 0.07, 0.34), cache.mat(0x9c9487), x, y + ch, z));
+        group.add(uBox(0.26, ch, 0.26, bMat, x, y + ch * 0.5, z));
+        group.add(uBox(0.34, 0.07, 0.34, cache.mat(0x9c9487), x, y + ch, z));
         group.add(makeMesh(THREE, cache.cyl(0.06, 0.07, 0.12, 6), cache.mat(0x824432), x, y + ch + 0.08, z));
         if (anim && anim.chimneys) {
           anim.chimneys.push({ x: x, y: y + ch + 0.15, z: z });
@@ -1079,14 +1170,16 @@
     var wood = cache.mat(0x9a6d42);
     var plank = cache.mat(0xb88c5a);
     var hh = 1.65;
+    var uFn = cache._unitUpdateFn || createUnitUpdateMatrix(THREE);
+    var uBoxG = cache.box(1, 1, 1);
     var posts = [[-r, -r], [r, -r], [-r, r], [r, r]];
     for (var i = 0; i < posts.length; i++) {
       parent.add(makeMesh(THREE, cache.cyl(0.04, 0.045, hh, 6), wood, posts[i][0], hh * 0.5, posts[i][1]));
     }
-    parent.add(makeMesh(THREE, cache.box(r * 2.1, 0.06, 0.14), plank, 0, 0.82, r));
-    parent.add(makeMesh(THREE, cache.box(r * 2.1, 0.06, 0.14), plank, 0, 0.82, -r));
-    parent.add(makeMesh(THREE, cache.box(0.14, 0.06, r * 2.1), plank, r, 1.32, 0));
-    parent.add(makeMesh(THREE, cache.box(0.14, 0.06, r * 2.1), plank, -r, 1.32, 0));
+    parent.add(makeUnitMesh(THREE, uFn, uBoxG, plank, r * 2.1, 0.06, 0.14, 0, 0.82, r));
+    parent.add(makeUnitMesh(THREE, uFn, uBoxG, plank, r * 2.1, 0.06, 0.14, 0, 0.82, -r));
+    parent.add(makeUnitMesh(THREE, uFn, uBoxG, plank, 0.14, 0.06, r * 2.1, r, 1.32, 0));
+    parent.add(makeUnitMesh(THREE, uFn, uBoxG, plank, 0.14, 0.06, r * 2.1, -r, 1.32, 0));
   }
 
   function buildFallbackBuilding(THREE, h, era) {
@@ -1116,9 +1209,12 @@
     var ironMat = cache.mat(0x2d3238, { metalness: 0.48, roughness: 0.45 });
     var flowerColors = [0xe05868, 0xf2c94c, 0xe87ea1];
 
+    var uFn = cache._unitUpdateFn || createUnitUpdateMatrix(THREE);
+    var uBoxG = cache.box(1, 1, 1);
+
     // Lv.2+: Warm stone front entry step / terrace edging
-    tierGroup.add(makeMesh(THREE, cache.box(r * 0.74, 0.09, 0.34), stoneMat, 0, 0.045, r * 0.70, 0, 0, 0, false));
-    tierGroup.add(makeMesh(THREE, cache.box(r * 0.56, 0.05, 0.22), stoneMat, 0, 0.025, r * 0.84, 0, 0, 0, false));
+    tierGroup.add(makeUnitMesh(THREE, uFn, uBoxG, stoneMat, r * 0.74, 0.09, 0.34, 0, 0.045, r * 0.70, 0, 0, 0, false));
+    tierGroup.add(makeUnitMesh(THREE, uFn, uBoxG, stoneMat, r * 0.56, 0.05, 0.22, 0, 0.025, r * 0.84, 0, 0, 0, false));
 
     // Lv.2+: Cute wooden flower planter boxes with colorful blooms along facade corners
     var planterXs = [-r * 0.52, r * 0.52];
@@ -1153,7 +1249,7 @@
       var roseMat = cache.mat(0xd94b6b);
 
       // Carved limestone prestige plinth trim
-      tierGroup.add(makeMesh(THREE, cache.cyl(r * 0.90, r * 0.96, 0.11, 10), limestoneMat, 0, 0.055, 0, 0, 0, 0, false));
+      tierGroup.add(makeUnitMesh(THREE, uFn, cache.cyl(0.94, 1.0, 1, 10), limestoneMat, r * 0.96, 0.11, r * 0.96, 0, 0.055, 0, 0, 0, 0, false));
 
       // Twin warm glowing brass portico globe streetlamps flanking front entrance
       var lampXs = [-r * 0.48, r * 0.48];
@@ -2062,21 +2158,36 @@
     var width = containerEl.clientWidth || 720;
     var height = containerEl.clientHeight || 480;
 
-    // 1. Quality Mode ('fast' on mobile by default, 'high' on desktop) & WebGLRenderer
+    // 1. Quality Mode ('fast' on mobile by default, 'high' on desktop) & Crash-Safe WebGLRenderer
     var isMobile = !!((global.matchMedia && global.matchMedia('(pointer: coarse)').matches) || global.innerWidth <= 768);
     this.isMobile = isMobile;
+    this.ultraLite = !!this.callbacks.ultraLite;
     var savedQuality = null;
     try {
       var rawQuality = global.localStorage && global.localStorage.getItem('tdv_gfx_quality_v1');
       if (rawQuality === 'fast' || rawQuality === 'high') savedQuality = rawQuality;
     } catch (e) {}
-    this.qualityMode = savedQuality || (this.isMobile ? 'fast' : 'high');
+    var forcedQuality = (this.callbacks.forceQualityMode === 'fast' || this.callbacks.forceQualityMode === 'high')
+      ? this.callbacks.forceQualityMode
+      : null;
+    if (this.ultraLite) {
+      this.qualityMode = 'fast';
+    } else {
+      this.qualityMode = forcedQuality || savedQuality || (this.isMobile ? 'fast' : 'high');
+    }
     this.isFastMode = this.qualityMode === 'fast';
-    this.pathTexSize = this.isFastMode ? 512 : 1024;
+    this.pathTexSize = this.ultraLite ? 256 : ((this.isFastMode || this.isMobile) ? 512 : 1024);
     this._contextLost = false;
+    this._renderedFrameCount = 0;
+    this._firstFramesNotified = false;
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this._maxPixelRatio = this.isFastMode ? 1.0 : (this.isMobile ? 1.25 : 2);
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: !this.isFastMode && !this.isMobile,
+      stencil: false,
+      powerPreference: (this.isFastMode || this.isMobile) ? 'default' : 'high-performance',
+      preserveDrawingBuffer: false
+    });
+    this._maxPixelRatio = this.isFastMode ? (this.ultraLite ? 0.85 : 1.0) : (this.isMobile ? 1.15 : 2);
     this.renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, this._maxPixelRatio));
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = !this.isFastMode;
@@ -2144,7 +2255,7 @@
     this._updateCameraPosition(1);
 
     // 4. Shared Asset Cache & Architectural Helpers
-    this.cache = new AssetCache(THREE, { fastMode: this.isFastMode });
+    this.cache = new AssetCache(THREE, { fastMode: this.isFastMode, ultraLite: this.ultraLite });
     this.helpers = createBuildingHelpers(THREE, this.cache);
 
     // 5. State tracking
@@ -2252,7 +2363,7 @@
 
     this.qualityMode = mode;
     this.isFastMode = mode === 'fast';
-    this._maxPixelRatio = this.isFastMode ? 1.0 : (this.isMobile ? 1.25 : 2);
+    this._maxPixelRatio = this.isFastMode ? (this.ultraLite ? 0.85 : 1.0) : (this.isMobile ? 1.15 : 2);
 
     if (this.renderer) {
       this.renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, this._maxPixelRatio));
@@ -2302,8 +2413,8 @@
     this.sunLight = new THREE.DirectionalLight(t.sunColor, t.sunIntensity * sunMul);
     this.sunLight.position.set(t.sunPos[0], t.sunPos[1], t.sunPos[2]);
     this.sunLight.castShadow = !this.isFastMode;
-    this.sunLight.shadow.mapSize.width = this.isMobile ? 1024 : 2048;
-    this.sunLight.shadow.mapSize.height = this.isMobile ? 1024 : 2048;
+    this.sunLight.shadow.mapSize.width = this.isMobile ? 512 : 2048;
+    this.sunLight.shadow.mapSize.height = this.isMobile ? 512 : 2048;
     this.sunLight.shadow.camera.near = 2;
     this.sunLight.shadow.camera.far = 140;
     var d = 50;
@@ -2386,8 +2497,8 @@
     this._paintFastInitialTerrainCanvas();
 
     this.pathMaskCanvas = document.createElement('canvas');
-    this.pathMaskCanvas.width = size;
-    this.pathMaskCanvas.height = size;
+    this.pathMaskCanvas.width = 1;
+    this.pathMaskCanvas.height = 1;
     this.pathMaskCtx = this.pathMaskCanvas.getContext('2d');
 
     this.terrainFinalCanvas = document.createElement('canvas');
@@ -2400,9 +2511,14 @@
     if (THREE.sRGBEncoding !== undefined) {
       this.terrainTexture.encoding = THREE.sRGBEncoding;
     }
+    if (this.isFastMode) {
+      this.terrainTexture.generateMipmaps = false;
+      this.terrainTexture.minFilter = THREE.LinearFilter;
+      this.terrainTexture.magFilter = THREE.LinearFilter;
+    }
     this.terrainTexture.anisotropy = this.isFastMode ? 1 : 4;
 
-    var segs = this.isFastMode ? 56 : TERRAIN_SEGMENTS;
+    var segs = this.ultraLite ? 32 : (this.isFastMode ? 44 : TERRAIN_SEGMENTS);
     var geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segs, segs);
     geo.rotateX(-Math.PI / 2);
 
@@ -2538,23 +2654,30 @@
     var grassSize = Math.max(64, Math.round(144 * texScale));
     var roadPatSize = Math.max(32, Math.round(64 * texScale));
 
-    // Offline / stalled image fallback: ensure single full blended pass runs if grass_meadow.png doesn't arrive
+    // Offline / stalled image fallback: ensure single full blended pass runs if grass_meadow.jpg doesn't arrive
     this._terrainFallbackTimer = global.setTimeout(function () {
       self._terrainFallbackTimer = null;
       if (self.destroyed || self._baseTerrainFullPainted) return;
       self._scheduleTerrainRecomposite(true);
     }, 300);
 
-    var specs = [
-      { key: 'grass',  url: 'assets/textures/grass_meadow.png' },
-      { key: 'cobble', url: 'assets/textures/road_cobble.png' },
-      { key: 'brick',  url: 'assets/textures/road_brick.png' },
-      { key: 'marble', url: 'assets/textures/road_marble.png' }
-    ];
+    var baseDir = this.isFastMode ? 'assets/textures/mobile/' : 'assets/textures/';
+    var specs = this.ultraLite
+      ? [
+          { key: 'grass',  url: baseDir + 'grass_meadow.jpg' },
+          { key: 'cobble', url: baseDir + 'road_cobble.jpg' }
+        ]
+      : [
+          { key: 'grass',  url: baseDir + 'grass_meadow.jpg' },
+          { key: 'cobble', url: baseDir + 'road_cobble.jpg' },
+          { key: 'brick',  url: baseDir + 'road_brick.jpg' },
+          { key: 'marble', url: baseDir + 'road_marble.jpg' }
+        ];
     for (var i = 0; i < specs.length; i++) {
       (function (sp) {
         var img = new Image();
         img.onload = function () {
+          img.onload = img.onerror = null;
           if (self.destroyed) return;
           if (sp.key === 'grass') {
             if (self._terrainFallbackTimer) {
@@ -2581,6 +2704,7 @@
           self._scheduleTerrainRecomposite(false);
         };
         img.onerror = function () {
+          img.onload = img.onerror = null;
           if (self.destroyed) return;
           if (sp.key === 'grass') {
             if (self._terrainFallbackTimer) {
@@ -3097,12 +3221,15 @@
   // -------------------------------------------------------------------------
   FoundationRendererV6.prototype._setupRiverAndBridge = function () {
     var THREE = this.THREE;
-    var geo = this.isFastMode
-      ? new THREE.PlaneGeometry(16.5, 112, 4, 48)
-      : new THREE.PlaneGeometry(16.5, 112, 10, 96);
+    var waterSegX = this.isFastMode ? 6 : 12;
+    var waterSegZ = this.ultraLite ? 32 : (this.isFastMode ? 48 : 96);
+    var riverPlaneW = 11.0;
+    var geo = new THREE.PlaneGeometry(riverPlaneW, 112, waterSegX, waterSegZ);
     geo.rotateX(-Math.PI / 2);
 
     var pos = geo.attributes.position;
+    var uvAttr = geo.attributes.uv;
+    var waterColors = new Float32Array(pos.count * 3);
     this._waterBaseY = new Float32Array(pos.count);
     for (var i = 0; i < pos.count; i++) {
       var localX = pos.getX(i);
@@ -3110,7 +3237,38 @@
       pos.setX(i, getRiverCenter(z) + localX);
       pos.setY(i, -0.08);
       this._waterBaseY[i] = -0.08;
+
+      var u = uvAttr ? uvAttr.getX(i) : clamp((localX / riverPlaneW) + 0.5, 0, 1);
+      var edge = Math.abs(u - 0.5) * 2;
+      var cr, cg, cb;
+      if (edge <= 0.25) {
+        // Deep center channel: rich deep cobalt-blue
+        cr = 0.54;
+        cg = 0.76;
+        cb = 0.88;
+      } else if (edge <= 0.45) {
+        // Deep-to-mid channel transition into clear Mediterranean river teal
+        var t1 = (edge - 0.25) / 0.20;
+        cr = lerp(0.54, 0.72, t1);
+        cg = lerp(0.76, 0.90, t1);
+        cb = lerp(0.88, 0.96, t1);
+      } else if (edge <= 0.65) {
+        // Mid-channel teal rising into warm sunlit shallow bank turquoise-emerald
+        var t2 = (edge - 0.45) / 0.20;
+        cr = lerp(0.72, 0.88, t2);
+        cg = lerp(0.90, 1.05, t2);
+        cb = lerp(0.96, 1.02, t2);
+      } else {
+        // Shallow bank edges: warm sunlit turquoise-emerald
+        cr = 0.88;
+        cg = 1.05;
+        cb = 1.02;
+      }
+      waterColors[i * 3] = cr;
+      waterColors[i * 3 + 1] = cg;
+      waterColors[i * 3 + 2] = cb;
     }
+    geo.setAttribute('color', new THREE.BufferAttribute(waterColors, 3));
     geo.computeVertexNormals();
 
     this.waterMat = this.isFastMode
@@ -3118,16 +3276,19 @@
           color: THEMES.day.waterColor,
           emissive: THEMES.day.waterEmissive,
           emissiveIntensity: 0.9,
+          vertexColors: true,
           transparent: true,
-          opacity: 0.84
+          opacity: 0.86
         })
-      : new THREE.MeshPhongMaterial({
+      : new THREE.MeshStandardMaterial({
           color: THEMES.day.waterColor,
           emissive: THEMES.day.waterEmissive,
-          specular: 0xdff6ff,
-          shininess: 85,
+          emissiveIntensity: 0.45,
+          roughness: 0.22,
+          metalness: 0.12,
+          vertexColors: true,
           transparent: true,
-          opacity: 0.84,
+          opacity: 0.86,
           flatShading: true
         });
 
@@ -3340,16 +3501,33 @@
     pairs.sort(function (p, q) { return p.dist - q.dist; });
 
     var deg = [], cnt = 0, era = this.currentEra || 1;
-    var maxInfill = this.isFastMode ? 55 : 90;
+    var maxInfill = this.ultraLite ? 14 : (this.isFastMode ? 32 : 85);
+    var uFn = c._unitUpdateFn || createUnitUpdateMatrix(THREE);
+    var uBoxG = c.box(1, 1, 1);
+    var uGableG = c.gableRoof(1, 1, 1);
+    var uMansardG = c.mansardRoof(1, 1, 1);
+    var addBox = function (w, bw, bh, bd, mat, x, y, z, sh) {
+      w.add(makeUnitMesh(THREE, uFn, uBoxG, mat, bw, bh, bd, x, y, z, 0, 0, 0, sh));
+    };
+    var addGable = function (w, gw, gh, gd, mat, x, y, z, ry, sh) {
+      w.add(makeUnitMesh(THREE, uFn, uGableG, mat, gw, gh, gd, x, y, z, 0, ry || 0, 0, sh));
+    };
+    var addMansard = function (w, mw, mh, md, mat, x, y, z, sh) {
+      w.add(makeUnitMesh(THREE, uFn, uMansardG, mat, mw, mh, md, x, y, z, 0, 0, 0, sh));
+    };
     var mW = [0xdcc9a8, 0xd4be9a, 0xe2d2b5], mR = [0xb55a38, 0xa14d30, 0xc26942];
     var fW = [0xdcb886, 0xd2a673, 0xe3c79b, 0xc99a67], fR = [0xc45534, 0xb2472a, 0xce623e];
     var pW = [0xdcd4c4, 0xd4cbb8, 0xe2dbd0, 0xd9c7aa];
 
-    var timberM = c.mat(0x523622);
-    var trunkM = c.mat(0x69472c);
-    var shM = c.mat(0x4f3824);
-    var shOliveM = c.mat(0x465c3b);
+    var timberM = c.mat(0x4c311e, { noTex: true });
+    var sillWoodM = c.mat(0x6e4a2e, { noTex: true });
+    var trunkM = c.mat(0x69472c, { noTex: true });
+    var shM = c.mat(0x4f3824, { noTex: true });
+    var shOliveM = c.mat(0x465c3b, { noTex: true });
+    var shTerraM = c.mat(0x8c4632, { noTex: true });
     var brickM = c.mat(0x9e5339, { texRole: 'wall_brick' });
+    var terraPotM = c.mat(0xb85232, { noTex: true });
+    var ridgeTileM = c.mat(0x8d3e24, { noTex: true });
     var stoneWallM = c.mat(0xbeb29c, { texRole: 'wall_renaissance' });
     var stoneCapM = c.mat(0xcfc4b0, { texRole: 'wall_renaissance' });
     var plinthM1 = c.mat(0x9e9482, { texRole: 'wall_renaissance' });
@@ -3357,9 +3535,11 @@
     var plinthM3 = c.mat(0xb8b0a0, { texRole: 'wall_haussmann' });
     var lgM = c.mat(0xc8bfb0, { texRole: 'wall_haussmann' });
     var ironM = c.mat(0x262d36, { metalness: 0.45, roughness: 0.45 });
+    var zincM = c.mat(0x6d7b89, { metalness: 0.35, roughness: 0.45 });
     var mnM = c.mat(0x344354, { flatShading: true, texRole: 'roof_mansard' });
-    var cyM1 = c.mat(0x32572d, { flatShading: true });
-    var cyM2 = c.mat(0x2a4b25, { flatShading: true });
+    var cyM1 = c.mat(0x284724, { flatShading: true, noTex: true });
+    var cyM2 = c.mat(0x32582c, { flatShading: true, noTex: true });
+    var cyM3 = c.mat(0x3d6834, { flatShading: true, noTex: true });
     var terraCapM = c.mat(0xc45534, { flatShading: true, texRole: 'roof_terracotta' });
 
     var buildCourtyardWall = function (w, sp, isRen, v) {
@@ -3367,25 +3547,26 @@
       var wingL = q2(Math.max(0.28, (sp - gateW) * 0.5));
       var wingZ = q2((gateW + wingL) * 0.5);
       var wallH = isRen ? 1.02 : 0.92;
-      w.add(makeMesh(THREE, c.box(0.30, wallH, wingL), stoneWallM, 0, wallH * 0.5, -wingZ));
-      w.add(makeMesh(THREE, c.box(0.30, wallH, wingL), stoneWallM, 0, wallH * 0.5, wingZ));
-      w.add(makeMesh(THREE, c.box(0.38, wallH + 0.24, 0.22), stoneCapM, 0, (wallH + 0.24) * 0.5, -0.36));
-      w.add(makeMesh(THREE, c.box(0.38, wallH + 0.24, 0.22), stoneCapM, 0, (wallH + 0.24) * 0.5, 0.36));
-      w.add(makeMesh(THREE, c.box(0.36, 0.20, q2(sp + 0.08)), stoneCapM, 0, wallH + 0.08, 0));
+      addBox(w, 0.30, wallH, wingL, stoneWallM, 0, wallH * 0.5, -wingZ);
+      addBox(w, 0.30, wallH, wingL, stoneWallM, 0, wallH * 0.5, wingZ);
+      addBox(w, 0.38, wallH + 0.24, 0.22, stoneCapM, 0, (wallH + 0.24) * 0.5, -0.36);
+      addBox(w, 0.38, wallH + 0.24, 0.22, stoneCapM, 0, (wallH + 0.24) * 0.5, 0.36);
+      addBox(w, 0.36, 0.20, q2(sp + 0.08), stoneCapM, 0, wallH + 0.08, 0);
       if (isRen) {
-        w.add(makeMesh(THREE, c.box(0.42, 0.10, q2(sp + 0.14)), terraCapM, 0, wallH + 0.22, 0, 0, 0, 0, false));
+        addBox(w, 0.42, 0.10, q2(sp + 0.14), terraCapM, 0, wallH + 0.22, 0, false);
       } else {
-        w.add(makeMesh(THREE, c.box(0.42, 0.14, 0.92), stoneCapM, 0, wallH + 0.24, 0, 0, 0, 0, false));
+        addBox(w, 0.42, 0.14, 0.92, stoneCapM, 0, wallH + 0.24, 0, false);
       }
       // Recessed oak gate & wrought-iron brace
-      w.add(makeMesh(THREE, c.box(0.12, wallH - 0.04, 0.58), timberM, 0, (wallH - 0.04) * 0.5, 0, 0, 0, 0, false));
-      w.add(makeMesh(THREE, c.box(0.16, 0.06, 0.54), ironM, 0, wallH * 0.52, 0, 0, 0, 0, false));
-      // 1 slender Mediterranean cypress tucked beside the courtyard wall
+      addBox(w, 0.12, wallH - 0.04, 0.58, timberM, 0, (wallH - 0.04) * 0.5, 0, false);
+      addBox(w, 0.16, 0.06, 0.54, ironM, 0, wallH * 0.52, 0, false);
+      // 1 sculpted 3-tier Mediterranean cypress tucked beside the courtyard wall
       var sideSign = v > 0.5 ? 1 : -1;
       var cx = sideSign * 0.44, cz = sideSign * Math.min(0.48, sp * 0.28);
       w.add(makeMesh(THREE, c.cyl(0.05, 0.08, 0.44, 6), trunkM, cx, 0.22, cz));
-      w.add(makeMesh(THREE, c.cone(0.28, 1.50, 6), cyM1, cx, 1.06, cz));
-      w.add(makeMesh(THREE, c.cone(0.19, 1.15, 6), cyM2, cx, 1.88, cz));
+      w.add(makeMesh(THREE, c.cone(0.30, 1.10, 6), cyM1, cx, 0.88, cz));
+      w.add(makeMesh(THREE, c.cone(0.22, 0.96, 6), cyM2, cx, 1.48, cz, 0, 0.5, 0));
+      w.add(makeMesh(THREE, c.cone(0.14, 0.78, 6), cyM3, cx, 1.98, cz, 0, 1.0, 0));
     };
 
     for (var pi = 0; pi < pairs.length && cnt < maxInfill; pi++) {
@@ -3400,21 +3581,56 @@
 
       if (era === 1) {
         if (p.dist <= 3.6) {
-          // Era 1: Cozy medieval Provençal half-timbered infill cottage
-          var mw = 1.06, mh = Math.round((1.15 + v * 0.35) * 10) / 10;
+          // Era 1: Handcrafted 4-sided Medieval Provençal half-timbered infill cottage
+          var mw = 1.06, mh = Math.round((1.16 + v * 0.34) * 10) / 10;
+          var roofW1 = q2(mw + 0.28), roofH1 = 0.56, roofD1 = q2(sp + 0.26);
           var nW1 = sp >= 1.5 ? 2 : 1;
-          w.add(makeMesh(THREE, c.box(q2(mw + 0.08), 0.28, q2(sp + 0.06)), plinthM1, 0, 0.06, 0));
-          w.add(makeMesh(THREE, c.box(mw, mh, sp), c.mat(mW[Math.floor(v * 3) % 3], { texRole: 'wall_medieval' }), 0, mh * 0.5, 0));
-          w.add(makeMesh(THREE, c.box(q2(mw + 0.05), 0.065, q2(sp + 0.04)), timberM, 0, mh * 0.52, 0, 0, 0, 0, false));
-          w.add(makeMesh(THREE, c.box(q2(mw + 0.06), 0.065, q2(sp + 0.05)), timberM, 0, mh - 0.04, 0, 0, 0, 0, false));
-          w.add(makeMesh(THREE, c.box(q2(mw + 0.05), mh, 0.065), timberM, 0, mh * 0.5, 0, 0, 0, 0, false));
-          w.add(makeMesh(THREE, c.gableRoof(q2(mw + 0.24), 0.54, q2(sp + 0.22)), c.mat(mR[Math.floor(v * 3) % 3], { flatShading: true, texRole: 'roof_terracotta' }), 0, mh, 0));
-          w.add(makeMesh(THREE, c.box(0.16, 0.36, 0.16), brickM, 0.18, mh + 0.40, sp * 0.18, 0, 0, 0, false));
+          var shutM1 = v > 0.5 ? shOliveM : shM;
+          // Stone foundation plinth + plaster body
+          addBox(w, q2(mw + 0.10), 0.30, q2(sp + 0.08), plinthM1, 0, 0.07, 0);
+          addBox(w, mw, mh, sp, c.mat(mW[Math.floor(v * 3) % 3], { texRole: 'wall_medieval' }), 0, mh * 0.5, 0);
+          // 4 dark oak corner timber posts + mid vertical posts + horizontal sill/belt/eave beams
+          for (var c1x = -1; c1x <= 1; c1x += 2) {
+            for (var c1z = -1; c1z <= 1; c1z += 2) {
+              addBox(w, 0.08, q2(mh + 0.04), 0.08, timberM, c1x * mw * 0.5, mh * 0.5, c1z * sp * 0.5, false);
+            }
+            addBox(w, 0.06, mh, 0.07, timberM, c1x * mw * 0.5, mh * 0.5, 0, false);
+          }
+          addBox(w, q2(mw + 0.06), 0.06, q2(sp + 0.06), timberM, 0, 0.22, 0, false);
+          addBox(w, q2(mw + 0.06), 0.06, q2(sp + 0.06), timberM, 0, mh * 0.52, 0, false);
+          addBox(w, q2(mw + 0.08), 0.06, q2(sp + 0.08), timberM, 0, mh - 0.04, 0, false);
+          // Overhanging eaves gable roof + eave fascia beams + roof ridge cap beam
+          addGable(w, roofW1, roofH1, roofD1, c.mat(mR[Math.floor(v * 3) % 3], { flatShading: true, texRole: 'roof_terracotta' }), 0, mh, 0);
+          addBox(w, 0.06, 0.06, roofD1, timberM, -(mw * 0.5 + 0.11), mh + 0.01, 0, false);
+          addBox(w, 0.06, 0.06, roofD1, timberM, (mw * 0.5 + 0.11), mh + 0.01, 0, false);
+          addBox(w, 0.10, 0.08, q2(roofD1 + 0.02), ridgeTileM, 0, mh + roofH1, 0, false);
+          // Gable-end attic dormer/vent windows + collar beam on ±Z ends
+          for (var gz1 = -1; gz1 <= 1; gz1 += 2) {
+            var gFaceZ1 = gz1 * (roofD1 * 0.5 + 0.01);
+            addBox(w, 0.76, 0.05, 0.04, timberM, 0, mh + 0.06, gFaceZ1, false);
+            addBox(w, 0.24, 0.24, 0.04, timberM, 0, mh + 0.22, gFaceZ1, false);
+            addBox(w, 0.16, 0.16, 0.05, c.windowGlowMat, 0, mh + 0.22, gFaceZ1 + gz1 * 0.008, false);
+            addBox(w, 0.28, 0.04, 0.06, sillWoodM, 0, mh + 0.09, gFaceZ1 + gz1 * 0.015, false);
+            // End-wall ground/upper window so all 4 sides stay detailed
+            var endZ1 = gz1 * (sp * 0.5 + 0.012);
+            addBox(w, 0.24, 0.26, 0.04, timberM, 0, mh * 0.68, endZ1, false);
+            addBox(w, 0.16, 0.18, 0.05, c.windowGlowMat, 0, mh * 0.68, endZ1 + gz1 * 0.008, false);
+            addBox(w, 0.28, 0.04, 0.06, sillWoodM, 0, mh * 0.68 - 0.14, endZ1 + gz1 * 0.018, false);
+          }
+          // Brick chimney with stone cap + terracotta pot
+          addBox(w, 0.18, 0.42, 0.18, brickM, 0.20, mh + 0.42, sp * 0.18, false);
+          addBox(w, 0.24, 0.06, 0.24, stoneCapM, 0.20, mh + 0.64, sp * 0.18, false);
+          w.add(makeMesh(THREE, c.cyl(0.05, 0.06, 0.12, 6), terraPotM, 0.20, mh + 0.72, sp * 0.18, 0, 0, 0, false));
+          // ±X facade windows with wooden shutters & projecting sills
           for (var wi1 = 0; wi1 < nW1; wi1++) {
             var wz1 = ((wi1 + 0.5) / nW1 - 0.5) * sp * 0.62;
+            var wy1 = mh * 0.72;
             for (var fs1 = -1; fs1 <= 1; fs1 += 2) {
-              w.add(makeMesh(THREE, c.box(0.03, 0.28, 0.24), timberM, fs1 * 0.54, mh * 0.72, wz1, 0, 0, 0, false));
-              w.add(makeMesh(THREE, c.box(0.035, 0.22, 0.16), c.windowGlowMat, fs1 * 0.548, mh * 0.72, wz1, 0, 0, 0, false));
+              addBox(w, 0.04, 0.28, 0.24, timberM, fs1 * 0.54, wy1, wz1, false);
+              addBox(w, 0.04, 0.20, 0.16, c.windowGlowMat, fs1 * 0.548, wy1, wz1, false);
+              addBox(w, 0.04, 0.26, 0.08, shutM1, fs1 * 0.552, wy1, wz1 - 0.14, false);
+              addBox(w, 0.04, 0.26, 0.08, shutM1, fs1 * 0.552, wy1, wz1 + 0.14, false);
+              addBox(w, 0.08, 0.04, 0.28, sillWoodM, fs1 * 0.56, wy1 - 0.15, wz1, false);
             }
           }
         } else {
@@ -3426,44 +3642,137 @@
           // Era 2 occasional Florentine stone courtyard arch wall + dark green Mediterranean cypress
           buildCourtyardWall(w, sp, true, v);
         } else {
-          // Era 2: 2–3 story Florentine ochre/sienna terracotta-roofed rowhouse
-          var fw = 1.16, fh = Math.round((1.55 + v * 0.70) * 10) / 10;
+          // Era 2: Handcrafted 4-sided 2–3 story Florentine Renaissance terracotta-roofed rowhouse
+          var fw = 1.16, fh = Math.round((1.56 + v * 0.68) * 10) / 10;
+          var roofW2 = q2(fw + 0.30), roofH2 = 0.56, roofD2 = q2(sp + 0.28);
           var nW2 = (sp >= 1.7 && !this.isFastMode) ? 3 : 2;
-          var shutM = v > 0.5 ? shOliveM : shM;
-          w.add(makeMesh(THREE, c.box(q2(fw + 0.08), 0.34, q2(sp + 0.06)), plinthM2, 0, 0.05, 0));
-          w.add(makeMesh(THREE, c.box(fw, fh, sp), c.mat(fW[Math.floor(v * 4) % 4], { texRole: 'wall_renaissance' }), 0, fh * 0.5, 0));
-          w.add(makeMesh(THREE, c.box(q2(fw + 0.08), 0.065, q2(sp + 0.06)), stoneCapM, 0, fh * 0.52, 0, 0, 0, 0, false));
-          w.add(makeMesh(THREE, c.gableRoof(q2(fw + 0.24), 0.54, q2(sp + 0.24)), c.mat(fR[Math.floor(v * 3) % 3], { flatShading: true, texRole: 'roof_terracotta' }), 0, fh, 0));
-          w.add(makeMesh(THREE, c.box(0.16, 0.34, 0.16), brickM, 0.20, fh + 0.42, -sp * 0.16, 0, 0, 0, false));
+          var shutM2 = v > 0.62 ? shOliveM : (v > 0.30 ? shTerraM : shM);
+          var wallMat2 = c.mat(fW[Math.floor(v * 4) % 4], { texRole: 'wall_renaissance' });
+          var roofMat2 = c.mat(fR[Math.floor(v * 3) % 3], { flatShading: true, texRole: 'roof_terracotta' });
+          // Stone plinth + ochre/sienna stucco body
+          addBox(w, q2(fw + 0.10), 0.34, q2(sp + 0.08), plinthM2, 0, 0.06, 0);
+          addBox(w, fw, fh, sp, wallMat2, 0, fh * 0.5, 0);
+          // Corner stone quoins / vertical pilasters + corner cornice capitals
+          for (var c2x = -1; c2x <= 1; c2x += 2) {
+            for (var c2z = -1; c2z <= 1; c2z += 2) {
+              addBox(w, 0.10, q2(fh + 0.02), 0.10, stoneCapM, c2x * fw * 0.5, fh * 0.5, c2z * sp * 0.5, false);
+              addBox(w, 0.14, 0.10, 0.14, stoneCapM, c2x * fw * 0.5, fh - 0.06, c2z * sp * 0.5, false);
+            }
+          }
+          // Stringcourse belt molding + classical cornice frieze under projecting eaves
+          addBox(w, q2(fw + 0.10), 0.07, q2(sp + 0.08), stoneCapM, 0, fh * 0.50, 0, false);
+          addBox(w, q2(fw + 0.14), 0.08, q2(sp + 0.12), stoneCapM, 0, fh - 0.04, 0, false);
+          // Projecting terracotta roof eaves + timber rafter shadow line + ridge cap tile
+          addGable(w, roofW2, roofH2, roofD2, roofMat2, 0, fh, 0);
+          addBox(w, 0.08, 0.05, roofD2, timberM, -(fw * 0.5 + 0.11), fh - 0.01, 0, false);
+          addBox(w, 0.08, 0.05, roofD2, timberM, (fw * 0.5 + 0.11), fh - 0.01, 0, false);
+          addBox(w, 0.12, 0.08, q2(roofD2 + 0.02), terraCapM, 0, fh + roofH2, 0, false);
+          // Warm attic pediment/gable detail + end facade windows on ±Z ends
+          for (var gz2 = -1; gz2 <= 1; gz2 += 2) {
+            var gFaceZ2 = gz2 * (roofD2 * 0.5 + 0.01);
+            addBox(w, q2(fw + 0.16), 0.06, 0.06, stoneCapM, 0, fh + 0.02, gFaceZ2, false);
+            addBox(w, 0.26, 0.22, 0.04, stoneCapM, 0, fh + 0.22, gFaceZ2, false);
+            addBox(w, 0.16, 0.14, 0.05, c.windowGlowMat, 0, fh + 0.22, gFaceZ2 + gz2 * 0.008, false);
+            var endZ2 = gz2 * (sp * 0.5 + 0.012);
+            addBox(w, 0.32, 0.30, 0.04, shutM2, 0, fh * 0.68, endZ2, false);
+            addBox(w, 0.18, 0.24, 0.05, c.windowGlowMat, 0, fh * 0.68, endZ2 + gz2 * 0.008, false);
+            addBox(w, 0.32, 0.05, 0.08, stoneCapM, 0, fh * 0.68 - 0.16, endZ2 + gz2 * 0.018, false);
+          }
+          // Pitched roof dormer on taller Florentine townhouses
+          if (fh >= 1.85) {
+            for (var df2 = -1; df2 <= 1; df2 += 2) {
+              addBox(w, 0.32, 0.28, 0.30, wallMat2, df2 * 0.28, fh + 0.22, 0, false);
+              addGable(w, 0.36, 0.18, 0.38, roofMat2, df2 * 0.28, fh + 0.36, 0, Math.PI * 0.5, false);
+              addBox(w, 0.04, 0.18, 0.16, c.windowGlowMat, df2 * 0.44, fh + 0.21, 0, false);
+            }
+          }
+          // Brick chimney with terracotta pot
+          addBox(w, 0.18, 0.38, 0.18, brickM, 0.20, fh + 0.44, -sp * 0.18, false);
+          addBox(w, 0.24, 0.06, 0.24, stoneCapM, 0.20, fh + 0.64, -sp * 0.18, false);
+          w.add(makeMesh(THREE, c.cyl(0.05, 0.06, 0.12, 6), terraPotM, 0.20, fh + 0.72, -sp * 0.18, 0, 0, 0, false));
+          // ±X facade windows with olive/terracotta shutters, stone lintels & projecting sills
           for (var wi2 = 0; wi2 < nW2; wi2++) {
-            var wz2 = ((wi2 + 0.5) / nW2 - 0.5) * sp * 0.72;
+            var wz2 = ((wi2 + 0.5) / nW2 - 0.5) * sp * 0.70;
+            var wy2 = fh * 0.68;
             for (var fs2 = -1; fs2 <= 1; fs2 += 2) {
-              w.add(makeMesh(THREE, c.box(0.03, 0.34, 0.30), shutM, fs2 * 0.59, fh * 0.68, wz2, 0, 0, 0, false));
-              w.add(makeMesh(THREE, c.box(0.035, 0.28, 0.17), c.windowGlowMat, fs2 * 0.598, fh * 0.68, wz2, 0, 0, 0, false));
-              if (fh >= 2.0) {
-                w.add(makeMesh(THREE, c.box(0.035, 0.26, 0.16), c.windowGlowMat, fs2 * 0.595, fh * 0.36, wz2, 0, 0, 0, false));
+              addBox(w, 0.04, 0.32, 0.09, shutM2, fs2 * 0.592, wy2, wz2 - 0.14, false);
+              addBox(w, 0.04, 0.32, 0.09, shutM2, fs2 * 0.592, wy2, wz2 + 0.14, false);
+              addBox(w, 0.04, 0.28, 0.16, c.windowGlowMat, fs2 * 0.596, wy2, wz2, false);
+              addBox(w, 0.07, 0.05, 0.28, stoneCapM, fs2 * 0.60, wy2 + 0.17, wz2, false);
+              addBox(w, 0.09, 0.05, 0.28, stoneCapM, fs2 * 0.605, wy2 - 0.16, wz2, false);
+              if (fh >= 1.95) {
+                var ly2 = fh * 0.34;
+                addBox(w, 0.04, 0.28, 0.08, shutM2, fs2 * 0.592, ly2, wz2 - 0.13, false);
+                addBox(w, 0.04, 0.28, 0.08, shutM2, fs2 * 0.592, ly2, wz2 + 0.13, false);
+                addBox(w, 0.04, 0.24, 0.15, c.windowGlowMat, fs2 * 0.596, ly2, wz2, false);
+                addBox(w, 0.08, 0.04, 0.26, stoneCapM, fs2 * 0.605, ly2 - 0.14, wz2, false);
               }
             }
           }
         }
       } else {
-        // Era 3: 3–4 story Parisian cream-limestone mansard block with Dresden sandstone variation
-        var pw = 1.28, ph = Math.round((2.35 + v * 0.60) * 10) / 10;
+        // Era 3: Handcrafted 4-sided 3–4 story Paris Haussmann / Dresden limestone mansard block
+        var pw = 1.28, ph = Math.round((2.36 + v * 0.60) * 10) / 10;
+        var mansardH = 0.66;
         var nW3 = (sp >= 1.7 && !this.isFastMode) ? 3 : 2;
-        w.add(makeMesh(THREE, c.box(q2(pw + 0.08), 0.38, q2(sp + 0.06)), plinthM3, 0, 0.05, 0));
-        w.add(makeMesh(THREE, c.box(pw, ph, sp), c.mat(pW[Math.floor(v * 4) % 4], { texRole: 'wall_haussmann' }), 0, ph * 0.5, 0));
-        w.add(makeMesh(THREE, c.mansardRoof(q2(pw + 0.16), 0.64, q2(sp + 0.16)), mnM, 0, ph, 0));
-        w.add(makeMesh(THREE, c.box(0.18, 0.34, 0.18), lgM, 0.22, ph + 0.68, sp * 0.14, 0, 0, 0, false));
-        w.add(makeMesh(THREE, c.cyl(0.05, 0.06, 0.12, 6), brickM, 0.22, ph + 0.89, sp * 0.14, 0, 0, 0, false));
-        for (var fl = 1; fl <= 3; fl++) w.add(makeMesh(THREE, c.box(q2(pw + 0.10), 0.065, q2(sp + 0.06)), lgM, 0, ph * fl * 0.33, 0, 0, 0, 0, false));
-        for (var ps = -1; ps <= 1; ps += 2) {
-          w.add(makeMesh(THREE, c.box(0.04, 0.12, q2(sp * 0.90)), ironM, ps * 0.68, ph * 0.40, 0, 0, 0, 0, false));
-          w.add(makeMesh(THREE, c.box(0.04, 0.12, q2(sp * 0.90)), ironM, ps * 0.68, ph * 0.73, 0, 0, 0, 0, false));
-          for (var pj = 0; pj < nW3; pj++) {
-            var pz = ((pj + 0.5) / nW3 - 0.5) * sp * 0.74;
-            w.add(makeMesh(THREE, c.box(0.035, 0.38, 0.18), c.windowGlowMat, ps * 0.655, ph * 0.50, pz, 0, 0, 0, false));
-            w.add(makeMesh(THREE, c.box(0.035, 0.38, 0.18), c.windowGlowMat, ps * 0.655, ph * 0.82, pz, 0, 0, 0, false));
+        var nD3 = sp >= 1.85 ? 2 : 1;
+        // Stone plinth + cream-limestone main block
+        addBox(w, q2(pw + 0.10), 0.40, q2(sp + 0.08), plinthM3, 0, 0.06, 0);
+        addBox(w, pw, ph, sp, c.mat(pW[Math.floor(v * 4) % 4], { texRole: 'wall_haussmann' }), 0, ph * 0.5, 0);
+        // Dressed stone corner pilasters
+        for (var c3x = -1; c3x <= 1; c3x += 2) {
+          for (var c3z = -1; c3z <= 1; c3z += 2) {
+            addBox(w, 0.12, q2(ph + 0.02), 0.12, lgM, c3x * pw * 0.5, ph * 0.5, c3z * sp * 0.5, false);
           }
+        }
+        // Horizontal floor stringcourses + projecting top cornice
+        addBox(w, q2(pw + 0.10), 0.06, q2(sp + 0.08), lgM, 0, ph * 0.33, 0, false);
+        addBox(w, q2(pw + 0.10), 0.06, q2(sp + 0.08), lgM, 0, ph * 0.66, 0, false);
+        addBox(w, q2(pw + 0.16), 0.08, q2(sp + 0.14), lgM, 0, ph - 0.03, 0, false);
+        // Double-sloped slate mansard roof + zinc roof ridge trim
+        addMansard(w, q2(pw + 0.16), mansardH, q2(sp + 0.16), mnM, 0, ph, 0);
+        addBox(w, q2(pw * 0.68), 0.06, q2(sp * 0.68), zincM, 0, ph + mansardH + 0.01, 0, false);
+        addBox(w, 0.06, 0.08, q2(sp * 0.66), zincM, 0, ph + mansardH + 0.06, 0, false);
+        // Parisian twin terracotta chimney pots atop limestone stack
+        addBox(w, 0.20, 0.36, 0.30, lgM, 0.22, ph + mansardH + 0.06, sp * 0.14, false);
+        addBox(w, 0.24, 0.05, 0.34, lgM, 0.22, ph + mansardH + 0.26, sp * 0.14, false);
+        w.add(makeMesh(THREE, c.cyl(0.04, 0.05, 0.14, 6), terraPotM, 0.22, ph + mansardH + 0.34, sp * 0.14 - 0.07, 0, 0, 0, false));
+        w.add(makeMesh(THREE, c.cyl(0.04, 0.05, 0.14, 6), terraPotM, 0.22, ph + mansardH + 0.34, sp * 0.14 + 0.07, 0, 0, 0, false));
+        // ±X facades: wrought-iron balconies, French windows with upper fanlight trim, and pitched mansard dormers
+        for (var ps = -1; ps <= 1; ps += 2) {
+          // Stone balcony ledges + wrought-iron railings on 2nd & 3rd floors
+          addBox(w, 0.14, 0.05, q2(sp * 0.92), lgM, ps * 0.67, ph * 0.35, 0, false);
+          addBox(w, 0.04, 0.14, q2(sp * 0.90), ironM, ps * 0.72, ph * 0.41, 0, false);
+          addBox(w, 0.14, 0.05, q2(sp * 0.92), lgM, ps * 0.67, ph * 0.68, 0, false);
+          addBox(w, 0.04, 0.14, q2(sp * 0.90), ironM, ps * 0.72, ph * 0.74, 0, false);
+          for (var pj = 0; pj < nW3; pj++) {
+            var pz = ((pj + 0.5) / nW3 - 0.5) * sp * 0.72;
+            // 2nd floor French window + upper fanlight transom & lintel trim
+            addBox(w, 0.04, 0.38, 0.18, c.windowGlowMat, ps * 0.655, ph * 0.49, pz, false);
+            addBox(w, 0.05, 0.06, 0.18, ironM, ps * 0.66, ph * 0.49 + 0.21, pz, false);
+            addBox(w, 0.07, 0.06, 0.26, lgM, ps * 0.665, ph * 0.49 + 0.26, pz, false);
+            // 3rd floor French window + upper fanlight transom & lintel trim
+            addBox(w, 0.04, 0.38, 0.18, c.windowGlowMat, ps * 0.655, ph * 0.81, pz, false);
+            addBox(w, 0.05, 0.06, 0.18, ironM, ps * 0.66, ph * 0.81 + 0.21, pz, false);
+            addBox(w, 0.07, 0.06, 0.26, lgM, ps * 0.665, ph * 0.81 + 0.26, pz, false);
+          }
+          // Pitched mansard dormer windows on both ±X slopes
+          for (var di3 = 0; di3 < nD3; di3++) {
+            var dz3 = nD3 === 1 ? 0 : (((di3 + 0.5) / nD3 - 0.5) * sp * 0.58);
+            addBox(w, 0.24, 0.32, 0.28, lgM, ps * 0.58, ph + 0.25, dz3, false);
+            addGable(w, 0.32, 0.16, 0.30, mnM, ps * 0.58, ph + 0.41, dz3, Math.PI * 0.5, false);
+            addBox(w, 0.04, 0.20, 0.16, c.windowGlowMat, ps * 0.70, ph + 0.24, dz3, false);
+          }
+        }
+        // ±Z end facades: French windows + lintel trim + Juliet iron rail so all 4 sides shine
+        for (var gz3 = -1; gz3 <= 1; gz3 += 2) {
+          var endZ3 = gz3 * (sp * 0.5 + 0.015);
+          addBox(w, 0.18, 0.36, 0.04, c.windowGlowMat, 0, ph * 0.50, endZ3, false);
+          addBox(w, 0.26, 0.06, 0.06, lgM, 0, ph * 0.50 + 0.22, endZ3 + gz3 * 0.01, false);
+          addBox(w, 0.30, 0.12, 0.04, ironM, 0, ph * 0.41, endZ3 + gz3 * 0.03, false);
+          addBox(w, 0.18, 0.36, 0.04, c.windowGlowMat, 0, ph * 0.81, endZ3, false);
+          addBox(w, 0.26, 0.06, 0.06, lgM, 0, ph * 0.81 + 0.22, endZ3 + gz3 * 0.01, false);
+          addBox(w, 0.30, 0.12, 0.04, ironM, 0, ph * 0.73, endZ3 + gz3 * 0.03, false);
         }
       }
       grp.add(w);
@@ -3593,18 +3902,30 @@
     this.scene.add(this._propsBatchGroup);
     this._propsBatchGeos = [];
 
-    var trunkMat = cache.mat(0x69472c);
-    var pineGreens = [0x36693a, 0x3f7540, 0x2c5932, 0x457d42];
-    var oakGreens = [0x568a40, 0x679a48, 0x4b7c39, 0x76a14f];
-    var cypressGreens = [0x32572d, 0x2a4b25];
-    var cypressSpecs = [
-      { r1: 0.35, h1: 1.28, y1: 0.96, r2: 0.27, h2: 1.08, y2: 1.60, r3: 0.17, h3: 0.88, y3: 2.08 },
-      { r1: 0.39, h1: 1.48, y1: 1.08, r2: 0.30, h2: 1.26, y2: 1.82, r3: 0.19, h3: 1.00, y3: 2.40 },
-      { r1: 0.42, h1: 1.68, y1: 1.18, r2: 0.33, h2: 1.42, y2: 2.04, r3: 0.21, h3: 1.12, y3: 2.70 }
+    var trunkMat = cache.mat(0x69472c, { flatShading: true, noTex: true });
+    var pineTierMats = [
+      cache.mat(0x2b522e, { flatShading: true, noTex: true }),
+      cache.mat(0x3a693b, { flatShading: true, noTex: true }),
+      cache.mat(0x4d7e4a, { flatShading: true, noTex: true })
     ];
-    var maxTrees = this.isFastMode ? 150 : 300;
-    var maxRocks = this.isFastMode ? 36 : 80;
-    var maxBushes = this.isFastMode ? 24 : 64;
+    var oakTierMats = [
+      cache.mat(0x46763f, { flatShading: true, noTex: true }),
+      cache.mat(0x568a4b, { flatShading: true, noTex: true }),
+      cache.mat(0x679c56, { flatShading: true, noTex: true })
+    ];
+    var cypressTierMats = [
+      cache.mat(0x284724, { flatShading: true, noTex: true }),
+      cache.mat(0x32582c, { flatShading: true, noTex: true }),
+      cache.mat(0x3d6834, { flatShading: true, noTex: true })
+    ];
+    var cypressSpecs = [
+      { r1: 0.36, h1: 1.18, y1: 0.90, r2: 0.27, h2: 1.06, y2: 1.56, r3: 0.16, h3: 0.86, y3: 2.10 },
+      { r1: 0.40, h1: 1.36, y1: 1.02, r2: 0.30, h2: 1.22, y2: 1.76, r3: 0.18, h3: 0.98, y3: 2.38 },
+      { r1: 0.43, h1: 1.54, y1: 1.12, r2: 0.32, h2: 1.38, y2: 1.98, r3: 0.20, h3: 1.10, y3: 2.68 }
+    ];
+    var maxTrees = this.ultraLite ? 64 : (this.isFastMode ? 110 : 300);
+    var maxRocks = this.ultraLite ? 18 : (this.isFastMode ? 36 : 80);
+    var maxBushes = this.ultraLite ? 14 : (this.isFastMode ? 24 : 64);
     var oakDetail = this.isFastMode ? 0 : 1;
     var pineSegs = this.isFastMode ? 6 : 7;
 
@@ -3637,33 +3958,37 @@
       var colorSeed = rand();
 
       if (kind < 0.30) {
+        // Sculpted Mediterranean / Alpine Pine: tapered bark trunk + 3 flared overlapping foliage tiers
         treeType = 'pine';
-        var pm = cache.mat(pineGreens[Math.floor(rand() * pineGreens.length)], { flatShading: true });
-        tg.add(makeMesh(THREE, cache.cyl(0.11, 0.18, 0.75, 6), trunkMat, 0, 0.36, 0));
-        var c1 = makeMesh(THREE, cache.cone(0.76, 1.15, pineSegs), pm, 0, 1.05, 0);
-        var c2 = makeMesh(THREE, cache.cone(0.58, 0.98, pineSegs), pm, 0, 1.68, 0);
-        var c3 = makeMesh(THREE, cache.cone(0.36, 0.72, pineSegs), pm, 0, 2.22, 0);
+        tg.add(makeMesh(THREE, cache.cyl(0.09, 0.18, 0.80, 6), trunkMat, 0, 0.38, 0));
+        tg.add(makeMesh(THREE, cache.cyl(0.15, 0.24, 0.18, 6), trunkMat, 0, 0.09, 0));
+        var c1 = makeMesh(THREE, cache.cone(0.84, 1.06, pineSegs), pineTierMats[0], 0, 0.98, 0);
+        var c2 = makeMesh(THREE, cache.cone(0.64, 0.96, pineSegs), pineTierMats[1], 0, 1.56, 0, 0, 0.45, 0);
+        var c3 = makeMesh(THREE, cache.cone(0.42, 0.78, pineSegs), pineTierMats[2], 0, 2.12, 0, 0, 0.9, 0);
         tg.add(c1); tg.add(c2); tg.add(c3);
         foliageMeshes.push(c1, c2, c3);
       } else if (kind < 0.74) {
+        // Sculpted European Oak / Plane Tree: tapered trunk + root flare + 3-cluster organic canopy
         treeType = 'oak';
-        var om = cache.mat(oakGreens[Math.floor(rand() * oakGreens.length)], { flatShading: true });
-        tg.add(makeMesh(THREE, cache.cyl(0.13, 0.21, 0.95, 6), trunkMat, 0, 0.46, 0));
-        var o1 = makeMesh(THREE, cache.ico(0.74, oakDetail), om, 0, 1.50, 0);
-        var o2 = makeMesh(THREE, cache.ico(0.54, oakDetail), om, 0.46, 1.30, 0.22);
-        var o3 = makeMesh(THREE, cache.ico(0.50, oakDetail), om, -0.40, 1.34, -0.25);
+        tg.add(makeMesh(THREE, cache.cyl(0.11, 0.20, 0.96, 6), trunkMat, 0, 0.48, 0));
+        tg.add(makeMesh(THREE, cache.cyl(0.18, 0.30, 0.24, 6), trunkMat, 0, 0.12, 0));
+        var o1 = makeMesh(THREE, cache.ico(0.72, 0), oakTierMats[0], 0, 1.24, 0);
+        o1.scale.set(1.20, 0.72, 1.14);
+        var o2 = makeMesh(THREE, cache.ico(0.68, oakDetail), oakTierMats[1], -0.14, 1.64, -0.08);
+        o2.scale.set(1.04, 0.94, 1.00);
+        var o3 = makeMesh(THREE, cache.ico(0.50, 0), oakTierMats[2], 0.44, 1.52, 0.24);
+        o3.scale.set(1.06, 0.88, 1.02);
         tg.add(o1); tg.add(o2); tg.add(o3);
         foliageMeshes.push(o1, o2, o3);
       } else {
+        // Sculpted Slender Mediterranean Cypress: layered 3-tier dark-olive spire tapering to a fine tip
         treeType = 'cypress';
         scale = 0.96 + rand() * 0.10;
         var cs = cypressSpecs[Math.floor(rand() * cypressSpecs.length)];
-        var cmBase = cache.mat(cypressGreens[Math.floor(rand() * cypressGreens.length)], { flatShading: true });
-        var cmTop = cache.mat(cypressGreens[colorSeed < 0.5 ? 1 : 0], { flatShading: true });
-        tg.add(makeMesh(THREE, cache.cyl(0.07, 0.11, 0.56, 6), trunkMat, 0, 0.28, 0));
-        var cy1 = makeMesh(THREE, cache.cone(cs.r1, cs.h1, pineSegs), cmBase, 0, cs.y1, 0);
-        var cy2 = makeMesh(THREE, cache.cone(cs.r2, cs.h2, pineSegs), cmTop, 0, cs.y2, 0);
-        var cy3 = makeMesh(THREE, cache.cone(cs.r3, cs.h3, pineSegs), cmBase, 0, cs.y3, 0);
+        tg.add(makeMesh(THREE, cache.cyl(0.06, 0.11, 0.54, 6), trunkMat, 0, 0.26, 0));
+        var cy1 = makeMesh(THREE, cache.cone(cs.r1, cs.h1, pineSegs), cypressTierMats[0], 0, cs.y1, 0);
+        var cy2 = makeMesh(THREE, cache.cone(cs.r2, cs.h2, pineSegs), cypressTierMats[1], 0, cs.y2, 0, 0, 0.5, 0);
+        var cy3 = makeMesh(THREE, cache.cone(cs.r3, cs.h3, pineSegs), cypressTierMats[2], 0, cs.y3, 0, 0, 1.0, 0);
         tg.add(cy1); tg.add(cy2); tg.add(cy3);
         foliageMeshes.push(cy1, cy2, cy3);
       }
@@ -4554,7 +4879,7 @@
   // -------------------------------------------------------------------------
   FoundationRendererV6.prototype._syncShips = function (ships) {
     var seen = {};
-    var maxS = this.isFastMode ? Math.min(2, ships.length) : ships.length;
+    var maxS = this.ultraLite ? Math.min(1, ships.length) : (this.isFastMode ? Math.min(2, ships.length) : ships.length);
     for (var i = 0; i < maxS; i++) {
       var s = ships[i];
       var sid = String(s.id !== undefined ? s.id : ('ship_' + i));
@@ -4898,7 +5223,7 @@
 
   FoundationRendererV6.prototype._syncVillagers = function (villagers) {
     var seen = {};
-    var maxV = this.isFastMode ? Math.min(14, villagers.length) : villagers.length;
+    var maxV = this.ultraLite ? Math.min(8, villagers.length) : (this.isFastMode ? Math.min(14, villagers.length) : villagers.length);
     for (var i = 0; i < maxV; i++) {
       var v = villagers[i];
       var vid = String(v.id !== undefined ? v.id : (v.uid !== undefined ? v.uid : i));
@@ -5137,7 +5462,7 @@
 
   FoundationRendererV6.prototype._syncVehicles = function (vehicles) {
     var seen = {};
-    var maxVeh = this.isFastMode ? Math.min(3, vehicles.length) : vehicles.length;
+    var maxVeh = this.ultraLite ? Math.min(2, vehicles.length) : (this.isFastMode ? Math.min(3, vehicles.length) : vehicles.length);
     for (var i = 0; i < maxVeh; i++) {
       var v = vehicles[i];
       var vid = String(v.id !== undefined ? v.id : ('veh_' + i));
@@ -5341,7 +5666,7 @@
   };
 
   FoundationRendererV6.prototype._spawnSmokePuff = function (x, y, z) {
-    var maxSmoke = this.isFastMode ? 35 : 130;
+    var maxSmoke = this.ultraLite ? 16 : (this.isFastMode ? 35 : 130);
     if (this.particles.length > maxSmoke) return;
     var mat = this.cache.mat(0xf5f2eb, { transparent: true, opacity: 0.52, roughness: 1.0 });
     var m = new this.THREE.Mesh(this.cache.ico(0.15, 0), mat);
@@ -5367,32 +5692,42 @@
     if (!SEASON_FOLIAGE_PALETTES[season]) season = 'spring';
     this.currentSeason = season;
 
-    var pal = SEASON_FOLIAGE_PALETTES[season];
     var cache = this.cache;
-    var pineFrostMat = season === 'winter' ? cache.mat(0x5a7870, { flatShading: true }) : null;
-    var snowTopMat = season === 'winter' ? cache.mat(0xeef5fa, { flatShading: true }) : null;
+    var fOpt = { flatShading: true, noTex: true };
+    var pineSpring = [cache.mat(0x2b522e, fOpt), cache.mat(0x3a693b, fOpt), cache.mat(0x4d7e4a, fOpt)];
+    var oakSpring = [cache.mat(0x46763f, fOpt), cache.mat(0x568a4b, fOpt), cache.mat(0x679c56, fOpt)];
+    var cypressSpring = [cache.mat(0x284724, fOpt), cache.mat(0x32582c, fOpt), cache.mat(0x3d6834, fOpt)];
+
+    var sakuraBlossom = [cache.mat(0xf29eb8, fOpt), cache.mat(0xf7b7cc, fOpt), cache.mat(0xfce0ea, fOpt)];
+    var sakuraGreen = [cache.mat(0x538e4c, fOpt), cache.mat(0x66a35c, fOpt), cache.mat(0x7cb86e, fOpt)];
+    var autumnCrimson = [cache.mat(0xb83b28, fOpt), cache.mat(0xd96b27, fOpt), cache.mat(0xe3a832, fOpt)];
+    var autumnGold = [cache.mat(0xa85824, fOpt), cache.mat(0xc9822b, fOpt), cache.mat(0xe8b53a, fOpt)];
+    var winterEvergreen = [cache.mat(0x44625b, fOpt), cache.mat(0xc7d8e4, fOpt), cache.mat(0xeef5fa, fOpt)];
+    var winterOak = [cache.mat(0xc7d8e4, fOpt), cache.mat(0xdce8f0, fOpt), cache.mat(0xeef5fa, fOpt)];
 
     for (var i = 0; i < this.trees.length; i++) {
       var tree = this.trees[i];
       var meshes = tree.foliageMeshes;
       if (!meshes || !meshes.length) continue;
-      var idx = Math.floor((tree.colorSeed || 0) * pal.length) % pal.length;
-      var mat = cache.mat(pal[idx], { flatShading: true });
+      var seed = tree.colorSeed || 0;
+      var trio;
 
-      if (season === 'winter' && (tree.treeType === 'pine' || tree.treeType === 'cypress') && meshes.length >= 3) {
-        meshes[0].material = pineFrostMat;
-        meshes[1].material = mat;
-        meshes[2].material = snowTopMat;
-      } else if ((season === 'spring' || season === 'autumn') && tree.treeType === 'cypress') {
-        var cyHex = ((tree.colorSeed || 0) < 0.5) ? 0x32572d : 0x2a4b25;
-        var cyMat = cache.mat(cyHex, { flatShading: true });
-        for (var cj = 0; cj < meshes.length; cj++) {
-          meshes[cj].material = cyMat;
-        }
+      if (season === 'spring') {
+        trio = tree.treeType === 'pine' ? pineSpring : (tree.treeType === 'cypress' ? cypressSpring : oakSpring);
+      } else if (season === 'sakura') {
+        if (tree.treeType === 'cypress') trio = cypressSpring;
+        else if (tree.treeType === 'pine') trio = pineSpring;
+        else trio = seed > 0.8 ? sakuraGreen : sakuraBlossom;
+      } else if (season === 'autumn') {
+        if (tree.treeType === 'cypress') trio = cypressSpring;
+        else if (tree.treeType === 'pine') trio = pineSpring;
+        else trio = seed < 0.5 ? autumnCrimson : autumnGold;
       } else {
-        for (var j = 0; j < meshes.length; j++) {
-          meshes[j].material = mat;
-        }
+        trio = (tree.treeType === 'pine' || tree.treeType === 'cypress') ? winterEvergreen : winterOak;
+      }
+
+      for (var j = 0; j < meshes.length; j++) {
+        meshes[j].material = trio[Math.min(j, trio.length - 1)];
       }
     }
 
@@ -5438,7 +5773,7 @@
       );
     }
 
-    var count = this.isFastMode ? 24 : 56;
+    var count = this.ultraLite ? 12 : (this.isFastMode ? 24 : 56);
     var cx = this.panX || 0;
     var cz = this.panZ || 0;
     for (var i = 0; i < count; i++) {
@@ -5778,13 +6113,19 @@
     this._onContextLost = function (e) {
       if (e && typeof e.preventDefault === 'function') e.preventDefault();
       self._contextLost = true;
+      if (typeof self.callbacks.onContextLost === 'function') {
+        try { self.callbacks.onContextLost(e); } catch (cbErr) {}
+      }
     };
 
-    this._onContextRestored = function () {
+    this._onContextRestored = function (e) {
       self._contextLost = false;
       self._cityBatchDirty = true;
       self._shadowDirty = true;
       if (self.terrainTexture) self.terrainTexture.needsUpdate = true;
+      if (typeof self.callbacks.onContextRestored === 'function') {
+        try { self.callbacks.onContextRestored(e); } catch (cbErr) {}
+      }
     };
 
     this.canvas.addEventListener('webglcontextlost', this._onContextLost, false);
@@ -6343,6 +6684,18 @@
         this._rebuildCityStaticBatch();
       }
       this.renderer.render(this.scene, this.camera);
+      this._renderedFrameCount++;
+      if (!this._firstFramesNotified && this._renderedFrameCount >= 2) {
+        this._firstFramesNotified = true;
+        if (typeof this.callbacks.onFirstFramesReady === 'function') {
+          try {
+            this.callbacks.onFirstFramesReady({
+              qualityMode: this.qualityMode,
+              ultraLite: this.ultraLite
+            });
+          } catch (cbErr) {}
+        }
+      }
     }
     this._renderOverlay2D(dt);
   };
@@ -6406,7 +6759,7 @@
   // Resize & Cleanup
   // -------------------------------------------------------------------------
   FoundationRendererV6.prototype._syncOverlaySize = function (w, h) {
-    var dpr = Math.min(global.devicePixelRatio || 1, this._maxPixelRatio || 2);
+    var dpr = this.isFastMode ? 1 : Math.min(global.devicePixelRatio || 1, this.isMobile ? 1.25 : 2);
     this.overlayWidth = w;
     this.overlayHeight = h;
     this.overlayCanvas.width = Math.max(1, Math.floor(w * dpr));
@@ -6431,8 +6784,10 @@
       calls: info && info.render ? info.render.calls : 0,
       triangles: info && info.render ? info.render.triangles : 0,
       geometries: info && info.memory ? info.memory.geometries : 0,
+      textures: info && info.memory ? (info.memory.textures || 0) : 0,
       programs: info && info.programs ? info.programs.length : 0,
       qualityMode: this.qualityMode,
+      ultraLite: this.ultraLite,
       shadowsEnabled: !!(this.renderer && this.renderer.shadowMap && this.renderer.shadowMap.enabled),
       cityBatchMeshes: this._cityStaticBatchGroup ? this._cityStaticBatchGroup.children.length : 0,
       forestBatchMeshes: this._forestBatchGroup ? this._forestBatchGroup.children.length : 0,
@@ -6530,6 +6885,14 @@
 
     this.cache.dispose();
     this.renderer.dispose();
+
+    this._grassPatternCanvas = null;
+    this._nanoRoadPatterns = {};
+    this._roadPatterns = null;
+    if (this._pathScratchCanvas) { this._pathScratchCanvas.width = 0; this._pathScratchCanvas.height = 0; this._pathScratchCanvas = null; this._pathScratchCtx = null; }
+    if (this.terrainBaseCanvas) { this.terrainBaseCanvas.width = 0; this.terrainBaseCanvas.height = 0; this.terrainBaseCanvas = null; }
+    if (this.terrainFinalCanvas) { this.terrainFinalCanvas.width = 0; this.terrainFinalCanvas.height = 0; this.terrainFinalCanvas = null; this.terrainFinalCtx = null; }
+    if (this.pathMaskCanvas) { this.pathMaskCanvas.width = 0; this.pathMaskCanvas.height = 0; this.pathMaskCanvas = null; this.pathMaskCtx = null; }
 
     if (this.canvas.parentNode) this.canvas.parentNode.removeChild(this.canvas);
     if (this.overlayCanvas.parentNode) this.overlayCanvas.parentNode.removeChild(this.overlayCanvas);

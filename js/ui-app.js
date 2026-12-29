@@ -2042,6 +2042,41 @@
     }
 
     var GFX_QUALITY_STORAGE_KEY = 'tdv_gfx_quality_v1';
+    var BOOT_GUARD_KEY = 'tdv_boot_guard_v1';
+    var bootUltraLiteActive = false;
+    var bootGuardSettled = false;
+
+    function readBootGuard() {
+      try {
+        if (!window.localStorage) return null;
+        var raw = window.localStorage.getItem(BOOT_GUARD_KEY);
+        if (!raw) return null;
+        var parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? parsed : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function writeBootGuard(data) {
+      try {
+        if (window.localStorage) {
+          window.localStorage.setItem(BOOT_GUARD_KEY, JSON.stringify(data));
+        }
+      } catch (_) {}
+    }
+
+    function clearBootGuard() {
+      try {
+        if (window.localStorage) {
+          window.localStorage.removeItem(BOOT_GUARD_KEY);
+        }
+      } catch (_) {}
+    }
+
+    function isUltraLiteActive() {
+      return !!(renderer && (typeof renderer.ultraLite === 'boolean' ? renderer.ultraLite : bootUltraLiteActive));
+    }
 
     function getGfxQualityMode() {
       if (renderer && typeof renderer.getQualityMode === 'function') {
@@ -2060,6 +2095,14 @@
     function syncGfxQualityUi() {
       var btn = $('tv6-btn-gfx-quality');
       if (!btn) return;
+      if (isUltraLiteActive()) {
+        btn.textContent = '🛡️ 초경량 안전';
+        btn.setAttribute('data-quality', 'ultra-lite');
+        btn.setAttribute('aria-pressed', 'false');
+        btn.classList.remove('is-active');
+        btn.title = '초경량 안전 모드 실행 중 · 클릭하여 일반 쾌적 모드로 복귀';
+        return;
+      }
       var mode = getGfxQualityMode();
       var isHigh = mode === 'high';
       btn.textContent = isHigh ? '✨ 고화질' : '⚡ 쾌적 화질';
@@ -4464,15 +4507,43 @@
         mobileBgmBtn.addEventListener('click', handleBgmToggle);
       }
 
-      // Graphics Quality Toggle (Fast / High Shadows)
+      // Graphics Quality Toggle (Fast / High Shadows / Ultra-Lite Safe Recovery)
       var gfxQualityBtn = $('tv6-btn-gfx-quality');
       if (gfxQualityBtn) {
         gfxQualityBtn.addEventListener('click', function () {
+          if (isUltraLiteActive()) {
+            clearBootGuard();
+            try {
+              if (window.localStorage) window.localStorage.setItem(GFX_QUALITY_STORAGE_KEY, 'fast');
+            } catch (_) {}
+            if (renderer && typeof renderer.setQualityMode === 'function') {
+              try { renderer.setQualityMode('fast'); } catch (_) {}
+            }
+            if (sim && typeof sim.saveToStorage === 'function') {
+              try { sim.saveToStorage(); } catch (_) {}
+            }
+            bootUltraLiteActive = false;
+            showToast('⚡ 일반 쾌적 화질 모드로 전환합니다...', 'info');
+            setTimeout(function () {
+              if (location.search && location.search.indexOf('safe=1') >= 0) {
+                try {
+                  var cleanUrl = new URL(location.href);
+                  cleanUrl.searchParams.delete('safe');
+                  location.replace(cleanUrl.toString());
+                  return;
+                } catch (_) {}
+              }
+              location.reload();
+            }, 250);
+            return;
+          }
+
           var curMode = getGfxQualityMode();
           var nextMode = curMode === 'high' ? 'fast' : 'high';
           if (renderer && typeof renderer.setQualityMode === 'function') {
             try { renderer.setQualityMode(nextMode); } catch (_) {}
           }
+          clearBootGuard();
           try {
             if (window.localStorage) window.localStorage.setItem(GFX_QUALITY_STORAGE_KEY, nextMode);
           } catch (_) {}
@@ -4480,9 +4551,12 @@
             try { sim.saveToStorage(); } catch (_) {}
           }
           syncGfxQualityUi();
+          var isMobile = window.innerWidth <= 768 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
           showToast(
             nextMode === 'high'
-              ? '✨ 고화질(그림자)로 전환합니다...'
+              ? (isMobile
+                  ? '✨ 모바일 절전 고화질로 전환합니다 (메모리 부족 시 자동 복구됩니다)'
+                  : '✨ 고화질(그림자)로 전환합니다...')
               : '⚡ 쾌적 화질로 전환합니다...',
             'info'
           );
@@ -5996,27 +6070,95 @@
       handleStateChange(sim.getState());
     }
 
-    // Register Offline PWA Service Worker cleanly
-    if (
-      'serviceWorker' in navigator &&
-      (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')
-    ) {
-      var registerSw = function () {
-        navigator.serviceWorker.register('./sw.js').catch(function () { /* ignore sw registration errors */ });
-      };
-      if (document.readyState === 'complete') {
-        registerSw();
-      } else {
-        window.addEventListener('load', registerSw, { once: true });
-      }
-    }
-
     var viewport = $('tv6-stage-viewport');
     var RendererCtor = window.FoundationRendererV6 || window.FoundationRendererV5;
     var stageLoadingEl = null;
     var mountRafId = null;
     var mountTimerId = null;
+    var swRegisterTimerId = null;
+    var contextLostTimerId = null;
+    var contextLostOverlayEl = null;
     var isDestroyed = false;
+
+    // Register Offline PWA Service Worker cleanly (deferred 2.5s after load so SW install/update never competes with WebGL boot)
+    if (
+      'serviceWorker' in navigator &&
+      (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')
+    ) {
+      var registerSw = function () {
+        swRegisterTimerId = null;
+        if (isDestroyed) return;
+        navigator.serviceWorker.register('./sw.js').catch(function () { /* ignore sw registration errors */ });
+      };
+      var scheduleRegisterSw = function () {
+        if (isDestroyed || swRegisterTimerId !== null) return;
+        swRegisterTimerId = setTimeout(registerSw, 2500);
+      };
+      if (document.readyState === 'complete') {
+        scheduleRegisterSw();
+      } else {
+        window.addEventListener('load', scheduleRegisterSw, { once: true });
+      }
+    }
+
+    function clearContextLostRecovery() {
+      if (contextLostTimerId !== null) {
+        clearTimeout(contextLostTimerId);
+        contextLostTimerId = null;
+      }
+      if (contextLostOverlayEl && contextLostOverlayEl.parentNode) {
+        contextLostOverlayEl.parentNode.removeChild(contextLostOverlayEl);
+      }
+      contextLostOverlayEl = null;
+    }
+
+    function reloadInUltraLiteSafeMode(failsCount) {
+      try {
+        if (window.localStorage) {
+          window.localStorage.setItem(GFX_QUALITY_STORAGE_KEY, 'fast');
+        }
+      } catch (_) {}
+      writeBootGuard({
+        status: 'booting',
+        ts: Date.now(),
+        mode: 'fast',
+        fails: Math.max(2, Number(failsCount) || 2),
+        ultraLite: true
+      });
+      if (sim && typeof sim.saveToStorage === 'function') {
+        try { sim.saveToStorage(); } catch (_) {}
+      }
+      location.reload();
+    }
+
+    function showContextLostOverlay() {
+      if (isDestroyed || !viewport) return;
+      if (contextLostOverlayEl && contextLostOverlayEl.parentNode) return;
+      var overlay = document.createElement('div');
+      overlay.className = 'tv6-stage-fallback';
+      overlay.setAttribute('role', 'alert');
+      overlay.style.background = 'rgba(24, 34, 24, 0.84)';
+      overlay.style.backdropFilter = 'blur(4px)';
+      overlay.style.zIndex = '25';
+      overlay.style.gap = '10px';
+      overlay.innerHTML =
+        '<strong>⚠️ 3D 화면 연결이 잠시 끊어졌습니다</strong>' +
+        '<span>기기의 그래픽 메모리가 부족하거나 백그라운드 전환으로 일시 중단되었어요.<br/>할 일, 습관, 일정은 지금도 그대로 이용할 수 있습니다.</span>';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tv6-btn-primary';
+      btn.textContent = '⚡ 초경량 모드로 다시 열기';
+      btn.style.marginTop = '4px';
+      btn.style.padding = '9px 16px';
+      btn.style.fontSize = '13px';
+      btn.style.cursor = 'pointer';
+      btn.addEventListener('click', function () {
+        reloadInUltraLiteSafeMode(2);
+      });
+      overlay.appendChild(btn);
+      viewport.appendChild(overlay);
+      contextLostOverlayEl = overlay;
+    }
 
     if (viewport && typeof RendererCtor === 'function') {
       stageLoadingEl = document.createElement('div');
@@ -6050,10 +6192,80 @@
         stageLoadingEl.parentNode.removeChild(stageLoadingEl);
       }
       stageLoadingEl = null;
+      clearContextLostRecovery();
+
+      var fails = 0;
+      var useUltraLite = false;
+      var forceQuality = null;
+      var bootMode = getGfxQualityMode();
 
       if (viewport && typeof RendererCtor === 'function') {
+        var safeParam = false;
+        try {
+          safeParam = Boolean(location && location.search && location.search.indexOf('safe=1') >= 0);
+        } catch (_) {}
+
+        var guard = readBootGuard();
+        var crashed = Boolean(
+          guard &&
+          guard.status === 'booting' &&
+          (Date.now() - Number(guard.ts || 0)) < 180000
+        );
+
+        if (safeParam || crashed) {
+          fails = (guard && guard.fails ? Number(guard.fails) : 0) + 1;
+          forceQuality = 'fast';
+          try {
+            if (window.localStorage) window.localStorage.setItem(GFX_QUALITY_STORAGE_KEY, 'fast');
+          } catch (_) {}
+          if (safeParam || (guard && (guard.mode === 'fast' || guard.ultraLite)) || fails >= 2) {
+            useUltraLite = true;
+          }
+          showToast(
+            '🛡️ 이전 실행 중 메모리 부족이 감지되어 ' +
+              (useUltraLite ? '초경량 안전 모드' : '쾌적 화질 모드') +
+              '로 자동 복구했습니다.',
+            'warn'
+          );
+        } else {
+          fails = 0;
+          useUltraLite = false;
+        }
+
+        bootUltraLiteActive = useUltraLite;
+        bootMode = forceQuality || getGfxQualityMode();
+        writeBootGuard({
+          status: 'booting',
+          ts: Date.now(),
+          mode: bootMode,
+          fails: fails
+        });
+
         try {
           renderer = new RendererCtor(viewport, {
+            forceQualityMode: forceQuality,
+            ultraLite: useUltraLite,
+            onFirstFramesReady: function () {
+              bootGuardSettled = true;
+              writeBootGuard({
+                status: 'ok',
+                ts: Date.now(),
+                fails: 0
+              });
+            },
+            onContextLost: function () {
+              if (isDestroyed) return;
+              if (contextLostTimerId !== null) {
+                clearTimeout(contextLostTimerId);
+              }
+              contextLostTimerId = setTimeout(function () {
+                contextLostTimerId = null;
+                showContextLostOverlay();
+              }, 2200);
+            },
+            onContextRestored: function () {
+              clearContextLostRecovery();
+            },
             onGroundClick: function (x, z) {
               if (uiState.roadMode || uiState.selectedLandmarkId || uiState.selectedBuildId) {
                 exitPreviewForAction('실제 시대로 돌아가 건설을 진행합니다.');
@@ -6132,6 +6344,12 @@
           }
         } catch (err) {
           renderer = null;
+          writeBootGuard({
+            status: 'booting',
+            ts: Date.now(),
+            mode: bootMode,
+            fails: fails + 1
+          });
         }
       }
 
@@ -6184,8 +6402,22 @@
       if (viewport) {
         var fallback = document.createElement('div');
         fallback.className = 'tv6-stage-fallback';
+        fallback.style.zIndex = '25';
+        fallback.style.gap = '10px';
         fallback.innerHTML = '<strong>3D 초원을 열 수 없어요</strong>' +
           '<span>할 일, 습관, 집중, 목표는 계속 이용할 수 있어요.</span>';
+        var retryBtn = document.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.className = 'tv6-btn-primary';
+        retryBtn.textContent = '⚡ 초경량 안전 모드로 재시도';
+        retryBtn.style.marginTop = '4px';
+        retryBtn.style.padding = '9px 16px';
+        retryBtn.style.fontSize = '13px';
+        retryBtn.style.cursor = 'pointer';
+        retryBtn.addEventListener('click', function () {
+          reloadInUltraLiteSafeMode(fails + 1);
+        });
+        fallback.appendChild(retryBtn);
         viewport.appendChild(fallback);
       }
       startFallbackSimLoop();
@@ -6265,6 +6497,16 @@
       window.addEventListener('pointercancel', endDragScroll);
     }
 
+    window.addEventListener('pagehide', function () {
+      if (!bootGuardSettled && renderer && renderer._renderedFrameCount >= 1) {
+        bootGuardSettled = true;
+        var curGuard = readBootGuard();
+        if (curGuard && curGuard.status === 'booting') {
+          writeBootGuard({ status: 'ok', ts: Date.now(), fails: 0 });
+        }
+      }
+    });
+
     // Live 1-second timer for active Festival countdown in HUD & Shop tab
     uiState.festivalTickHandle = setInterval(function () {
       if (!sim || typeof sim.getState !== 'function') return;
@@ -6287,6 +6529,8 @@
         isDestroyed = true;
         if (mountRafId) cancelAnimationFrame(mountRafId);
         if (mountTimerId) clearTimeout(mountTimerId);
+        if (swRegisterTimerId) clearTimeout(swRegisterTimerId);
+        clearContextLostRecovery();
         if (stageLoadingEl && stageLoadingEl.parentNode) {
           stageLoadingEl.parentNode.removeChild(stageLoadingEl);
         }

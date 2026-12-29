@@ -1,7 +1,8 @@
-const APP_CACHE_NAME = 'todo-village-pwa-v17';
+const APP_CACHE_NAME = 'todo-village-pwa-v18';
 const CACHE_NAME = APP_CACHE_NAME;
-const STATIC_ASSETS_CACHE = 'tdv-static-assets-v2';
+const STATIC_ASSETS_CACHE = 'tdv-static-assets-v3';
 const APP_FETCH_TIMEOUT_MS = 2500;
+const PRECACHE_BATCH_SIZE = 4;
 
 const APP_SHELL_URLS = [
   './',
@@ -26,21 +27,13 @@ const APP_SHELL_URLS = [
   './js/ui-app.js'
 ];
 
+// Only core JS bundle + PWA icons are eagerly cached during install.
+// Device-specific .jpg textures (/assets/textures/ or /assets/textures/mobile/) are cached lazily on first fetch.
 const STATIC_ASSET_URLS = [
   './js/vendor/three.min.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './icons/icon-maskable-512.png',
-  './assets/textures/grass_meadow.png',
-  './assets/textures/road_brick.png',
-  './assets/textures/road_cobble.png',
-  './assets/textures/road_marble.png',
-  './assets/textures/roof_mansard.png',
-  './assets/textures/roof_terracotta.png',
-  './assets/textures/wall_brick.png',
-  './assets/textures/wall_haussmann.png',
-  './assets/textures/wall_medieval.png',
-  './assets/textures/wall_renaissance.png'
+  './icons/icon-maskable-512.png'
 ];
 
 const PRECACHE_URLS = APP_SHELL_URLS.concat(STATIC_ASSET_URLS);
@@ -51,6 +44,16 @@ function isCacheFirstAsset(pathname) {
     pathname.indexOf('/js/vendor/') !== -1 ||
     pathname.indexOf('/icons/') !== -1
   );
+}
+
+function cacheInBatches(urls, batchSize, fn) {
+  const size = Math.max(1, Number(batchSize) || 4);
+  let chain = Promise.resolve();
+  for (let i = 0; i < urls.length; i += size) {
+    const batch = urls.slice(i, i + size);
+    chain = chain.then(() => Promise.all(batch.map((url) => fn(url))));
+  }
+  return chain;
 }
 
 function fetchWithTimeout(req, timeoutMs) {
@@ -78,27 +81,26 @@ function fetchWithTimeout(req, timeoutMs) {
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    Promise.all([
-      caches.open(APP_CACHE_NAME).then((cache) =>
-        Promise.all(
-          APP_SHELL_URLS.map((url) =>
-            fetch(new Request(url, { cache: 'reload' }))
-              .then((res) => (res && res.ok ? cache.put(url, res) : null))
-              .catch(() => cache.add(url).catch(() => null))
-          )
-        )
-      ),
-      caches.open(STATIC_ASSETS_CACHE).then((cache) =>
-        Promise.all(
-          STATIC_ASSET_URLS.map((url) =>
-            cache.match(url).then((hit) => {
-              if (hit) return hit;
-              return cache.add(url).catch(() => null);
-            })
-          )
+    caches.open(APP_CACHE_NAME)
+      .then((appCache) =>
+        cacheInBatches(APP_SHELL_URLS, PRECACHE_BATCH_SIZE, (url) =>
+          fetch(new Request(url, { cache: 'reload' }))
+            .then((res) => (res && res.ok ? appCache.put(url, res) : null))
+            .catch(() => appCache.add(url).catch(() => null))
         )
       )
-    ]).then(() => self.skipWaiting())
+      .then(() => caches.open(STATIC_ASSETS_CACHE))
+      .then((staticCache) =>
+        cacheInBatches(STATIC_ASSET_URLS, PRECACHE_BATCH_SIZE, (url) =>
+          staticCache.match(url).then((hit) => {
+            if (hit) return hit;
+            return fetch(new Request(url, { cache: 'reload' }))
+              .then((res) => (res && res.ok ? staticCache.put(url, res) : null))
+              .catch(() => staticCache.add(url).catch(() => null));
+          })
+        )
+      )
+      .then(() => self.skipWaiting())
   );
 });
 
