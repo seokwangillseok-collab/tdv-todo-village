@@ -2110,8 +2110,8 @@
       btn.setAttribute('aria-pressed', String(isHigh));
       btn.classList.toggle('is-active', isHigh);
       btn.title = isHigh
-        ? '그래픽 화질 전환 (현재: 고화질 그림자 · 클릭하여 쾌적 모드)'
-        : '그래픽 화질 전환 (현재: 쾌적 모드 · 클릭하여 고화질 그림자)';
+        ? '그래픽 화질 전환 (현재: 시네마틱 고화질 · 노멀/AO/SSS/강물 반사/블룸/ACES · 클릭하여 쾌적 모드)'
+        : '그래픽 화질 전환 (현재: 쾌적 모드 · 커스틱스/프레넬/ACES · 클릭하여 시네마틱 고화질)';
     }
 
     function renderCustomProjects(state) {
@@ -4555,8 +4555,8 @@
           showToast(
             nextMode === 'high'
               ? (isMobile
-                  ? '✨ 모바일 절전 고화질로 전환합니다 (메모리 부족 시 자동 복구됩니다)'
-                  : '✨ 고화질(그림자)로 전환합니다...')
+                  ? '✨ 모바일 절전 시네마틱 고화질로 전환합니다 (메모리 부족 시 자동 복구됩니다)'
+                  : '✨ 시네마틱 고화질(노멀·AO·SSS·강물 반사·볼류메트릭·블룸·ACES)로 전환합니다...')
               : '⚡ 쾌적 화질로 전환합니다...',
             'info'
           );

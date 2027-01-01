@@ -223,41 +223,78 @@
       villageLightIntensity: 0.0
     },
     sunset: {
-      sky: 0xe69460,
-      fog: 0xe39e70,
-      fogDensity: 0.0068,
-      sunColor: 0xffa04a,
-      sunIntensity: 1.20,
-      sunPos: [-28, 11, 18],
-      hemiSky: 0xffc086,
-      hemiGround: 0x544434,
-      hemiIntensity: 0.56,
-      ambientColor: 0xffc288,
-      ambientIntensity: 0.18,
+      sky: 0xe08450,
+      fog: 0xd98a58,
+      fogDensity: 0.0064,
+      sunColor: 0xff8e36,
+      sunIntensity: 1.32,
+      sunPos: [-28, 10, 16],
+      hemiSky: 0xffa86a,
+      hemiGround: 0x423228,
+      hemiIntensity: 0.44,
+      ambientColor: 0xffad6e,
+      ambientIntensity: 0.12,
       waterColor: 0x4d7e99,
       waterEmissive: 0x3e2214,
       windowEmissive: 0.78,
       lanternIntensity: 0.60,
-      villageLightIntensity: 0.48
+      villageLightIntensity: 0.62
     },
     night: {
-      sky: 0x16213a,
-      fog: 0x1c2b4a,
-      fogDensity: 0.0075,
-      sunColor: 0x9abbf0,
-      sunIntensity: 0.52,
+      sky: 0x0b152b,
+      fog: 0x101e3b,
+      fogDensity: 0.0072,
+      sunColor: 0x7ba4e8,
+      sunIntensity: 0.36,
       sunPos: [-18, 24, -14],
-      hemiSky: 0x3b5585,
-      hemiGround: 0x1e2b24,
-      hemiIntensity: 0.45,
-      ambientColor: 0x304266,
-      ambientIntensity: 0.3,
+      hemiSky: 0x263d6b,
+      hemiGround: 0x101816,
+      hemiIntensity: 0.28,
+      ambientColor: 0x1b2b4a,
+      ambientIntensity: 0.14,
       waterColor: 0x204869,
       waterEmissive: 0x0a1c30,
       windowEmissive: 1.5,
       lanternIntensity: 1.25,
-      villageLightIntensity: 1.15
+      villageLightIntensity: 1.45
     }
+  };
+
+  var FX_THEME_PRESETS = {
+    day: {
+      rimColor: 0xfff1d6,
+      rimStrength: 0.32,
+      sssStrength: 0.48,
+      aoStrength: 0.44,
+      fogHeightDensity: 0.16,
+      mieColor: 0xffdca8,
+      mieStrength: 0.24
+    },
+    sunset: {
+      rimColor: 0xffaa56,
+      rimStrength: 0.56,
+      sssStrength: 0.62,
+      aoStrength: 0.48,
+      fogHeightDensity: 0.24,
+      mieColor: 0xff903c,
+      mieStrength: 0.48
+    },
+    night: {
+      rimColor: 0x74a4f2,
+      rimStrength: 0.36,
+      sssStrength: 0.10,
+      aoStrength: 0.50,
+      fogHeightDensity: 0.26,
+      mieColor: 0x3b5c99,
+      mieStrength: 0.20
+    }
+  };
+
+  var FX_SEASON_SSS_COLORS = {
+    spring: 0x9be04a,
+    sakura: 0xffc4d8,
+    autumn: 0xf29436,
+    winter: 0xc8e4f6
   };
 
   var ERA_PATH_PALETTES = {
@@ -456,12 +493,12 @@
   };
 
   var PBR_ROLE_CONFIG = {
-    roof_terracotta:  { bumpScale: 0.085, whiteBlend: 0.45 },
-    roof_mansard:     { bumpScale: 0.075, whiteBlend: 0.42 },
-    wall_brick:       { bumpScale: 0.065, whiteBlend: 0.48 },
-    wall_medieval:    { bumpScale: 0.055, whiteBlend: 0.35 },
-    wall_renaissance: { bumpScale: 0.068, whiteBlend: 0.36 },
-    wall_haussmann:   { bumpScale: 0.065, whiteBlend: 0.34 }
+    roof_terracotta:  { bumpScale: 0.085, whiteBlend: 0.45, normalScale: 0.85 },
+    roof_mansard:     { bumpScale: 0.075, whiteBlend: 0.42, normalScale: 0.72 },
+    wall_brick:       { bumpScale: 0.065, whiteBlend: 0.48, normalScale: 0.82 },
+    wall_medieval:    { bumpScale: 0.055, whiteBlend: 0.35, normalScale: 0.62 },
+    wall_renaissance: { bumpScale: 0.068, whiteBlend: 0.36, normalScale: 0.68 },
+    wall_haussmann:   { bumpScale: 0.065, whiteBlend: 0.34, normalScale: 0.65 }
   };
 
   function hexToHsl(hex) {
@@ -537,10 +574,14 @@
     this.THREE = THREE;
     this.fastMode = !!(opts && opts.fastMode);
     this.ultraLite = !!(opts && opts.ultraLite);
+    this.isMobile = !!(opts && opts.isMobile);
+    this.fxUniforms = (opts && opts.fxUniforms) || null;
+    this._disposed = false;
     this.geometries = {};
     this._cachedGeoSet = typeof Set === 'function' ? new Set() : null;
     this.materials = {};
     this.textures = {};
+    this.surfaceMaps = {};
     this.currentEra = 1;
     this._unitUpdateFn = createUnitUpdateMatrix(THREE);
 
@@ -593,7 +634,37 @@
           var tex = loader.load(
             texUrl,
             function (loaded) {
+              if (self._disposed) return;
               loaded.needsUpdate = true;
+              if (!self.fastMode && !self.ultraLite && global.TDVGraphicsFX && typeof global.TDVGraphicsFX.generateSurfaceMaps === 'function' && loaded && loaded.image) {
+                var maps = global.TDVGraphicsFX.generateSurfaceMaps(THREE, loaded.image, role, {
+                  size: self.isMobile ? 128 : 256,
+                  repeatX: spec.rx,
+                  repeatY: spec.ry,
+                  anisotropy: self.isMobile ? 2 : 4
+                });
+                if (maps) {
+                  if (self.surfaceMaps[role] && typeof self.surfaceMaps[role].dispose === 'function') {
+                    self.surfaceMaps[role].dispose();
+                  }
+                  self.surfaceMaps[role] = maps;
+                  var rCfg = PBR_ROLE_CONFIG[role];
+                  var nScale = (rCfg && rCfg.normalScale !== undefined) ? rCfg.normalScale : 0.65;
+                  for (var mk in self.materials) {
+                    var m = self.materials[mk];
+                    if (m && m.map === loaded && m.isMeshStandardMaterial) {
+                      m.normalMap = maps.normalMap;
+                      m.normalScale = new THREE.Vector2(nScale, nScale);
+                      m.roughnessMap = maps.roughnessMap;
+                      m.roughness = 1.0;
+                      m.aoMap = maps.aoMap;
+                      m.aoMapIntensity = 0.62;
+                      m.bumpMap = null;
+                      m.needsUpdate = true;
+                    }
+                  }
+                }
+              }
             },
             undefined,
             function () {
@@ -686,12 +757,13 @@
     var em = opts.emissive !== undefined ? opts.emissive : -1;
     var emI = opts.emissiveIntensity !== undefined ? opts.emissiveIntensity : (em !== -1 ? 1.0 : 0);
     var side = opts.side !== undefined ? opts.side : (opts.doubleSide ? THREE.DoubleSide : THREE.FrontSide);
+    var fxKind = opts.fxKind || 'building';
     var texRole = this._classifyTexRole(hex, opts);
     var tex = texRole ? this.textures[texRole] : null;
     var roleTag = tex ? texRole : '';
 
     if (this.fastMode) {
-      var fastKey = 'fast_' + hex + '_' + transp + '_' + op + '_' + em + '_' + emI + '_' + side + '_' + roleTag;
+      var fastKey = 'fast_' + hex + '_' + transp + '_' + op + '_' + em + '_' + emI + '_' + side + '_' + roleTag + '_' + fxKind;
       if (!this.materials[fastKey]) {
         var fColor = hex !== undefined ? hex : 0xffffff;
         if (tex && typeof hex === 'number') {
@@ -713,7 +785,10 @@
           fParams.emissive = em;
           fParams.emissiveIntensity = emI;
         }
-        this.materials[fastKey] = new THREE.MeshLambertMaterial(fParams);
+        var fastMat = new THREE.MeshLambertMaterial(fParams);
+        if (!fastMat.userData) fastMat.userData = {};
+        fastMat.userData.tdvFxKind = fxKind;
+        this.materials[fastKey] = fastMat;
       }
       return this.materials[fastKey];
     }
@@ -721,7 +796,7 @@
     var rough = opts.roughness !== undefined ? opts.roughness : 0.84;
     var metal = opts.metalness !== undefined ? opts.metalness : 0.04;
     var flat = opts.flatShading ? 1 : 0;
-    var key = hex + '_' + rough + '_' + metal + '_' + flat + '_' + transp + '_' + op + '_' + em + '_' + emI + '_' + side + '_' + roleTag;
+    var key = hex + '_' + rough + '_' + metal + '_' + flat + '_' + transp + '_' + op + '_' + em + '_' + emI + '_' + side + '_' + roleTag + '_' + fxKind;
     if (!this.materials[key]) {
       var matColor = hex !== undefined ? hex : 0xffffff;
       if (tex && typeof hex === 'number') {
@@ -734,6 +809,7 @@
         color: matColor,
         roughness: rough,
         metalness: metal,
+        envMapIntensity: 0.42,
         flatShading: !!opts.flatShading,
         transparent: !!opts.transparent,
         opacity: op,
@@ -741,15 +817,32 @@
       };
       if (tex) {
         var cfg = PBR_ROLE_CONFIG[texRole];
+        var sMaps = this.surfaceMaps ? this.surfaceMaps[texRole] : null;
         params.map = tex;
-        params.bumpMap = tex;
-        params.bumpScale = cfg ? cfg.bumpScale : 0.035;
+        if (sMaps) {
+          var nScale = (cfg && cfg.normalScale !== undefined) ? cfg.normalScale : 0.65;
+          params.normalMap = sMaps.normalMap;
+          params.normalScale = new THREE.Vector2(nScale, nScale);
+          params.roughnessMap = sMaps.roughnessMap;
+          params.roughness = 1.0;
+          params.aoMap = sMaps.aoMap;
+          params.aoMapIntensity = 0.62;
+        } else {
+          params.bumpMap = tex;
+          params.bumpScale = cfg ? cfg.bumpScale : 0.035;
+        }
       }
       if (em !== -1) {
         params.emissive = em;
         params.emissiveIntensity = emI;
       }
-      this.materials[key] = new THREE.MeshStandardMaterial(params);
+      var stdMat = new THREE.MeshStandardMaterial(params);
+      if (!stdMat.userData) stdMat.userData = {};
+      stdMat.userData.tdvFxKind = fxKind;
+      if (!opts.transparent && (opts.opacity === undefined || opts.opacity >= 0.99) && this.fxUniforms && global.TDVGraphicsFX && typeof global.TDVGraphicsFX.enhanceStandardMaterial === 'function') {
+        global.TDVGraphicsFX.enhanceStandardMaterial(THREE, stdMat, fxKind, this.fxUniforms);
+      }
+      this.materials[key] = stdMat;
     }
     return this.materials[key];
   };
@@ -794,6 +887,7 @@
       return this.materials[fastKey];
     }
 
+    var fxKind = (origMat.userData && origMat.userData.tdvFxKind) || 'building';
     var rough = origMat.roughness !== undefined ? origMat.roughness : 0.84;
     var metal = origMat.metalness !== undefined ? origMat.metalness : 0.04;
     var rQ = Math.round(rough * 4) / 4;
@@ -801,14 +895,21 @@
     var flat = origMat.flatShading ? 1 : 0;
     var bumpId = origMat.bumpMap ? origMat.bumpMap.uuid : '';
     var bumpS = origMat.bumpMap ? Math.round((origMat.bumpScale || 0) * 1000) / 1000 : 0;
+    var normId = origMat.normalMap ? origMat.normalMap.uuid : '';
+    var normSx = (origMat.normalMap && origMat.normalScale) ? Math.round(origMat.normalScale.x * 100) / 100 : 0;
+    var normSy = (origMat.normalMap && origMat.normalScale) ? Math.round(origMat.normalScale.y * 100) / 100 : 0;
+    var roughId = origMat.roughnessMap ? origMat.roughnessMap.uuid : '';
+    var aoId = origMat.aoMap ? origMat.aoMap.uuid : '';
+    var aoI = origMat.aoMap ? Math.round((origMat.aoMapIntensity !== undefined ? origMat.aoMapIntensity : 1) * 100) / 100 : 0;
 
-    var key = 'vc_' + rQ + '_' + mQ + '_' + flat + '_' + transp + '_' + op + '_' + side + '_' + dw + '_' + mapId + '_' + bumpId + '_' + bumpS + '_' + emHex + '_' + emI;
+    var key = 'vc_' + rQ + '_' + mQ + '_' + flat + '_' + transp + '_' + op + '_' + side + '_' + dw + '_' + mapId + '_' + bumpId + '_' + bumpS + '_' + normId + '_' + normSx + '_' + normSy + '_' + roughId + '_' + aoId + '_' + aoI + '_' + emHex + '_' + emI + '_' + fxKind;
     if (!this.materials[key]) {
       var params = {
         color: 0xffffff,
         vertexColors: true,
-        roughness: rQ,
+        roughness: origMat.roughnessMap ? 1.0 : rQ,
         metalness: mQ,
+        envMapIntensity: 0.42,
         flatShading: !!flat,
         transparent: !!transp,
         opacity: op,
@@ -816,20 +917,37 @@
         depthWrite: !!dw
       };
       if (origMat.map) params.map = origMat.map;
-      if (origMat.bumpMap) {
+      if (origMat.normalMap) {
+        params.normalMap = origMat.normalMap;
+        params.normalScale = origMat.normalScale ? origMat.normalScale.clone() : new this.THREE.Vector2(0.65, 0.65);
+      } else if (origMat.bumpMap) {
         params.bumpMap = origMat.bumpMap;
         params.bumpScale = origMat.bumpScale || 0.035;
+      }
+      if (origMat.roughnessMap) params.roughnessMap = origMat.roughnessMap;
+      if (origMat.aoMap) {
+        params.aoMap = origMat.aoMap;
+        params.aoMapIntensity = origMat.aoMapIntensity !== undefined ? origMat.aoMapIntensity : 0.62;
       }
       if (hasEm) {
         params.emissive = emHex;
         params.emissiveIntensity = emI;
       }
-      this.materials[key] = new this.THREE.MeshStandardMaterial(params);
+      var batchMat = new this.THREE.MeshStandardMaterial(params);
+      if (!batchMat.userData) batchMat.userData = {};
+      batchMat.userData.tdvFxKind = fxKind;
+      if (!transp && op >= 0.99 && !this.fastMode && this.fxUniforms && global.TDVGraphicsFX && typeof global.TDVGraphicsFX.enhanceStandardMaterial === 'function') {
+        global.TDVGraphicsFX.enhanceStandardMaterial(this.THREE, batchMat, fxKind, this.fxUniforms);
+      }
+      this.materials[key] = batchMat;
     }
     return this.materials[key];
   };
 
   AssetCache.prototype._storeGeo = function (key, geo) {
+    if (geo && geo.attributes && geo.attributes.uv && !geo.attributes.uv2) {
+      geo.setAttribute('uv2', geo.attributes.uv);
+    }
     this.geometries[key] = geo;
     if (this._cachedGeoSet) this._cachedGeoSet.add(geo);
     return geo;
@@ -955,6 +1073,7 @@
   };
 
   AssetCache.prototype.dispose = function () {
+    this._disposed = true;
     var k;
     for (k in this.geometries) {
       if (this.geometries[k]) this.geometries[k].dispose();
@@ -965,12 +1084,18 @@
     for (k in this.textures) {
       if (this.textures[k]) this.textures[k].dispose();
     }
+    for (k in this.surfaceMaps) {
+      if (this.surfaceMaps[k] && typeof this.surfaceMaps[k].dispose === 'function') {
+        this.surfaceMaps[k].dispose();
+      }
+    }
     this.windowGlowMat.dispose();
     this.lanternGlowMat.dispose();
     this.geometries = {};
     if (this._cachedGeoSet) this._cachedGeoSet.clear();
     this.materials = {};
     this.textures = {};
+    this.surfaceMaps = {};
   };
 
   // =========================================================================
@@ -1133,7 +1258,7 @@
         }
         if (flowerHex) {
           wg.add(uBox(ww + 0.04, 0.085, 0.1, cache.mat(0x6e4a2e), 0, -wh * 0.5 - 0.068, 0.06, 0, 0, 0, false));
-          wg.add(uBox(ww, 0.055, 0.08, cache.mat(0x4a8742), 0, -wh * 0.5 - 0.022, 0.06, 0, 0, 0, false));
+          wg.add(uBox(ww, 0.055, 0.08, cache.mat(0x4a8742, { fxKind: 'foliage' }), 0, -wh * 0.5 - 0.022, 0.06, 0, 0, 0, false));
           var fMat = cache.mat(flowerHex);
           for (var fi = -1; fi <= 1; fi++) {
             wg.add(makeMesh(THREE, cache.sphere(0.035, 5, 4), fMat, fi * ww * 0.3, -wh * 0.5 + 0.01, 0.07, 0, 0, 0, false));
@@ -1205,7 +1330,7 @@
     var tierGroup = new THREE.Group();
     var stoneMat = cache.mat(0xd4cab8, { roughness: 0.85 });
     var woodMat = cache.mat(0x6e4a2e, { roughness: 0.82 });
-    var leafMat = cache.mat(0x4e8c45, { flatShading: true });
+    var leafMat = cache.mat(0x4e8c45, { flatShading: true, fxKind: 'foliage' });
     var ironMat = cache.mat(0x2d3238, { metalness: 0.48, roughness: 0.45 });
     var flowerColors = [0xe05868, 0xf2c94c, 0xe87ea1];
 
@@ -1245,7 +1370,7 @@
       var brassMat = cache.mat(0xd9a838, { metalness: 0.58, roughness: 0.30 });
       var goldMat = cache.mat(0xe6b83a, { metalness: 0.65, roughness: 0.26 });
       var urnMat = cache.mat(era >= 2 ? 0xe5dfd2 : 0xb86646, { roughness: 0.72 });
-      var cypressMat = cache.mat(0x3e7d44, { flatShading: true });
+      var cypressMat = cache.mat(0x3e7d44, { flatShading: true, fxKind: 'foliage' });
       var roseMat = cache.mat(0xd94b6b);
 
       // Carved limestone prestige plinth trim
@@ -1792,6 +1917,7 @@
       mergedGeo.setAttribute('position', new THREE.BufferAttribute(outPos, 3));
       mergedGeo.setAttribute('normal', new THREE.BufferAttribute(outNorm, 3));
       mergedGeo.setAttribute('uv', new THREE.BufferAttribute(outUv, 2));
+      mergedGeo.setAttribute('uv2', mergedGeo.attributes.uv);
       if (outCol) {
         mergedGeo.setAttribute('color', new THREE.BufferAttribute(outCol, 3));
       }
@@ -2191,7 +2317,7 @@
     this.renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, this._maxPixelRatio));
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = !this.isFastMode;
-    this.renderer.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     if (this.isFastMode) {
       this.renderer.shadowMap.autoUpdate = false;
       this.renderer.shadowMap.needsUpdate = false;
@@ -2207,8 +2333,8 @@
     if (THREE.sRGBEncoding !== undefined) {
       this.renderer.outputEncoding = THREE.sRGBEncoding;
     }
-    this.renderer.toneMapping = this.isFastMode ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = this.isFastMode ? 1.0 : 1.06;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = this.isFastMode ? 1.03 : 1.04;
 
     this.canvas = this.renderer.domElement;
     this.canvas.style.display = 'block';
@@ -2231,10 +2357,19 @@
     this.overlayCtx = this.overlayCanvas.getContext('2d');
     this._syncOverlaySize(width, height);
 
-    // 3. Scene, Atmospheric Fog & Orbit Camera
+    // 3. Scene, Atmospheric Fog, PMREM Sky Env & Orbit Camera
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(THEMES.day.sky);
     this.scene.fog = new THREE.FogExp2(THEMES.day.fog, THEMES.day.fogDensity);
+    this._skyEnv = (!this.isFastMode && !this.ultraLite && global.TDVGraphicsFX && typeof global.TDVGraphicsFX.createSkyEnvironmentMap === 'function')
+      ? global.TDVGraphicsFX.createSkyEnvironmentMap(THREE, this.renderer)
+      : null;
+    if (this._skyEnv && this._skyEnv.texture) {
+      this.scene.environment = this._skyEnv.texture;
+    }
+    this._fxSharedUniforms = (!this.ultraLite && global.TDVGraphicsFX && typeof global.TDVGraphicsFX.createSharedUniforms === 'function')
+      ? global.TDVGraphicsFX.createSharedUniforms(THREE)
+      : null;
 
     this.camera = new THREE.PerspectiveCamera(42, width / height, 0.5, 260);
     this.camTarget = new THREE.Vector3(0, 0.9, 0);
@@ -2255,7 +2390,12 @@
     this._updateCameraPosition(1);
 
     // 4. Shared Asset Cache & Architectural Helpers
-    this.cache = new AssetCache(THREE, { fastMode: this.isFastMode, ultraLite: this.ultraLite });
+    this.cache = new AssetCache(THREE, {
+      fastMode: this.isFastMode,
+      ultraLite: this.ultraLite,
+      isMobile: this.isMobile,
+      fxUniforms: this._fxSharedUniforms
+    });
     this.helpers = createBuildingHelpers(THREE, this.cache);
 
     // 5. State tracking
@@ -2311,6 +2451,15 @@
     this._ghostBatchGeos = [];
 
     this._setupLights();
+    this._volumetricSystem = (!this.ultraLite && global.TDVGraphicsFX && typeof global.TDVGraphicsFX.createVolumetricLightSystem === 'function')
+      ? global.TDVGraphicsFX.createVolumetricLightSystem(THREE, {
+          isFastMode: this.isFastMode,
+          ultraLite: this.ultraLite
+        })
+      : null;
+    if (this._volumetricSystem && this._volumetricSystem.group) {
+      this.scene.add(this._volumetricSystem.group);
+    }
     this._setupTerrainAndPathCanvas();
     this._setupRiverAndBridge();
     this._setupTerritoryRing();
@@ -2324,6 +2473,10 @@
     if (this._cityBatchDirty) {
       this._rebuildCityStaticBatch();
     }
+    this._bloomComposer = (!this.isFastMode && !this.ultraLite && global.TDVGraphicsFX && typeof global.TDVGraphicsFX.createBloomComposer === 'function')
+      ? global.TDVGraphicsFX.createBloomComposer(THREE, this.renderer, width, height, { isMobile: this.isMobile })
+      : null;
+    this._reflHiddenList = [];
 
     // 7. Interaction & Resize
     this.raycaster = new THREE.Raycaster();
@@ -2368,19 +2521,21 @@
     if (this.renderer) {
       this.renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, this._maxPixelRatio));
       this.renderer.shadowMap.enabled = !this.isFastMode;
+      this.renderer.toneMapping = this.THREE.ACESFilmicToneMapping;
       if (this.isFastMode) {
         this.renderer.shadowMap.autoUpdate = false;
         this.renderer.shadowMap.needsUpdate = false;
-        this.renderer.toneMapping = this.THREE.NoToneMapping;
-        this.renderer.toneMappingExposure = 1.0;
+        this.renderer.toneMappingExposure = 1.03;
       } else {
-        this.renderer.shadowMap.type = this.isMobile ? this.THREE.PCFShadowMap : this.THREE.PCFSoftShadowMap;
+        this.renderer.shadowMap.type = this.THREE.PCFShadowMap;
         this.renderer.shadowMap.autoUpdate = !this.isMobile;
         this.renderer.shadowMap.needsUpdate = true;
-        this.renderer.toneMapping = this.THREE.ACESFilmicToneMapping;
-        this.renderer.toneMappingExposure = 1.06;
+        this.renderer.toneMappingExposure = 1.04;
         this._shadowDirty = true;
       }
+    }
+    if (this._waterSystem) {
+      this._waterSystem.setPlanarEnabled(!this.isFastMode);
     }
     if (this.sunLight) {
       this.sunLight.castShadow = !this.isFastMode;
@@ -2413,18 +2568,19 @@
     this.sunLight = new THREE.DirectionalLight(t.sunColor, t.sunIntensity * sunMul);
     this.sunLight.position.set(t.sunPos[0], t.sunPos[1], t.sunPos[2]);
     this.sunLight.castShadow = !this.isFastMode;
-    this.sunLight.shadow.mapSize.width = this.isMobile ? 512 : 2048;
-    this.sunLight.shadow.mapSize.height = this.isMobile ? 512 : 2048;
+    this.sunLight.shadow.mapSize.width = this.isMobile ? 1024 : 2048;
+    this.sunLight.shadow.mapSize.height = this.isMobile ? 1024 : 2048;
+    this.sunLight.shadow.radius = this.isMobile ? 2.2 : 3.0;
     this.sunLight.shadow.camera.near = 2;
     this.sunLight.shadow.camera.far = 140;
-    var d = 50;
+    var d = 42;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.bias = -0.0004;
+    this.sunLight.shadow.bias = -0.00035;
     if (this.sunLight.shadow.normalBias !== undefined) {
-      this.sunLight.shadow.normalBias = 0.02;
+      this.sunLight.shadow.normalBias = 0.026;
     }
     this.scene.add(this.sunLight);
 
@@ -2445,6 +2601,12 @@
     this.scene.background.lerp(tc.setHex(target.sky), k);
     this.scene.fog.color.lerp(tc.setHex(target.fog), k);
     this.scene.fog.density = lerp(this.scene.fog.density, target.fogDensity, k);
+    if (this._skyEnv && typeof this._skyEnv.getTexture === 'function' && !this.isFastMode) {
+      var envTex = this._skyEnv.getTexture(this.currentTheme);
+      if (envTex && this.scene.environment !== envTex) {
+        this.scene.environment = envTex;
+      }
+    }
 
     this.sunLight.color.lerp(tc.setHex(target.sunColor), k);
     this.sunLight.intensity = lerp(this.sunLight.intensity, (target.sunIntensity + (this.focusActive ? 0.12 : 0)) * sunMul, k);
@@ -2457,14 +2619,32 @@
     this.ambientLight.color.lerp(tc.setHex(target.ambientColor), k);
     this.ambientLight.intensity = lerp(this.ambientLight.intensity, target.ambientIntensity * ambMul, k);
 
+    var winTarget;
+    var lanTarget;
+    if (this._bloomComposer && !this.isFastMode) {
+      if (this.currentTheme === 'night') {
+        winTarget = 2.25;
+        lanTarget = 2.45;
+      } else if (this.currentTheme === 'sunset') {
+        winTarget = 1.38;
+        lanTarget = 1.65;
+      } else {
+        winTarget = 0.24;
+        lanTarget = 0.32;
+      }
+      winTarget += this.focusActive ? 0.25 : 0;
+    } else {
+      winTarget = target.windowEmissive + (this.focusActive ? 0.25 : 0);
+      lanTarget = target.lanternIntensity + 0.2;
+    }
     this.cache.windowGlowMat.emissiveIntensity = lerp(
       this.cache.windowGlowMat.emissiveIntensity,
-      target.windowEmissive + (this.focusActive ? 0.25 : 0),
+      winTarget,
       k
     );
     this.cache.lanternGlowMat.emissiveIntensity = lerp(
       this.cache.lanternGlowMat.emissiveIntensity,
-      target.lanternIntensity + 0.2,
+      lanTarget,
       k
     );
     this.villageLight.intensity = lerp(
@@ -2473,9 +2653,36 @@
       k
     );
 
-    if (this.waterMat) {
+    if (this.waterMat && this.waterMat.color && this.waterMat.emissive) {
       this.waterMat.color.lerp(tc.setHex(target.waterColor), k);
       this.waterMat.emissive.lerp(tc.setHex(target.waterEmissive), k);
+    }
+    if (this._waterSystem) {
+      this._waterSystem.updateTheme(this.currentTheme, dt);
+    }
+
+    if (this._fxSharedUniforms) {
+      var fxU = this._fxSharedUniforms;
+      var fxT = FX_THEME_PRESETS[this.currentTheme] || FX_THEME_PRESETS.day;
+      var sssHex = FX_SEASON_SSS_COLORS[this.currentSeason] || FX_SEASON_SSS_COLORS.spring;
+
+      fxU.uTdvTime.value = this.elapsedTime;
+      tv.copy(this.sunLight.position);
+      if (tv.lengthSq() > 0.0001) {
+        tv.normalize();
+        fxU.uTdvSunDir.value.copy(tv);
+      }
+      fxU.uTdvSunColor.value.copy(this.sunLight.color);
+      fxU.uTdvRimColor.value.lerp(tc.setHex(fxT.rimColor), k);
+      fxU.uTdvRimStrength.value = lerp(fxU.uTdvRimStrength.value, fxT.rimStrength + (this.focusActive ? 0.05 : 0), k);
+      fxU.uTdvSssColor.value.lerp(tc.setHex(sssHex), k);
+      fxU.uTdvSssStrength.value = lerp(fxU.uTdvSssStrength.value, fxT.sssStrength, k);
+      if (fxU.uTdvAoStrength) {
+        fxU.uTdvAoStrength.value = lerp(fxU.uTdvAoStrength.value, fxT.aoStrength, k);
+      }
+      fxU.uTdvFogHeightDensity.value = lerp(fxU.uTdvFogHeightDensity.value, fxT.fogHeightDensity, k);
+      fxU.uTdvMieColor.value.lerp(tc.setHex(fxT.mieColor), k);
+      fxU.uTdvMieStrength.value = lerp(fxU.uTdvMieStrength.value, fxT.mieStrength + (this.focusActive ? 0.04 : 0), k);
     }
   };
 
@@ -2541,18 +2748,43 @@
 
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
+    if (geo.attributes && geo.attributes.uv && !geo.attributes.uv2) {
+      geo.setAttribute('uv2', geo.attributes.uv);
+    }
 
-    this.terrainMat = this.isFastMode
-      ? new THREE.MeshLambertMaterial({
-          map: this.terrainTexture,
-          vertexColors: true
-        })
-      : new THREE.MeshStandardMaterial({
-          map: this.terrainTexture,
-          vertexColors: true,
-          roughness: 0.92,
-          metalness: 0.0
+    this._terrainDetailMaps = null;
+    if (this.isFastMode) {
+      this.terrainMat = new THREE.MeshLambertMaterial({
+        map: this.terrainTexture,
+        vertexColors: true
+      });
+    } else {
+      var terrainMatParams = {
+        map: this.terrainTexture,
+        vertexColors: true,
+        roughness: 0.92,
+        metalness: 0.0,
+        envMapIntensity: 0.22
+      };
+      if (!this.ultraLite && global.TDVGraphicsFX && typeof global.TDVGraphicsFX.generateTerrainDetailMaps === 'function') {
+        this._terrainDetailMaps = global.TDVGraphicsFX.generateTerrainDetailMaps(THREE, {
+          size: this.isMobile ? 128 : 256,
+          repeatX: 22,
+          repeatY: 22,
+          anisotropy: this.isMobile ? 2 : 4
         });
+        if (this._terrainDetailMaps) {
+          terrainMatParams.normalMap = this._terrainDetailMaps.normalMap;
+          terrainMatParams.normalScale = new THREE.Vector2(0.55, 0.55);
+          terrainMatParams.roughnessMap = this._terrainDetailMaps.roughnessMap;
+          terrainMatParams.roughness = 0.96;
+        }
+      }
+      this.terrainMat = new THREE.MeshStandardMaterial(terrainMatParams);
+      if (!this.ultraLite && this._fxSharedUniforms && global.TDVGraphicsFX && typeof global.TDVGraphicsFX.enhanceStandardMaterial === 'function') {
+        global.TDVGraphicsFX.enhanceStandardMaterial(THREE, this.terrainMat, 'terrain', this._fxSharedUniforms);
+      }
+    }
 
     this.terrainMesh = new THREE.Mesh(geo, this.terrainMat);
     this.terrainMesh.receiveShadow = !this.isFastMode;
@@ -2737,6 +2969,7 @@
     var data = img.data;
     var stepW = WORLD_SIZE / Math.max(1, size - 1);
     var prevRowH = new Float32Array(size);
+    var fxNoise = (!this.ultraLite && global.TDVGraphicsFX && global.TDVGraphicsFX.noise) ? global.TDVGraphicsFX.noise : null;
 
     for (var py = 0; py < size; py++) {
       var z = (py / (size - 1)) * WORLD_SIZE - WORLD_HALF;
@@ -2760,7 +2993,16 @@
         var grain = ((Math.sin(px * 12.9898 + py * 78.233) * 43758.5453) % 1 + 1) % 1;
 
         // Authentic sunlit European olive-sage meadow: #7d9a59 valleys -> #8da664 sunlit slopes -> #668248 shadowed hillsides
-        var mottle = (wave1 * 0.6 + wave2 * 0.4 - 0.5) * 14;
+        var mottle;
+        var rockNoise = wave1 * 0.65 + (1 - wave2) * 0.35;
+        if (fxNoise) {
+          var fbmMacro = fxNoise.fbm2D(x * 0.14, z * 0.14, 3);
+          var fbmMicro = fxNoise.fbm2D(x * 0.45 + 17.3, z * 0.45 - 9.1, 2);
+          mottle = (fbmMacro * 0.52 + fbmMicro * 0.26 + (wave1 * 0.6 + wave2 * 0.4) * 0.22 - 0.5) * 18;
+          rockNoise = fbmMacro * 0.55 + fbmMicro * 0.30 + rockNoise * 0.15;
+        } else {
+          mottle = (wave1 * 0.6 + wave2 * 0.4 - 0.5) * 14;
+        }
         var pr, pg, pb;
         if (slopeSun >= 0) {
           pr = lerp(125, 141, slopeSun) + mottle * 0.72 + (h - 0.95) * 5;
@@ -2776,7 +3018,7 @@
         // Subtle warm earthy limestone rock accents on higher outer ridges
         if (h > 1.72 && rDist > 5.0) {
           var ridgeT = clamp((h - 1.72) / 0.95, 0, 1);
-          var rockMask = ridgeT * clamp(0.32 + (wave1 * 0.65 + (1 - wave2) * 0.35) * 0.65 + Math.abs(dHx) * 0.45, 0, 1);
+          var rockMask = ridgeT * clamp(0.32 + rockNoise * 0.65 + Math.abs(dHx) * 0.45, 0, 1);
           pr = lerp(pr, 176, rockMask * 0.36);
           pg = lerp(pg, 165, rockMask * 0.36);
           pb = lerp(pb, 138, rockMask * 0.36);
@@ -2785,7 +3027,8 @@
         var idx = (py * size + px) * 4;
         var r, g, b;
         if (hasGrassTex) {
-          var topoShade = clamp(0.92 + slopeSun * 0.14 + (wave1 * 0.55 + wave2 * 0.45 - 0.5) * 0.12 + (h - 0.9) * 0.03, 0.76, 1.12);
+          var mottleShade = fxNoise ? (mottle / 16) * 0.14 : (wave1 * 0.55 + wave2 * 0.45 - 0.5) * 0.12;
+          var topoShade = clamp(0.92 + slopeSun * 0.14 + mottleShade + (h - 0.9) * 0.03, 0.76, 1.12);
           r = lerp(pr, data[idx] * topoShade * 0.97, 0.58);
           g = lerp(pg, data[idx + 1] * topoShade * 0.92, 0.58);
           b = lerp(pb, data[idx + 2] * topoShade * 0.88, 0.58);
@@ -3127,8 +3370,11 @@
       }
     }
 
-    // 4. Baked Soft Building Contact Shadows (0.00ms/frame grounded 3D depth with real-time shadows OFF)
-    if (this.isFastMode && bldgs && bldgs.length > 0 && typeof ctx.createRadialGradient === 'function') {
+    // 4. Baked Soft Building Contact AO (fast: shadow+AO substitute, high: subtle grounding contact AO)
+    if (bldgs && bldgs.length > 0 && typeof ctx.createRadialGradient === 'function') {
+      var aoRgb = this.isFastMode ? '36, 46, 28' : '30, 26, 18';
+      var aoCore = this.isFastMode ? 0.24 : 0.18;
+      var aoMid = this.isFastMode ? 0.13 : 0.09;
       ctx.save();
       for (var csi = 0; csi < bldgs.length; csi++) {
         var csb = bldgs[csi];
@@ -3136,18 +3382,20 @@
         if (csb.buildProgress !== undefined && csb.buildProgress < 0.99) continue;
         var csType = normalizeBuildId(csb.type || csb.buildingId || csb.id || '');
         var csRad = csb.radius || lookupBuildingRadius(csType);
-        var csUv = worldToPathUV(csb.x - 0.36, csb.z - 0.26);
+        var csUv = this.isFastMode
+          ? worldToPathUV(csb.x - 0.36, csb.z - 0.26)
+          : worldToPathUV(csb.x, csb.z);
         var csx = csUv.u * size;
         var csy = csUv.v * size;
-        var rxPx = Math.max(4, csRad * 1.12 * pxU);
-        var ryPx = Math.max(4, csRad * 0.96 * pxU);
+        var rxPx = Math.max(4, csRad * (this.isFastMode ? 1.12 : 1.06) * pxU);
+        var ryPx = Math.max(4, csRad * (this.isFastMode ? 0.96 : 1.02) * pxU);
         ctx.save();
         ctx.translate(csx, csy);
         ctx.scale(1, ryPx / rxPx);
         var csGrad = ctx.createRadialGradient(0, 0, rxPx * 0.12, 0, 0, rxPx);
-        csGrad.addColorStop(0, 'rgba(36, 46, 28, 0.24)');
-        csGrad.addColorStop(0.58, 'rgba(36, 46, 28, 0.13)');
-        csGrad.addColorStop(1, 'rgba(36, 46, 28, 0)');
+        csGrad.addColorStop(0, 'rgba(' + aoRgb + ', ' + aoCore + ')');
+        csGrad.addColorStop(0.58, 'rgba(' + aoRgb + ', ' + aoMid + ')');
+        csGrad.addColorStop(1, 'rgba(' + aoRgb + ', 0)');
         ctx.fillStyle = csGrad;
         ctx.beginPath();
         ctx.arc(0, 0, rxPx, 0, Math.PI * 2);
@@ -3271,32 +3519,48 @@
     geo.setAttribute('color', new THREE.BufferAttribute(waterColors, 3));
     geo.computeVertexNormals();
 
-    this.waterMat = this.isFastMode
-      ? new THREE.MeshLambertMaterial({
-          color: THEMES.day.waterColor,
-          emissive: THEMES.day.waterEmissive,
-          emissiveIntensity: 0.9,
-          vertexColors: true,
-          transparent: true,
-          opacity: 0.86
-        })
-      : new THREE.MeshStandardMaterial({
-          color: THEMES.day.waterColor,
-          emissive: THEMES.day.waterEmissive,
-          emissiveIntensity: 0.45,
-          roughness: 0.22,
-          metalness: 0.12,
-          vertexColors: true,
-          transparent: true,
-          opacity: 0.86,
-          flatShading: true
-        });
+    this._waterSystem = null;
+    if (!this.ultraLite && global.TDVGraphicsFX && typeof global.TDVGraphicsFX.createRiverWaterSystem === 'function') {
+      this._waterSystem = global.TDVGraphicsFX.createRiverWaterSystem(THREE, this.renderer, geo, {
+        waterY: -0.08,
+        enablePlanarReflection: !this.isFastMode,
+        reflectionSize: this.isMobile ? 256 : 512,
+        isMobile: this.isMobile,
+        sharedUniforms: this._fxSharedUniforms
+      });
+      this.waterMesh = this._waterSystem.mesh;
+      this.waterMat = this._waterSystem.material;
+      this.waterMesh.matrixAutoUpdate = false;
+      this.waterMesh.updateMatrix();
+      this.scene.add(this.waterMesh);
+    } else {
+      this.waterMat = this.isFastMode
+        ? new THREE.MeshLambertMaterial({
+            color: THEMES.day.waterColor,
+            emissive: THEMES.day.waterEmissive,
+            emissiveIntensity: 0.9,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.86
+          })
+        : new THREE.MeshStandardMaterial({
+            color: THEMES.day.waterColor,
+            emissive: THEMES.day.waterEmissive,
+            emissiveIntensity: 0.45,
+            roughness: 0.22,
+            metalness: 0.12,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.86,
+            flatShading: true
+          });
 
-    this.waterMesh = new THREE.Mesh(geo, this.waterMat);
-    this.waterMesh.receiveShadow = !this.isFastMode;
-    this.waterMesh.matrixAutoUpdate = false;
-    this.waterMesh.updateMatrix();
-    this.scene.add(this.waterMesh);
+      this.waterMesh = new THREE.Mesh(geo, this.waterMat);
+      this.waterMesh.receiveShadow = !this.isFastMode;
+      this.waterMesh.matrixAutoUpdate = false;
+      this.waterMesh.updateMatrix();
+      this.scene.add(this.waterMesh);
+    }
 
     // Off-scene source groups folded into this._cityStaticBatchGroup
     this.bridgeGroup = new THREE.Group();
@@ -3537,9 +3801,9 @@
     var ironM = c.mat(0x262d36, { metalness: 0.45, roughness: 0.45 });
     var zincM = c.mat(0x6d7b89, { metalness: 0.35, roughness: 0.45 });
     var mnM = c.mat(0x344354, { flatShading: true, texRole: 'roof_mansard' });
-    var cyM1 = c.mat(0x284724, { flatShading: true, noTex: true });
-    var cyM2 = c.mat(0x32582c, { flatShading: true, noTex: true });
-    var cyM3 = c.mat(0x3d6834, { flatShading: true, noTex: true });
+    var cyM1 = c.mat(0x284724, { flatShading: true, noTex: true, fxKind: 'foliage' });
+    var cyM2 = c.mat(0x32582c, { flatShading: true, noTex: true, fxKind: 'foliage' });
+    var cyM3 = c.mat(0x3d6834, { flatShading: true, noTex: true, fxKind: 'foliage' });
     var terraCapM = c.mat(0xc45534, { flatShading: true, texRole: 'roof_terracotta' });
 
     var buildCourtyardWall = function (w, sp, isRen, v) {
@@ -3904,19 +4168,19 @@
 
     var trunkMat = cache.mat(0x69472c, { flatShading: true, noTex: true });
     var pineTierMats = [
-      cache.mat(0x2b522e, { flatShading: true, noTex: true }),
-      cache.mat(0x3a693b, { flatShading: true, noTex: true }),
-      cache.mat(0x4d7e4a, { flatShading: true, noTex: true })
+      cache.mat(0x2b522e, { flatShading: true, noTex: true, fxKind: 'foliage' }),
+      cache.mat(0x3a693b, { flatShading: true, noTex: true, fxKind: 'foliage' }),
+      cache.mat(0x4d7e4a, { flatShading: true, noTex: true, fxKind: 'foliage' })
     ];
     var oakTierMats = [
-      cache.mat(0x46763f, { flatShading: true, noTex: true }),
-      cache.mat(0x568a4b, { flatShading: true, noTex: true }),
-      cache.mat(0x679c56, { flatShading: true, noTex: true })
+      cache.mat(0x46763f, { flatShading: true, noTex: true, fxKind: 'foliage' }),
+      cache.mat(0x568a4b, { flatShading: true, noTex: true, fxKind: 'foliage' }),
+      cache.mat(0x679c56, { flatShading: true, noTex: true, fxKind: 'foliage' })
     ];
     var cypressTierMats = [
-      cache.mat(0x284724, { flatShading: true, noTex: true }),
-      cache.mat(0x32582c, { flatShading: true, noTex: true }),
-      cache.mat(0x3d6834, { flatShading: true, noTex: true })
+      cache.mat(0x284724, { flatShading: true, noTex: true, fxKind: 'foliage' }),
+      cache.mat(0x32582c, { flatShading: true, noTex: true, fxKind: 'foliage' }),
+      cache.mat(0x3d6834, { flatShading: true, noTex: true, fxKind: 'foliage' })
     ];
     var cypressSpecs = [
       { r1: 0.36, h1: 1.18, y1: 0.90, r2: 0.27, h2: 1.06, y2: 1.56, r3: 0.16, h3: 0.86, y3: 2.10 },
@@ -4012,7 +4276,7 @@
     }
 
     var rockMat = cache.mat(0x969285, { flatShading: true });
-    var bushMat = cache.mat(0x497d3b, { flatShading: true });
+    var bushMat = cache.mat(0x497d3b, { flatShading: true, fxKind: 'foliage' });
     var berryMat = cache.mat(0xd44646);
 
     var propsTempGroup = new THREE.Group();
@@ -5693,7 +5957,7 @@
     this.currentSeason = season;
 
     var cache = this.cache;
-    var fOpt = { flatShading: true, noTex: true };
+    var fOpt = { flatShading: true, noTex: true, fxKind: 'foliage' };
     var pineSpring = [cache.mat(0x2b522e, fOpt), cache.mat(0x3a693b, fOpt), cache.mat(0x4d7e4a, fOpt)];
     var oakSpring = [cache.mat(0x46763f, fOpt), cache.mat(0x568a4b, fOpt), cache.mat(0x679c56, fOpt)];
     var cypressSpring = [cache.mat(0x284724, fOpt), cache.mat(0x32582c, fOpt), cache.mat(0x3d6834, fOpt)];
@@ -5736,6 +6000,8 @@
     this._initSeasonParticles(season);
     this._shadowDirty = true;
   };
+
+  FoundationRendererV6.prototype.setSeason = FoundationRendererV6.prototype._applySeasonVisuals;
 
   FoundationRendererV6.prototype._clearSeasonParticles = function () {
     if (!this._seasonParticleGroup) return;
@@ -6320,9 +6586,24 @@
       this._updateTerritoryRing(this.visualTerritoryRadius);
     }
 
-    // River ripples (fastMode: zero CPU vertex loop / GPU uploads — gentle shimmer pulse)
-    if (this.isFastMode) {
-      if (this.waterMat) {
+    // River water animation (GPU shader system or fallback CPU/Lambert path)
+    if (this._waterSystem) {
+      var wSunDir = this._fxSharedUniforms
+        ? this._fxSharedUniforms.uTdvSunDir.value
+        : this._tmpVec3.copy(this.sunLight.position).normalize();
+      var wMieColor = this._fxSharedUniforms ? this._fxSharedUniforms.uTdvMieColor.value : 0xffdca8;
+      var wMieStrength = this._fxSharedUniforms ? this._fxSharedUniforms.uTdvMieStrength.value : 0.26;
+      this._waterSystem.update(
+        this.elapsedTime,
+        wSunDir,
+        this.sunLight.color,
+        this.scene.fog.color,
+        this.scene.fog.density,
+        wMieColor,
+        wMieStrength
+      );
+    } else if (this.isFastMode) {
+      if (this.waterMat && this.waterMat.emissiveIntensity !== undefined) {
         this.waterMat.emissiveIntensity = 0.85 + Math.sin(this.elapsedTime * 1.9) * 0.22;
         this.waterMat.opacity = 0.82 + Math.cos(this.elapsedTime * 1.3) * 0.03;
       }
@@ -6333,6 +6614,10 @@
         wPos.setY(wi, this._waterBaseY[wi] + ripple);
       }
       wPos.needsUpdate = true;
+    }
+
+    if (this._volumetricSystem) {
+      this._volumetricSystem.update(this.elapsedTime, this.sunLight.position, this.currentTheme, this.focusActive);
     }
 
     // Building animations (spinners, waterwheels, glowEmbers, banners, chimneys, clockHands, sparkles)
@@ -6683,7 +6968,22 @@
       if (this._cityBatchDirty) {
         this._rebuildCityStaticBatch();
       }
-      this.renderer.render(this.scene, this.camera);
+      if (this._waterSystem && !this.isFastMode) {
+        var hiddenList = this._reflHiddenList || (this._reflHiddenList = []);
+        hiddenList.length = 0;
+        if (this._volumetricSystem && this._volumetricSystem.group) hiddenList.push(this._volumetricSystem.group);
+        if (this.selectionHalo) hiddenList.push(this.selectionHalo);
+        if (this.ghostGroup) hiddenList.push(this.ghostGroup);
+        if (this.territoryLine) hiddenList.push(this.territoryLine);
+        if (this.territoryBandMesh) hiddenList.push(this.territoryBandMesh);
+        this._waterSystem.renderReflection(this.scene, this.camera, hiddenList);
+      }
+      if (this._bloomComposer && !this.isFastMode) {
+        this._bloomComposer.setTheme(this.currentTheme, dt, this.focusActive);
+        this._bloomComposer.render(this.scene, this.camera);
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
       this._renderedFrameCount++;
       if (!this._firstFramesNotified && this._renderedFrameCount >= 2) {
         this._firstFramesNotified = true;
@@ -6775,6 +7075,7 @@
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    if (this._bloomComposer) this._bloomComposer.resize(w, h);
     this._syncOverlaySize(w, h);
   };
 
@@ -6793,7 +7094,25 @@
       forestBatchMeshes: this._forestBatchGroup ? this._forestBatchGroup.children.length : 0,
       propsBatchMeshes: this._propsBatchGroup ? this._propsBatchGroup.children.length : 0,
       animBuildings: this._animatedBuildings ? this._animatedBuildings.length : 0,
-      totalBuildings: Object.keys(this.buildingEntries).length
+      totalBuildings: Object.keys(this.buildingEntries).length,
+      fx: {
+        proceduralNoise: !this.ultraLite && !!(global.TDVGraphicsFX && global.TDVGraphicsFX.noise),
+        normalMapping: !this.isFastMode && !this.ultraLite && !!(this._terrainDetailMaps || Object.keys((this.cache && this.cache.surfaceMaps) || {}).length > 0),
+        roughnessMap: !this.isFastMode && !this.ultraLite && !!(this._terrainDetailMaps || Object.keys((this.cache && this.cache.surfaceMaps) || {}).length > 0),
+        ambientOcclusion: !this.ultraLite,
+        softShadows: !this.isFastMode && !!(this.sunLight && this.sunLight.castShadow),
+        subsurfaceScattering: !this.isFastMode && !this.ultraLite && !!this._fxSharedUniforms,
+        planarReflection: !this.isFastMode && !this.ultraLite && !!this._waterSystem,
+        waterCaustics: !this.ultraLite && !!this._waterSystem,
+        fresnelRim: !this.ultraLite && (!!this._fxSharedUniforms || !!this._waterSystem),
+        volumetric: !this.ultraLite && !!this._volumetricSystem,
+        atmosphericFog: !this.ultraLite && (!!this._fxSharedUniforms || !!this._waterSystem),
+        emissiveBloom: !this.isFastMode && !this.ultraLite && !!this._bloomComposer,
+        acesToneMapping: !!(this.renderer && this.renderer.toneMapping === this.THREE.ACESFilmicToneMapping) || !!this._bloomComposer,
+        halfFloatBloom: !!(this._bloomComposer && this._bloomComposer.info && this._bloomComposer.info.halfFloat),
+        msaaSamples: (this._bloomComposer && this._bloomComposer.info) ? this._bloomComposer.info.msaaSamples : 0,
+        surfaceMapCount: Object.keys((this.cache && this.cache.surfaceMaps) || {}).length
+      }
     };
   };
 
@@ -6876,7 +7195,43 @@
 
     if (this.terrainMesh) { this.terrainMesh.geometry.dispose(); this.terrainMat.dispose(); }
     if (this.terrainTexture) this.terrainTexture.dispose();
-    if (this.waterMesh) { this.waterMesh.geometry.dispose(); this.waterMat.dispose(); }
+    if (this._terrainDetailMaps) {
+      this._terrainDetailMaps.dispose();
+      this._terrainDetailMaps = null;
+    }
+    if (this.scene) this.scene.environment = null;
+    if (this._skyEnv) {
+      this._skyEnv.dispose();
+      this._skyEnv = null;
+    }
+    if (this._waterSystem) {
+      if (this.waterMesh) {
+        if (this.scene) this.scene.remove(this.waterMesh);
+        if (this.waterMesh.geometry) this.waterMesh.geometry.dispose();
+      }
+      this._waterSystem.dispose();
+      this._waterSystem = null;
+      this.waterMesh = null;
+      this.waterMat = null;
+    } else if (this.waterMesh) {
+      if (this.waterMesh.geometry) this.waterMesh.geometry.dispose();
+      if (this.waterMat) this.waterMat.dispose();
+      this.waterMesh = null;
+      this.waterMat = null;
+    }
+    if (this._volumetricSystem) {
+      if (this._volumetricSystem.group && this.scene) {
+        this.scene.remove(this._volumetricSystem.group);
+      }
+      this._volumetricSystem.dispose();
+      this._volumetricSystem = null;
+    }
+    if (this._bloomComposer) {
+      this._bloomComposer.dispose();
+      this._bloomComposer = null;
+    }
+    this._fxSharedUniforms = null;
+    this._reflHiddenList = null;
     if (this.territoryLine) { this.territoryLine.geometry.dispose(); this.territoryLine.material.dispose(); }
     if (this.territoryBandMesh) { this.territoryBandMesh.geometry.dispose(); this.territoryBandMesh.material.dispose(); }
     if (this.ghostRing) { this.ghostRing.geometry.dispose(); this.ghostRingMat.dispose(); }
